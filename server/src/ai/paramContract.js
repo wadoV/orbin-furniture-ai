@@ -318,6 +318,129 @@ function coerceEngineParams(raw, opts = {}) {
     if (c >= 2 && c <= 4) out.drawerColumns = c
   }
 
+  // ─── 2.g-bis — LLAVES DE PASO QUE EL MOTOR SÍ LEE (FIX 2026-10-29) ─────────
+  // ★ BUG CORREGIDO: estas llaves estaban en ENGINE_PARAM_KEYS (pasaban el
+  //   whitelist y por lo tanto NO entraban en `dropped`), pero ningún tramo
+  //   anterior las copiaba de `norm` a `out`. Resultado: se perdían en silencio
+  //   —exactamente el fallo que este contrato existe para impedir— y la ruta de
+  //   la IA producía un mueble distinto al de la ruta del navegador, que no pasa
+  //   por acá (normalizeDesignParams hace spread de `raw`).
+  //
+  //   NO se agregan a RANGES/DIMENSION_KEYS a propósito: son milímetros CHICOS
+  //   (grooveDepth 8, cavaCncDepth 35). La inferencia "2.4" → 2400mm de
+  //   toNumberMM los convertiría en 8000 / 35000. Por eso se coaccionan con
+  //   `isDimension=false` salvo cuando la unidad está EXPLÍCITA ("15cm").
+  //
+  //   Tipo y rangos leídos de closetEngine.js y client/src/components/InputPanel.jsx.
+
+  // Convertidor para medidas chicas: respeta unidad explícita, pero NUNCA aplica
+  // la inferencia metro de los strings sin unidad ("8" es 8mm, no 8000).
+  const toSmallMM = (v) => {
+    if (typeof v === 'string' && /^-?\d+(?:[.,]\d+)?\s*(mm|cm|m)$/i.test(v.trim())) {
+      return toNumberMM(v, true)
+    }
+    return toNumberMM(v, false)
+  }
+  const pushAdjustment = (code, field, message) =>
+    specAdjustments.push({ code, severity: 'warning', field, message })
+
+  // (a) Numéricos con rango fabricable acotado. Clamp + aviso, igual que 2.c.
+  const PASS_THROUGH_RANGES = {
+    cavaCncWidth:       [40, 400],   // rebajo CNC del frente (UI 80–250, default 140)
+    cavaCncDepth:       [5, 100],    // profundidad del rebajo (UI 20–50, default 35)
+    legHeight:          [50, 300],   // patas regulables (UI 50–300, default 100)
+    grooveDepth:        [3, 20],     // ranura del fondo (default 8)
+    pedestalWidth:      [200, 1200], // gavetero de escritorio (default 400; motor acota a W)
+    tamponadoThickness: [3, 30],     // espesor del tapatornillos (default T)
+  }
+  for (const [k, [lo, hi]] of Object.entries(PASS_THROUGH_RANGES)) {
+    if (norm[k] === undefined) continue
+    const n = toSmallMM(norm[k])
+    if (n === null) {
+      pushAdjustment('NLP_VALUE_UNPARSEABLE', k,
+        `No se pudo interpretar "${norm[k]}" para "${k}". Se ignoró el valor.`)
+      continue
+    }
+    const clamped = Math.max(lo, Math.min(hi, n))
+    if (clamped !== n) {
+      pushAdjustment('NLP_VALUE_CLAMPED', k,
+        `"${k}" solicitado en ${n}mm está fuera del rango fabricable (${lo}–${hi}mm). Se ajustó a ${clamped}mm.`)
+    }
+    out[k] = clamped
+  }
+
+  // (b) Enums cerrados que el motor valida pero que no están en ENUMS global.
+  //     `pedestalSide` admite 'center' porque el motor lo resuelve a 'right'.
+  const PASS_THROUGH_ENUMS = {
+    panelVista:   ['ninguno', 'uno', 'ambos'],        // PANEL_VISTA.MODES
+    fijacion:     ['minifix', 'espiga', 'tornillo_visto'], // PANEL_VISTA.FIJACIONES
+    pedestalSide: ['left', 'right', 'center'],        // motor: 'left' | resto → 'right'
+  }
+  for (const [k, allowed] of Object.entries(PASS_THROUGH_ENUMS)) {
+    if (norm[k] === undefined) continue
+    const v = String(norm[k]).toLowerCase().trim()
+    if (allowed.includes(v)) out[k] = v
+    else {
+      dropped.push(k)
+      pushAdjustment('NLP_ENUM_INVALID', k,
+        `Valor "${norm[k]}" no válido para "${k}". Valores admitidos: ${allowed.join(', ')}. Se usó el default del motor.`)
+    }
+  }
+
+  // (c) Flags booleanos REALES del motor (no medidas): closetEngine usa
+  //     `cfg.frontMolding ? 20 : 0` y `cfg.divideDrawers` como toggle.
+  for (const k of ['frontMolding', 'divideDrawers']) {
+    if (norm[k] === undefined) continue
+    const b = toBool(norm[k])
+    if (b !== null) out[k] = b
+  }
+
+  // (d) Índice 0-based de la columna que lleva gavetas (UI: "Col 1..n").
+  if (norm.drawerColumnIndex !== undefined) {
+    const idx = toSmallMM(norm.drawerColumnIndex)
+    if (idx === null || idx < 0 || idx > 8) {
+      dropped.push('drawerColumnIndex')
+      pushAdjustment('NLP_VALUE_UNPARSEABLE', 'drawerColumnIndex',
+        `"drawerColumnIndex" debe ser un entero entre 0 y 8. Se ignoró "${norm.drawerColumnIndex}".`)
+    } else out.drawerColumnIndex = idx
+  }
+
+  // (e) Alturas asimétricas de frentes: array mixto de mm y 'rest'.
+  //     Ej: [150, 150, 'rest'] → dos frentes de 150mm y el resto al último.
+  //     Se clampa cada medida; si un elemento no es interpretable se descarta el
+  //     array completo (recortarlo correría los índices y desalinearía 'rest').
+  if (norm.drawerFrontHeights !== undefined) {
+    const arr = Array.isArray(norm.drawerFrontHeights) ? norm.drawerFrontHeights : null
+    if (!arr || arr.length === 0 || arr.length > 12) {
+      dropped.push('drawerFrontHeights')
+      pushAdjustment('NLP_VALUE_UNPARSEABLE', 'drawerFrontHeights',
+        `"drawerFrontHeights" debe ser un array de 1 a 12 alturas (mm o 'rest'). Se ignoró el valor.`)
+    } else {
+      const heights = []
+      let valid = true
+      for (const item of arr) {
+        if (typeof item === 'string' && item.trim().toLowerCase() === 'rest') {
+          heights.push('rest')
+          continue
+        }
+        const n = toSmallMM(item)
+        if (n === null) { valid = false; break }
+        const clamped = Math.max(80, Math.min(400, n)) // MIN_FRONT_HEIGHT .. drawerHeight máx
+        if (clamped !== n) {
+          pushAdjustment('NLP_VALUE_CLAMPED', 'drawerFrontHeights',
+            `Altura de frente ${n}mm fuera del rango fabricable (80–400mm). Se ajustó a ${clamped}mm.`)
+        }
+        heights.push(clamped)
+      }
+      if (valid) out.drawerFrontHeights = heights
+      else {
+        dropped.push('drawerFrontHeights')
+        pushAdjustment('NLP_VALUE_UNPARSEABLE', 'drawerFrontHeights',
+          `"drawerFrontHeights" contiene un elemento no interpretable. Se ignoró el array completo.`)
+      }
+    }
+  }
+
   // 2.h — coherencia estructural mínima (evita JSON válido pero absurdo)
   if (out.numDoors > 0 && out.hasDoors === undefined) out.hasDoors = true
   if (out.hasDoors === true && !out.numDoors) {
