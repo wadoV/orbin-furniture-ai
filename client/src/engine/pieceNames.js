@@ -33,6 +33,8 @@ const PIECE_NAMES = {
   'techo':               ['Techo', 'Tampo Superior', 'Top Panel'],
   'base inferior':       ['Base Inferior', 'Base Inferior', 'Bottom Panel'],
   'fondo':               ['Fondo', 'Fundo', 'Back Panel'],
+  // ★ ADITIVO F2 2026-10-29 — panel plano suelto (moduleType:'panel')
+  'panel mdf':           ['Panel MDF', 'Painel MDF', 'MDF Panel'],
   'estante':             ['Estante', 'Prateleira', 'Shelf'],
   'puerta':              ['Puerta', 'Porta', 'Door'],
 

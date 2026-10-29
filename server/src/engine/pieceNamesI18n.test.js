@@ -46,6 +46,8 @@ const CFGS = [
   { moduleType: 'aereo',    width: 800,  height: 700,  depth: 350, hasDoors: true, numDoors: 2 },
   { moduleType: 'desk',     width: 1400, height: 750,  depth: 600, numDrawers: 3 },
   { moduleType: 'desk',     width: 1400, height: 750,  depth: 600, numDrawers: 0, hasPedestal: false },
+  // ★ ADITIVO F2 2026-10-29 — topología panel: su pieza también debe estar traducida.
+  { moduleType: 'panel',    width: 600,  height: 400,  thickness: 18, panelEdgeSides: 0 },
 ]
 
 function allCanonicalNames() {

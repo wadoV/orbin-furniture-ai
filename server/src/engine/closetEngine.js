@@ -18,6 +18,8 @@ const FurnitureMath = require('../ai/furnitureMathSpecs')
 //   Generador y validador leen el MISMO MATERIAL y el MISMO HARDWARE para evitar
 //   que el motor genere piezas que su propio validador rechaza (P0 resuelto 2026-07-19).
 const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING } = require('./constants')
+// ★ ADITIVO F2 2026-10-29 — topología 'panel': pieza plana suelta, sin carcasa.
+const { generateLoosePanel } = require('./loosePanel')
 
 // ★ RODAPIÉ UNIVERSAL 2026-07-20 — recuo con guard de fondo.
 //   El zócalo frontal se coloca en `z = D − T/2 − inset` y el trasero en `z = T/2 + inset`.
@@ -1577,6 +1579,10 @@ function generateHardwareBOM(cfg, pieces = []) {
   const { numDrawers, numShelves, depth, hasDoors, doorType } = cfg
   const bom = []
 
+  // ★ ADITIVO F2 2026-10-29 — un panel plano suelto no lleva herrajes de ensamblaje
+  //   (ni confirmats de carcasa, ni bisagras, ni correderas, ni patas).
+  if (cfg.moduleType === 'panel') return bom
+
   if (numDrawers > 0) {
     // ★ SSOT 2026-07-22: el BOM calculaba su propia corredera (cap 500, paso 50)
     //   divergiendo del despiece. Ahora usa EXACTAMENTE el mismo despeje + catálogo.
@@ -1714,7 +1720,13 @@ function generateHardwareBOM(cfg, pieces = []) {
 function generateProject(params) {
   try {
     const cfg = { ...DEFAULTS, ...params }
-    const { pieces, config, internalDimensions } = generateFurniture(cfg)
+    // ★ ADITIVO F2 2026-10-29 — `moduleType:'panel'` NO es una carcasa: se genera una
+    //   única pieza plana. El resto del pipeline (cinta, cutList, nesting, BOM) es el
+    //   mismo, así que el panel entra en la lista de corte y en la cotización sin
+    //   duplicar lógica. `generateFurniture` (núcleo protegido) queda intacto.
+    const { pieces, config, internalDimensions } = (cfg.moduleType === 'panel')
+      ? generateLoosePanel(cfg)
+      : generateFurniture(cfg)
     // ★ 2026-10-17 — el despiece descuenta el espesor de cinta ELEGIDO (no un 1.0 fijo).
     //   Se publica el valor resuelto en `configuration` para que UI, export y regen lo lean.
     const edge = resolveEdgeBandThickness(config)
@@ -1828,6 +1840,14 @@ function distributeCount(total, n, i) {
 function generateProjectAutoSplit(params) {
   const cfg = { ...DEFAULTS, ...params }
   const totalWidth = Number(cfg.width) || DEFAULTS.width
+
+  // ★ ADITIVO F2 2026-10-29 — un panel suelto NUNCA se auto-parte: no es una batería
+  //   de módulos. Si excede la chapa, `estimateNesting` emite PIECE_EXCEEDS_PLATE y
+  //   el taller decide (decisión de producto F2 #3).
+  if (cfg.moduleType === 'panel') {
+    const single = generateProject(cfg)
+    return { success: single.success, split: false, count: 1, totalWidth, maxModuleWidth: MAX_MODULE_WIDTH, modules: [single] }
+  }
 
   if (totalWidth <= MAX_MODULE_WIDTH) {
     const single = generateProject(cfg)

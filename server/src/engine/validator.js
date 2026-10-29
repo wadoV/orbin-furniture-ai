@@ -5,11 +5,59 @@
  */
 
 const { STRUCTURAL_LIMITS, MATERIAL, HARDWARE, BASEBOARD } = require('./constants')
+const { checkLiftModule } = require('./liftDoorRules')
+
+// ★ ADITIVO F2 2026-10-29 — PANEL PLANO SUELTO.
+// No se le aplican invariantes de módulo cerrado (puertas, vanos, gavetas, zócalo):
+// se valida con reglas propias y mínimas, sin tocar el camino de las topologías
+// existentes. Cualquier error acá sería un falso positivo de "clóset sin puertas".
+function validatePanelDesign(design) {
+  const cfg = design.configuration || {}
+  const pieces = Array.isArray(design.pieces) ? design.pieces : []
+  const errors = []
+  const warnings = []
+  const allowed = [15, 18, 25]
+
+  if (!allowed.includes(cfg.thickness)) {
+    errors.push('Panel: espesor ' + cfg.thickness + 'mm no soportado. Admitidos: 15, 18, 25mm.')
+  }
+  if (!(Number(cfg.width) > 0)) errors.push('Panel: ancho inválido (' + cfg.width + 'mm).')
+  if (!(Number(cfg.height) > 0)) errors.push('Panel: alto inválido (' + cfg.height + 'mm).')
+  if (pieces.length !== 1) errors.push('Panel: se esperaba 1 pieza y hay ' + pieces.length + '.')
+
+  if (Array.isArray(design.nesting)) {
+    for (const n of design.nesting) {
+      if (n.oversizedPieces && n.oversizedPieces.length) {
+        warnings.push('Panel fuera de chapa: ' + n.oversizedPieces.length + ' pieza(s) de ' +
+          n.thickness + 'mm no caben en la chapa estándar. Se acepta bajo responsabilidad del taller.')
+      }
+      if (n.overallEfficiency !== undefined && n.overallEfficiency < 0.5 && n.plateCount > 0) {
+        warnings.push('Eficiencia baja (' + Math.round(n.overallEfficiency * 100) + '%) para placas de ' + n.thickness + 'mm.')
+      }
+    }
+  }
+
+  return {
+    status: errors.length > 0 ? 'RECHAZADO' : 'VALIDADO',
+    errors,
+    warnings,
+    summary: errors.length > 0
+      ? (errors.length + ' error(es) crítico(s). Corrija antes de producir.')
+      : warnings.length > 0
+        ? ('Diseño aprobado con ' + warnings.length + ' aviso(s). Revise antes de cortar.')
+        : 'Panel plano válido. Listo para producción.',
+  }
+}
 
 function validateDesign(design) {
   const errors   = []
   const warnings = []
   const { configuration: cfg, pieces } = design
+
+  // ★ ADITIVO F2 2026-10-29 — cortocircuito por topología: el panel no pasa por
+  //   las reglas de carcasa. Sin esto, un panel recibiría errores de "módulo
+  //   cerrado" (puertas/vanos) que no le corresponden.
+  if (cfg && cfg.moduleType === 'panel') return validatePanelDesign(design)
 
   // 0. Hard sanity guards — geometry impossibilities
   if (cfg.thickness === undefined || cfg.thickness === null || isNaN(cfg.thickness)) {
@@ -19,6 +67,35 @@ function validateDesign(design) {
   if (cfg.thickness <= 0) {
     errors.push('Espesor (' + cfg.thickness + 'mm) inválido — debe ser mayor que 0mm. Geometría imposible.')
     return { status: 'RECHAZADO', errors, warnings, summary: errors.length + ' error(es) crítico(s). Corrija antes de producir.' }
+  }
+  // ★ 2026-10-18 — puertas elevables (pistón neumático): reglas en liftDoorRules.js
+  if (cfg.doorType === 'lift') {
+    const lift = checkLiftModule(cfg, pieces)
+    errors.push(...lift.errors)
+    warnings.push(...lift.warnings)
+  }
+  // ★ 2026-10-18 — PUERTAS ABATIBLES (hinged): coherencia de hojas y altura mínima.
+  //   Criterio de taller: una puerta abatible de menos de 250mm es tira, no puerta.
+  //   La altura mínima es regla de negocio del usuario, no de catálogo de herraje.
+  //   Las anchuras grandes solo avisan: no bloquean (muchos diseños válidos tienen hoja única ancha).
+  if (cfg.hasDoors && !cfg.ovenPanel && (cfg.doorType || 'hinged') === 'hinged' && (cfg.numDoors || 0) > 0) {
+    const leaves = pieces.filter(p => p.type === 'standard_door')
+    const expected = Math.min(4, Math.max(1, cfg.numDoors || 1))
+    // Sin altura libre el motor omite la hoja a propósito (p.ej. escritorio con gavetas): aviso, no bloqueo.
+    if (leaves.length !== expected) {
+      warnings.push('Puertas abatibles: ' + expected + ' solicitada(s) y ' + leaves.length + ' generada(s). Sin altura libre para hoja.')
+    }
+    for (const leaf of leaves) {
+      if (leaf.height < 250) {
+        // Pura puerta (sin gavetas): tira sin función → bloquea. Con gavetas: decisión de producto pendiente → aviso.
+        const msg = 'Puerta abatible "' + leaf.name + '" de ' + leaf.height + 'mm de alto: mínimo de referencia 250mm (menos es tira).'
+        if ((cfg.numDrawers || 0) === 0) errors.push(msg)
+        else warnings.push(msg)
+      }
+      if (leaf.width > 900) {
+        warnings.push('Hoja abatible "' + leaf.name + '" de ' + leaf.width + 'mm de ancho: revisar peso y bisagras (referencia 900mm por hoja).')
+      }
+    }
   }
   // ★ RULES 2026-07-22 — aserciones estructurales del diccionario paramétrico.
   //   El motor ya fuerza/lanza estas condiciones; el validador las RE-VERIFICA como
@@ -157,7 +234,10 @@ function validateDesign(design) {
     // ADITIVO 2026-07-19: drawerColumns también aplica al cálculo de pila
     const vCols = (cfg.drawerColumns >= 2 && cfg.drawerColumns <= 4) ? Math.floor(cfg.drawerColumns) : null
     const isHorizontal = (cfg.drawerLayout === 'horizontal' && cfg.numDrawers > 1) || (vCols !== null && cfg.numDrawers > 1)
-    const cols = (vCols !== null && cfg.numDrawers > 1) ? vCols : (isHorizontal ? 2 : 1)
+    // ★ 2026-10-18: mismo número de columnas que el motor (cfg._autoCols lo fija el auto-fit).
+    //   Antes fijo en 2 → una pila de 4 gavetas horizontales se leía como 2 filas y RECHAZABA un diseño válido.
+    const autoCols = cfg._autoCols || Math.min(cfg.numDrawers, 4, Math.max(2, Math.floor((((cfg.width || 0) - 2 * (cfg.thickness || 18)) + (cfg.thickness || 18)) / (200 + (cfg.thickness || 18)))))
+    const cols = (vCols !== null && cfg.numDrawers > 1) ? vCols : (isHorizontal ? autoCols : 1)
     // ★ 2026-10-15: ancho de UNA caja por vano/columna. Con divisores el motor reparte las
     //   gavetas en (numDividers+1) columnas (ver closetEngine), así que se valida el vano real.
     const boxCols = (vCols === null && !isHorizontal && cfg.moduleType !== 'desk' && (cfg.numDividers || 0) > 0 && cfg.numDrawers > 1 && cfg.numDividers + 1 <= 4)

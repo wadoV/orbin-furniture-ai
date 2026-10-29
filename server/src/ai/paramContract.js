@@ -40,6 +40,8 @@ const ENGINE_PARAM_KEYS = [
   // ★ ADITIVO 2026-10-13 — Sistema maestro de gavetas (Padrão Brasil)
   'drawerDistributionMode', 'drawerFrontHeights', 'drawerStackAlignment', 'drawerBottomStyle',
   'drawerColumnIndex', 'divideDrawers', 'cavaCncWidth', 'cavaCncDepth',
+  // ★ ADITIVO F2 2026-10-29 — panel plano suelto (moduleType:'panel').
+  'panelEdgeSides',
 ]
 
 // ─── 2. Alias → llave canónica del motor ─────────────────────────────────────
@@ -81,6 +83,10 @@ const KEY_ALIASES = {
   alturasGavetas: 'drawerFrontHeights',
   alineacionGavetas: 'drawerStackAlignment',
   fondoGaveta: 'drawerBottomStyle',
+  // ★ ADITIVO F2 2026-10-29 — canto del panel plano suelto.
+  edgeSides: 'panelEdgeSides',
+  ladosCanto: 'panelEdgeSides',
+  cantos: 'panelEdgeSides',
 }
 
 // ★ ADITIVO 2026-10-12 — tipologías de horno que el LLM emite como moduleType/type/subType.
@@ -89,7 +95,7 @@ const OVEN_TYPES = ['oven', 'oven_cavity', 'oven_module', 'horno', 'forno', 'mod
 
 // ─── Enums cerrados ──────────────────────────────────────────────────────────
 const ENUMS = {
-  moduleType: ['standard', 'base', 'aereo', 'desk'],
+  moduleType: ['standard', 'base', 'aereo', 'desk', 'panel'],
   doorType: ['hinged', 'sliding', 'none'],
   drawerLayout: ['vertical', 'horizontal', 'left', 'right'],
   drawerFrontStyle: ['flat', 'cava_cnc', 'cava45', 'internal'],
@@ -110,6 +116,8 @@ const COMMERCIAL_DEFAULTS = {
   base:     { width: 1200, height: 900,  depth: 580 },
   aereo:    { width: 1200, height: 700,  depth: 350 },
   desk:     { width: 1400, height: 750,  depth: 600 },
+  // ★ ADITIVO F2: panel plano. `depth` = espesor (se sobrescribe con thickness real).
+  panel:    { width: 600,  height: 400,  depth: 18 },
 }
 
 const RANGES = {
@@ -267,6 +275,9 @@ function coerceEngineParams(raw, opts = {}) {
 
   // 2.d — REGLA DURA: NO alucinar dimensiones. Ausencia → default comercial + log.
   for (const dim of ['width', 'height', 'depth']) {
+    // ★ ADITIVO F2: en un panel plano la profundidad no se pide ni se asume:
+    //   se deriva del espesor (2.i). Evita un ASSUMED_DEFAULT sin sentido.
+    if (out.moduleType === 'panel' && dim === 'depth') continue
     if (out[dim] === undefined) {
       out[dim] = cd[dim]
       specAdjustments.push({
@@ -442,21 +453,71 @@ function coerceEngineParams(raw, opts = {}) {
   }
 
   // 2.h — coherencia estructural mínima (evita JSON válido pero absurdo)
-  if (out.numDoors > 0 && out.hasDoors === undefined) out.hasDoors = true
-  if (out.hasDoors === true && !out.numDoors) {
-    out.numDoors = out.width > 600 ? 2 : 1
-    specAdjustments.push({
-      code: 'ASSUMED_DEFAULT', severity: 'info', field: 'numDoors',
-      message: `Pediste puertas sin indicar cuántas. Con ${out.width}mm de ancho se asignaron ${out.numDoors} hoja(s).`,
-      assumed: out.numDoors,
-    })
+  // ★ ADITIVO F2: un panel plano no tiene puertas/gavetas; no se le aplica la
+  //   coherencia de carcasa (evita ASSUMED_DEFAULT de numDoors que luego se anula).
+  if (out.moduleType !== 'panel') {
+    if (out.numDoors > 0 && out.hasDoors === undefined) out.hasDoors = true
+    if (out.hasDoors === true && !out.numDoors) {
+      out.numDoors = out.width > 600 ? 2 : 1
+      specAdjustments.push({
+        code: 'ASSUMED_DEFAULT', severity: 'info', field: 'numDoors',
+        message: `Pediste puertas sin indicar cuántas. Con ${out.width}mm de ancho se asignaron ${out.numDoors} hoja(s).`,
+        assumed: out.numDoors,
+      })
+    }
+    if (out.hasDoors === false) { out.numDoors = 0; out.doorType = 'none' }
+    // ★ ADITIVO 2026-10-12 — si numDoors=0 (explícito o inferido) y hasDoors no se forzó,
+    //   sincronizar: el módulo no tiene puertas. Evita que el auto-fit de gavetas use la
+    //   rama "mixta" (budget 83%) en un gavetero puro.
+    if (out.numDoors === 0 && out.hasDoors === undefined) out.hasDoors = false
+    if (out.numDrawers > 0 && !out.drawerLayout) out.drawerLayout = 'vertical'
   }
-  if (out.hasDoors === false) { out.numDoors = 0; out.doorType = 'none' }
-  // ★ ADITIVO 2026-10-12 — si numDoors=0 (explícito o inferido) y hasDoors no se forzó,
-  //   sincronizar: el módulo no tiene puertas. Evita que el auto-fit de gavetas use la
-  //   rama "mixta" (budget 83%) en un gavetero puro.
-  if (out.numDoors === 0 && out.hasDoors === undefined) out.hasDoors = false
-  if (out.numDrawers > 0 && !out.drawerLayout) out.drawerLayout = 'vertical'
+
+  // ─── 2.i — PANEL PLANO SUELTO (ADITIVO F2 2026-10-29) ─────────────────────
+  // Se aplica al FINAL a propósito: un panel no hereda puertas/gavetas/zócalo de
+  // los defaults comerciales ni de un LLM confundido. La topología manda.
+  if (out.moduleType === 'panel') {
+    const allowedThickness = [15, 18, 25]
+    if (!allowedThickness.includes(out.thickness)) {
+      let nearest = allowedThickness[0]
+      for (const t of allowedThickness) {
+        if (Math.abs(t - out.thickness) < Math.abs(nearest - out.thickness)) nearest = t
+      }
+      specAdjustments.push({
+        code: 'NLP_VALUE_CLAMPED', severity: 'warning', field: 'thickness',
+        message: `Un panel plano solo se fabrica en ${allowedThickness.join(', ')}mm. ` +
+                 `Se ajustó el espesor de ${out.thickness}mm a ${nearest}mm.`,
+      })
+      out.thickness = nearest
+    }
+    // Profundidad no aplica a una pieza plana: se fija al espesor.
+    out.depth = out.thickness
+    out.backThickness = 0
+    out.numShelves = 0
+    out.numDrawers = 0
+    out.numDividers = 0
+    out.numDoors = 0
+    out.hasDoors = false
+    out.doorType = 'none'
+    out.baseboard = false
+    out.baseboardHeight = 0
+    out.hasCountertop = false
+    out.hasPedestal = false
+    delete out.drawerLayout
+
+    // Canto configurable: 0 (interno) · 1 (un borde visto) · 4 (perímetro).
+    if (norm.panelEdgeSides !== undefined) {
+      const sides = toNumberMM(norm.panelEdgeSides, false)
+      if (sides !== null && [0, 1, 4].includes(sides)) out.panelEdgeSides = sides
+      else {
+        dropped.push('panelEdgeSides')
+        specAdjustments.push({
+          code: 'NLP_ENUM_INVALID', severity: 'warning', field: 'panelEdgeSides',
+          message: `Valor "${norm.panelEdgeSides}" no válido para "panelEdgeSides". Admitidos: 0, 1, 4. Se usó 0 (sin canto).`,
+        })
+      }
+    }
+  }
 
   return { params: out, specAdjustments, dropped }
 }

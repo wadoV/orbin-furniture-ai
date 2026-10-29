@@ -129,6 +129,9 @@ const MODULE_HARDWARE_PROFILE = {
 
   // ─ DEFAULT (módulo desconocido) ───────────────────────
   'DEFAULT':                   { doors: 1, drawers: 0, shelves: 2, handles: 1 },
+  // ★ ADITIVO F2 2026-10-29 — panel plano suelto: cero herrajes. Sin esta entrada
+  //   caía en DEFAULT y cotizaba 1 puerta + 2 repisas + 1 tirador inexistentes.
+  'PANEL':                     { doors: 0, drawers: 0, shelves: 0, handles: 0 },
 }
 
 /**
@@ -158,6 +161,11 @@ function calcPanelAreaM2(cfg) {
   const W = (cfg.width  || 600) / 1000   // mm → m
   const H = (cfg.height || 720) / 1000
   const D = (cfg.depth  || 580) / 1000
+
+  // ★ ADITIVO F2 2026-10-29 — un panel plano suelto es UNA cara de MDF.
+  //   Sin este branch se facturaba como carcasa (2 laterales + techo + base +
+  //   fondo), es decir ~3-4× el área real.
+  if (cfg.moduleType === 'panel') return W * H
 
   const sides    = 2 * (H * D)           // 2 laterales
   const topBase  = 2 * (W * D)           // techo + base
