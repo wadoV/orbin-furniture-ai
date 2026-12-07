@@ -1123,7 +1123,14 @@ function generateFurniture(params) {
   // HARD_CONSTRAINT: Structural closure required for all drawer modules
   // ★ ADITIVO 2026-10-13 — Cierre estructural OBLIGATORIO para clósets
   let sepBottom = null   // cara inferior de la repisa separadora colocada (null si no hay)
-  if (numDrawers > 0 && !drawerTopFlush) {
+  // ★ T3 2026-12-06 — "las gavetas llenan el frente" por GEOMETRÍA, no sólo por drawerTopFlush.
+  //   drawerTopFlush excluye cava45 (necesita el travesaño superior), así que un gavetero cava45
+  //   sin puertas emitía PRIV_SEP + Estantes ATRAVESANDO las cajas (verificado con 1, 2 y 3
+  //   gavetas: piezas que se cortan y no se pueden montar). Gavetas alineadas arriba que no
+  //   dejan debajo un vano útil (< 100mm, mismo umbral que el separador) = no hay vano.
+  const drawersFillFront = drawerTopFlush ||
+    (numDrawers > 0 && drawerAlignment === 'top' && !baseMixed && (drawerYStart - (BH3 + T)) < 100)
+  if (numDrawers > 0 && !drawersFillFront) {
     // Calcular posición optimizada del separador
     let sepY
     
@@ -1183,8 +1190,8 @@ function generateFurniture(params) {
   // ★ FIX 2026-10-15 — con las gavetas llenando todo el frente (drawerTopFlush) no hay vano para
   //   estantes ni separador: antes el parser/UI dejaba numShelves=2 y salían PRIV_SEP + 2 Estantes
   //   (3 tiras de MDF) dentro del cajón. Se omiten y se REGISTRA (transparencia).
-  const shelvesToBuild = drawerTopFlush ? 0 : numShelves
-  if (drawerTopFlush && numShelves > 0) {
+  const shelvesToBuild = drawersFillFront ? 0 : numShelves
+  if (drawersFillFront && numShelves > 0) {
     cfg.numShelves = 0
     cfg.specAdjustments = [...(cfg.specAdjustments || []), {
       code: 'SHELVES_OMITTED_DRAWERS_FILL', severity: 'info', field: 'numShelves',

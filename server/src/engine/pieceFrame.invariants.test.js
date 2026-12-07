@@ -118,14 +118,8 @@ const KNOWN_VIOLATIONS = new Set([
   '10|I2|BR-009|BR-010', // triage: plantilla base_regrueso (geometría de taller, no marco)
   '10|I2|BR-009|BR-012', // triage: plantilla base_regrueso (geometría de taller, no marco)
   '10|I2|BR-010|BR-011', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '2|I2|GAV-EST-019|PRAT-024', // triage: geometría interna gavetas cava45 / repisa de privacidad
-  '2|I2|GAV-EST-019|PRIV_SEP-023', // triage: geometría interna gavetas cava45 / repisa de privacidad
   '2|I2|GAV-FF-009|TRAV-GAV-021', // triage: geometría interna gavetas cava45 / repisa de privacidad
   '2|I2|GAV-FF-013|TRAV-GAV-022', // triage: geometría interna gavetas cava45 / repisa de privacidad
-  '2|I2|GAV-FF-017|PRAT-024', // triage: geometría interna gavetas cava45 / repisa de privacidad
-  '2|I2|GAV-FF-017|PRIV_SEP-023', // triage: geometría interna gavetas cava45 / repisa de privacidad
-  '2|I2|GAV-LAT-018|PRAT-024', // triage: geometría interna gavetas cava45 / repisa de privacidad
-  '2|I2|GAV-LAT-018|PRIV_SEP-023', // triage: geometría interna gavetas cava45 / repisa de privacidad
   '2|I2|GAV-LAT-018|TRAV-F-003', // triage: caja de la gaveta superior invade la franja del travesaño frontal (antes chocaba TRAV-B, mal ubicado, con el frente)
   '4|I3|PORTA-007', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
   '4|I3|PORTA-008', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
