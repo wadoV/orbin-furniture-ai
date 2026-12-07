@@ -57,7 +57,21 @@ export function generateFactoryCutlist(rawPieces, options = {}) {
       // ★ ADITIVO 2026-10-29 — el canto que DECLARA el motor manda sobre la regla
       //   por tipo: las 4 puertas cava 45 y el tampo de 2 capas llevan los 4 bordes,
       //   el lateral/base sólo el frontal y las piezas con `{}` no llevan ninguno.
-      applyFlags(declared)
+      // ★ Auditoría Etapa 0 (2026-12-06) — MISMA regla que server generateCutList:
+      //   left/right → ancho · top/bottom → alto · front/back → según orientation.
+      //   edgeFlagsOf colapsa top→front; en una pieza 'x' (lateral de cajón) eso
+      //   descontaba el canto del LARGO en vez del ALTO.
+      const eb = p.edgeBanding
+      if (eb && !eb.all && (eb.top || eb.bottom)) {
+        if (eb.left) pushW()
+        if (eb.right) pushW()
+        if (eb.top) pushH()
+        if (eb.bottom) pushH()
+        if (eb.front) (fbOnWidth ? pushW : pushH)()
+        if (eb.back) (fbOnWidth ? pushW : pushH)()
+      } else {
+        applyFlags(declared)
+      }
     } else if (p.type === 'door' || p.type === 'drawer_front') {
       applyFlags({ front: true, back: true, left: true, right: true })
     } else if (p.type === 'structural' || p.type === 'shelf') {

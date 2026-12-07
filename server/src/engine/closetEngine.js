@@ -481,7 +481,7 @@ function generateDeskFurniture(cfg) {
     const boxD = pickSlideDepth(D - drawerDepthClearance(T, BT, cfg.backStyle, cfg.grooveDepth))
     const boxH = dh - 40
     if (boxOuterW > 2 * T && boxInnerW > 10 && boxH > 20 && boxD > 0) {
-      pieces.push({ ...makePiece(nextId('GAV-LAT'), `Lateral Cajon ${i+1}`, 'drawer_box', boxD, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), orientation: 'x', instances: drawerSideInstances(pedCenterX, yPos, D/2, boxOuterW, T), drawerGroupId: drawerId })
+      pieces.push({ ...makePiece(nextId('GAV-LAT'), `Lateral Cajon ${i+1}`, 'drawer_box', boxD, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { top: true } /* ★ canto SUPERIOR del lateral de cajón: descuenta alto */), orientation: 'x', instances: drawerSideInstances(pedCenterX, yPos, D/2, boxOuterW, T), drawerGroupId: drawerId })
       pieces.push({ ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajon ${i+1}`, 'drawer_box', boxInnerW, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), orientation: 'z', instances: drawerEndInstances(pedCenterX, yPos, D/2, boxD, T), drawerGroupId: drawerId })
       pieces.push({ ...makePiece(nextId('GAV-FUNDO'), `Fondo Cajon ${i+1}`, 'drawer_bottom', boxOuterW, boxD, 6, 1, pedCenterX, yPos - boxH/2 + 3, D/2, 'horizontal', { none: true }), drawerGroupId: drawerId })
     }
@@ -863,9 +863,19 @@ function generateFurniture(params) {
   // ★ ADITIVO 2026-10-19 — puxador cava 45° (puertas bajas): ranura de agarre libre.
   //   Los travesaños no pueden ocupar el frente entre tampo y puerta: se retranquean 100mm.
   const cavaSlotSetback = (cfg.puxadorCava45 && (cfg.numDoors || 0) > 0 && !isAereo) ? 100 : 0
+  // ★ Auditoría Etapa 0 (2026-12-06) — caras de referencia de los travesaños (marco +Z = frente):
+  //   · frontal: 20mm hacia dentro del frente, pero NUNCA delante de la cara de la carcasa
+  //     (CD): con puerta sobrepuesta y T > 20 (tablero de 25) invadía 5mm la puerta.
+  //     Con T ≤ 20 el resultado es idéntico al anterior (D − 20 < CD).
+  //   · trasero: contra la cara delantera REAL del fondo según backStyle (ranurado está
+  //     retranqueado grooveDepth; con BT + T/2 fijo chocaba con el fondo ranurado).
+  const tieFrontFace = Math.min(D - 20, CD)
+  const fondoFrontFace = (cfg.backStyle === 'grooved') ? (cfg.grooveDepth || 8) + BT
+    : (cfg.backStyle === 'nailed') ? 0
+    : BT
   if (useTieRails) {
-    if (!drawerTopFlush) pieces.push(makePiece(nextId('TRAV-F'), 'Travesaño Frontal', 'tie_strip', internalWidth - PV, tieH, T, 1, W/2, H - tieH/2, D - T/2 - 20 - cavaSlotSetback /* ★ 0.C (D2): frontal, cede la ranura cava */, 'horizontal', { front: true }, 'Refuerzo Estructural'))
-    pieces.push(makePiece(nextId('TRAV-B'), 'Travesaño Trasero', 'tie_strip', internalWidth - PV, tieH, T, 1, W/2, H - tieH/2, BT + T/2 /* ★ 0.C (D2): trasero, contra el fondo */, 'horizontal', { front: true }, 'Refuerzo Estructural'))
+    if (!drawerTopFlush) pieces.push(makePiece(nextId('TRAV-F'), 'Travesaño Frontal', 'tie_strip', internalWidth - PV, tieH, T, 1, W/2, H - tieH/2, tieFrontFace - T/2 - cavaSlotSetback /* ★ 0.C (D2): frontal, cede la ranura cava */, 'horizontal', { front: true }, 'Refuerzo Estructural'))
+    pieces.push(makePiece(nextId('TRAV-B'), 'Travesaño Trasero', 'tie_strip', internalWidth - PV, tieH, T, 1, W/2, H - tieH/2, fondoFrontFace + T/2 /* ★ 0.C (D2): trasero, contra la cara del fondo */, 'horizontal', { front: true }, 'Refuerzo Estructural'))
   } else {
     // COHERENCIA OBLIGATORIA: si el lateral se acortó (overlay), la tapa se apoya
     // encima y debe cubrir el ancho COMPLETO. Con W−2T quedaría flotando dejando
@@ -1102,7 +1112,7 @@ function generateFurniture(params) {
       // BUG FIX #2: skip drawer box if it's physically impossible (too narrow)
       if (boxOuterW > 2 * T && boxInnerW > 10 && boxD > 50 && individualBoxHeight > 20) {
         pieces.push({
-          ...makePiece(nextId('GAV-LAT'), `Lateral Cajón ${i+1}`, 'drawer_box', boxD, individualBoxHeight, T, 2, xPos, yPos, boxZ, 'horizontal', { front: true }), orientation: 'x',
+          ...makePiece(nextId('GAV-LAT'), `Lateral Cajón ${i+1}`, 'drawer_box', boxD, individualBoxHeight, T, 2, xPos, yPos, boxZ, 'horizontal', { top: true } /* ★ canto SUPERIOR del lateral de cajón: descuenta alto */), orientation: 'x',
           instances: drawerSideInstances(xPos, yPos, boxZ, boxOuterW, T),
           drawerGroupId: drawerId
         })

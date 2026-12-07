@@ -30,6 +30,15 @@ const MATRIX = [
   { moduleType: 'standard', width: 900, height: 2200, depth: 580, backStyle: 'nailed' },
   { moduleType: 'panel', width: 600, height: 400, thickness: 18 },
   { moduleType: 'base_regrueso' },
+  // ★ Auditoría 2026-12-06 — casos de la matriz amplia que el arnés no cubría:
+  { moduleType: 'base', width: 800, height: 720, depth: 580, hasCountertop: true, hasDoors: true, numDoors: 2, backStyle: 'grooved' }, // 11
+  { moduleType: 'base', width: 800, height: 720, depth: 580, hasCountertop: true, hasDoors: true, numDoors: 2, thickness: 25 },        // 12
+  { moduleType: 'aereo', width: 800, height: 700, depth: 350, hasDoors: true, numDoors: 2, puxadorCavaAereo: true },                 // 13
+  { moduleType: 'standard', width: 900, height: 2200, depth: 580, numDividers: 1, numShelves: 3 },                                    // 14
+  { moduleType: 'base', width: 800, height: 720, depth: 580, hasCountertop: true, numDividers: 1, numShelves: 3 },                    // 15
+  { moduleType: 'standard', width: 900, height: 2200, depth: 580, ovenPanel: true, hasDoors: true, numDoors: 1 },                     // 16
+  { moduleType: 'base', width: 800, height: 720, depth: 580, hasCountertop: true, numDrawers: 4, drawerLayout: 'horizontal' },        // 17
+  { moduleType: 'base', width: 800, height: 720, depth: 580, hasCountertop: true, numDrawers: 2 },                                     // 18
 ]
 
 function dims(p) {
@@ -154,6 +163,23 @@ const KNOWN_VIOLATIONS = new Set([
   '2|I2|GAV-EST-019#2|TRAV-F-003', // DECISIÓN taller G2: caja 187 (> frente 158) invade la franja del travesaño frontal
   '2|I2|GAV-LAT-018#1|TRAV-F-003', // DECISIÓN taller G2
   '2|I2|GAV-LAT-018#2|TRAV-F-003', // DECISIÓN taller G2
+  '13|I2|BASE-004|TAMPON-INF-AERO-009', // triage (previo): tapa inferior del aéreo cava en y = T/2, mismo lugar que el piso (¿va debajo, y∈[−T,0]?)
+  '14|I2|DIV-014|FUNDO-005', // triage (previo): lateral central de profundidad D−BT centrado en D/2 → pisa 3mm el fondo (debe arrancar en BT)
+  '15|I2|DIV-015|PORTA-016', // triage (previo): lateral central de base llega a z 568 > CD 562 → entra en la puerta sobrepuesta
+  '15|I2|DIV-015|PORTA-017', // triage (previo): idem
+  '15|I2|DIV-015|TRAV-B-004', // triage (previo): lateral central sin muesca para el travesaño trasero (y hasta 702, travesaños 650–720)
+  '15|I2|DIV-015|TRAV-F-003', // triage (previo): idem travesaño frontal
+  '16|I2|TAMPO-003|TAPA-HORNO-010', // triage (previo): tapa superior del nicho de horno en el mismo lugar que el techo
+  '17|I2|DIV-GAV-026|PORTA-029', // triage (previo): montante de gavetas llega a z 568 > CD → entra en la puerta
+  '17|I2|DIV-GAV-026|PRAT-028', // triage (previo): estante de ancho completo atraviesa el montante de gavetas
+  '17|I2|DIV-GAV-027|PORTA-030', // triage (previo): idem montante 2 × puerta
+  '17|I2|DIV-GAV-027|PRAT-028', // triage (previo): idem montante 2 × estante
+  '17|I2|GAV-EST-023#2|TRAV-F-003', // DECISIÓN taller G3: caja de la gaveta superior (baseMixed) cruza la franja del travesaño frontal
+  '17|I2|GAV-LAT-022#1|TRAV-F-003', // DECISIÓN taller G3
+  '17|I2|GAV-LAT-022#2|TRAV-F-003', // DECISIÓN taller G3
+  '18|I2|GAV-EST-015#2|TRAV-F-003', // DECISIÓN taller G3: caja superior y hasta 715, travesaño frontal 650–720 → al abrir chocaría
+  '18|I2|GAV-LAT-014#1|TRAV-F-003', // DECISIÓN taller G3
+  '18|I2|GAV-LAT-014#2|TRAV-F-003', // DECISIÓN taller G3
 ])
 
 describe('Piece Frame v1 — invariantes geométricos (trinquete)', () => {

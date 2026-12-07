@@ -260,7 +260,10 @@ const ORIENTATION_BY_TYPE = Object.freeze({
   piso: 'y', base: 'y', techo: 'y', shelf: 'y', repisa: 'y', estante: 'y',
   bancada: 'y', tampo: 'y', countertop: 'y', cubierta: 'y', drawer_bottom: 'y',
   fondo: 'z', standard_door: 'z', door: 'z', sliding_door: 'z', drawer_front: 'z',
-  baseboard: 'z', tie_strip: 'z', travesano: 'z', tampon_bottom: 'z', panel: 'z',
+  baseboard: 'z', tie_strip: 'z', travesano: 'z', panel: 'z',
+  // ★ Auditoría 2026-12-06: tapa inferior del aéreo cava = ACOSTADA (762×310×18, y = T/2).
+  //   Con 'z' los exports la dibujaban como pared de 310mm atravesando el piso.
+  tampon_bottom: 'y',
   // drawer_box es ambiguo (lateral 'x' / frente-trasera 'z'): lo declara cada llamada.
 })
 
