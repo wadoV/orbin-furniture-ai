@@ -159,9 +159,19 @@ export function extractPieces(modules){
       for(const p of src){
         const type=normalizeExportType(p.type)
         const f=edgeFlagsForPiece({...p,type})
+        // ★ 2026-12-06 — una entrada por COPIA FÍSICA. Antes se ignoraba `quantity`: las
+        //   etiquetas térmicas, el nesting del cliente y el G-code contaban 1 lateral y 1
+        //   frente/trasera por cajón cuando son 2. Mismo id `-k` y nombre `(k/n)` que el
+        //   cutList del servidor (generateCutList), para que plano, CSV y etiqueta nombren
+        //   igual a cada pieza. Con `instances` (Piece Frame v1 §1.5) cada copia lleva su posición.
+        const qty=Math.max(1,Math.floor(Number(p.quantity)||1))
+        for(let k=0;k<qty;k++){
+        const inst=(Array.isArray(p.instances)&&p.instances[k])||null
+        const baseName=p.name||p.type||'Unknown'
         pieces.push({
           moduleId:modId,
-          name:p.name||p.type||'Unknown',
+          pieceId:qty>1?`${p.id}-${k+1}`:p.id,
+          name:qty>1?`${baseName} (${k+1}/${qty})`:baseName,
           w:p.width||100,
           h:p.height||100,
           t:p.thickness||18,
@@ -174,8 +184,9 @@ export function extractPieces(modules){
           edgeT,
           edgeBanding:p.edgeBanding,
           orientation:p.orientation,
-          x:p.x, y:p.y, z:p.z,
+          x:inst?inst.x:p.x, y:inst?inst.y:p.y, z:inst?inst.z:p.z,
         })
+        }
       }
       return
     }

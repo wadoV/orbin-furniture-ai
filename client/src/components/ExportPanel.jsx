@@ -358,11 +358,14 @@ function generateEtiquetasPDF({ modules, user, lang, t }) {
   pieces.forEach((p, idx) => {
     if (idx > 0) doc.addPage([LBL_W, LBL_H], 'landscape')
 
-    // Track instance per piece name per module
+    // ★ 2026-12-06 — correlativo por MÓDULO + ABREVIATURA (antes por nombre): el código
+    //   impreso se repetía entre piezas distintas con la misma abreviatura (Lateral
+    //   Izquierdo/Derecho → ambos LAT-01) y, ahora que hay una etiqueta por copia física,
+    //   también entre las dos copias de cada lateral de cajón. Debe ser único en el módulo.
     const modId = p.moduleId || p.modId || 'MOD'
-    const key = `${modId}-${p.name}`
-    instanceCount[key] = (instanceCount[key] || 0) + 1
     const abbr = pieceAbbr(p.name, t)
+    const key = `${modId}-${abbr}`
+    instanceCount[key] = (instanceCount[key] || 0) + 1
     const labelCode = `${String(modId).toUpperCase()}-${abbr}-${String(instanceCount[key]).padStart(2,'0')}`
 
     // ── Outer border ──────────────────────────────────────────────────────
