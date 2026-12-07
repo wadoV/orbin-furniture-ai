@@ -2,7 +2,7 @@
 title: Etapa 0 — Contrato geométrico de pieza (Piece Frame v1)
 project: Orbin AI
 area: motor paramétrico / interoperabilidad CAD
-status: 0.A–0.D ejecutadas en working tree (sin commit) · 0.E/0.F pendientes · 32 violaciones en triage
+status: 0.A–0.G commiteadas en feat/piece-frame-v1 · 15 violaciones = decisiones de taller (§8)
 created: 2026-12-06
 tags: [orbin, motor, sketchup, cad, etapa0, spec]
 depends_on: []
@@ -69,13 +69,20 @@ Coordenadas en el marco **local de la pieza**: `u` a lo largo de `width`, `v` a 
   face: 'A' | 'B' | 'edge:L1' | 'edge:L2' | 'edge:W1' | 'edge:W2',
   origin: [u, v],            // mm
   size: [du, dv],            // mm (pocket/groove)
-  depth: 0,                  // mm
-  radius: 0,                 // mm, opcional
+  millingDepth: null,        // mm de fresado; null = el motor no lo define (NO IMPLEMENTADO)
+  cornerRadius: 0,           // mm, opcional
+  openEdge: 'edge:L2',       // opcional: canto al que abre el rebajo
   tool: 'router' | 'drill',  // opcional
-  legacy: { ... }            // claves históricas sin tocar (ROUTER_POCKET_HANDLE, edge:'top_center')
+  // + claves históricas al mismo nivel, intactas (type:'ROUTER_POCKET_HANDLE', width,
+  //   depth = extensión del rebajo desde el canto, radius, edge:'top_center')
 }
 ```
 La cara A es la que mira hacia +eje de `orientation`; para frentes y puertas, la exterior. Los bordes L1/L2 corren a lo largo de `width` (inferior/superior) y W1/W2 a lo largo de `height` (izquierdo/derecho).
+
+> Implementado (0.E): se usa `millingDepth` y no `depth`, porque `depth` ya existía con otro significado (cuánto baja el rebajo desde el canto superior).
+
+### 1.5 Copias físicas (`instances`) — 0.G
+Una pieza con `quantity > 1` lleva `instances: [{x,y,z}, …]`, una posición (centro) por copia física, con `instances.length === quantity`. Su propio `x/y/z` sigue siendo el centro del grupo. El despiece y las cantidades no cambian. Los exportadores generan una caja por copia; un diseño anterior sin `instances` sigue saliendo como una sola caja. Hoy aplica a los laterales (`GAV-LAT`) y a la pieza frente/trasera (`GAV-EST`) de la caja de gaveta.
 
 ---
 
@@ -289,7 +296,36 @@ a test comparing JSON of the 0.A matrix with and without the change.
   - Puertas de correr: las dos hojas en el mismo plano Z (falta offset de riel).
   - base_regrueso: 14 solapamientos internos de la plantilla (regrueso de base vs zócalo/piso/puertas).
 
+### Commits (rama `feat/piece-frame-v1`, sale de `demo/piloto-taller-martes`)
+| Commit | Contenido |
+|---|---|
+| `f6244b5` | Trabajo pendiente del piloto, tal como estaba. Incluye `baseRegrueso.js` y `liftDoorRules.js`, que el motor ya cargaba pero nunca se habían commiteado. |
+| `4ae8308` | Etapa 0.A–0.D |
+| `6701781` | T2: puertas de correr en canales alternados + x en el marco del módulo (estaban corridas 18 mm). |
+| `2700432` | T3a: sin separador ni estante dentro de una pila de gavetas que llena el frente (cava45 los generaba atravesando las cajas). |
+| `d259fef` | T4/T1: muescas declaradas de base_regrueso + plano frontal de puertas legacy (D = carcasa). |
+| `2fa027a` | 0.G: `instances` para quantity > 1 → los exports 3D dibujan los dos laterales y las dos piezas frente/trasera de cada caja. |
+| `a01a6a6` | 0.F: uniones opt-in (`joineryType`) conectadas al motor. Salida por defecto idéntica byte a byte (11/11); avisos JOINERY_* traducidos ES/PT/EN. |
+| `0a43b22` | 0.E: mecanizado v1 con coordenadas locales para la cava CNC. |
+
+Trinquete: 130 → 64 → 32 → 31 → 25 → **15** (+2 al medir por copia física en 0.G; son el mismo caso G2 visto pieza por pieza).
+
 ### Pendiente
-- **Commit:** el árbol tenía 45 archivos sin commitear de antes (rama `demo/piloto-taller-martes`) en los mismos archivos. Un commit por ruta los mezclaría. Opciones: commitear primero ese WIP y luego aplicar el parche, o aplicarlo en una rama limpia.
-- 0.E mecanizado v1 · 0.F uniones opcionales · triage de las 32 · contador de fallback legacy en exportAdapters.
-- Avisar a los pilotos: cambian las medidas de corte de los laterales (D1) y los exports 3D (fondo).
+- Las decisiones de taller de §8.
+- Contador de fallback legacy en exportAdapters (menor).
+- Avisar a los pilotos: cambian las medidas de corte de los laterales (D1), los exports 3D (fondo, cajas completas) y la posición de las puertas de correr.
+
+## 8. Decisiones de taller pendientes (las 15 violaciones restantes)
+
+Todas son medidas o posiciones de un manual o sistema de taller. No son errores de coordenadas. Cada opción cambia medidas de corte, así que necesitan tu criterio.
+
+| ID | Problema medido | Opciones |
+|---|---|---|
+| **G1** | Gavetas cava45 sin puertas: frente 158 + luz 30 + travesaño 50 = 238 en una celda de 195. El travesaño pisa 17 mm del frente inferior. | (a) travesaño por detrás del plano de frentes y caja más baja que su borde · (b) travesaño de 35 mm que entre en la luz · (c) recalcular el alto de los frentes descontando el travesaño |
+| **G2** | Caja de gaveta de 187 mm, más alta que su frente de 158 (`boxHeights = frontHeights − 5` usa la celda, no el frente con cava). La caja superior invade la franja del travesaño frontal; al abrir chocaría. | caja = alto del frente cava − holgura superior (16) → afecta el corte de cajas cava45 |
+| **R1** | base_regrueso: lateral corto y regrueso lateral miden 510 con retiro de 20 → llegan a 530 y pisan el fondo de 6 mm. El central sí descuenta (504 = 530 − 20 − 6). | lateral corto y regrueso = 504, o retiro de 14 |
+| **R2** | Esquinas regrueso lateral × regrueso de base × lateral central (≈10 mm). | descontar la capa en el regrueso de base, o cortar a inglete |
+| **R3** | Base de 524 desde el frente ocupa los 30 mm del falso regrueso de base. | base de 494, o regrueso por delante de la base (envolvente +30) |
+| **R4** | Zócalo frontal y primera capa de regrueso en el mismo plano (se solapan 15 mm en Y). | zócalo retrasado 30 mm, o regrueso desde y = 50 |
+| **R5** | Las puertas arrancan en y = 68 (base + 3) y el regrueso de base llega a 75: 7 mm de choque en el plano frontal. | puertas desde 78 (alto 662), o regrueso de 33 mm |
+| **R6** | L frontal 50/70: los dos tramos comparten la esquina de 15×15. | tramo vertical de 35 bajo el horizontal, o horizontal de 55 detrás del vertical |
