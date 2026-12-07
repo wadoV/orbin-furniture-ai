@@ -2,7 +2,7 @@
 title: Etapa 0 — Contrato geométrico de pieza (Piece Frame v1)
 project: Orbin AI
 area: motor paramétrico / interoperabilidad CAD
-status: 0.A–0.G commiteadas en feat/piece-frame-v1 · 15 violaciones = decisiones de taller (§8)
+status: 0.A–0.G commiteadas + auditoría (§9, 4 defectos corregidos en 76ac3f5) · pendientes = decisiones de taller (§8) y defectos previos (§9)
 created: 2026-12-06
 tags: [orbin, motor, sketchup, cad, etapa0, spec]
 depends_on: []
@@ -316,6 +316,7 @@ Trinquete: 130 → 64 → 32 → 31 → 25 → **15** (+2 al medir por copia fí
 - Avisar a los pilotos: cambian las medidas de corte de los laterales (D1), los exports 3D (fondo, cajas completas) y la posición de las puertas de correr.
 
 ## 8. Decisiones de taller pendientes (las 15 violaciones restantes)
+> Actualizado por la auditoría (§9): se suma **G3** — en bases con gaveta arriba y puertas abajo (baseMixed), la caja de la gaveta superior llega a y = 715 y el travesaño frontal ocupa 650–720: al abrir chocaría. Es de la misma familia que G2 (el alto de la caja no considera el travesaño).
 
 Todas son medidas o posiciones de un manual o sistema de taller. No son errores de coordenadas. Cada opción cambia medidas de corte, así que necesitan tu criterio.
 
@@ -329,3 +330,42 @@ Todas son medidas o posiciones de un manual o sistema de taller. No son errores 
 | **R4** | Zócalo frontal y primera capa de regrueso en el mismo plano (se solapan 15 mm en Y). | zócalo retrasado 30 mm, o regrueso desde y = 50 |
 | **R5** | Las puertas arrancan en y = 68 (base + 3) y el regrueso de base llega a 75: 7 mm de choque en el plano frontal. | puertas desde 78 (alto 662), o regrueso de 33 mm |
 | **R6** | L frontal 50/70: los dos tramos comparten la esquina de 15×15. | tramo vertical de 35 bajo el horizontal, o horizontal de 55 detrás del vertical |
+
+## 9. Auditoría de conformidad — 2026-12-06 (commit `76ac3f5`)
+
+**Método.** La auditoría no usó los 11 casos con los que se construyó el arnés, para que el trabajo no se calificara a sí mismo:
+- Matriz amplia de **112 configuraciones y 1336 piezas** (4 tipos de módulo × 28 variantes), revisada contra cada cláusula del contrato.
+- Diff **completo del despiece** contra el motor anterior a la Etapa 0 (`f6244b5`) en 90 configuraciones.
+
+### Cumple
+| Cláusula | Resultado |
+|---|---|
+| §1.2 `orientation` en toda pieza | 1336/1336 piezas |
+| §1.3 `frame` + `engineVersion` | 112/112 salidas |
+| §1.1 fondo atrás | 0 fondos en la mitad delantera |
+| §1.4 mecanizado dentro de la cara | 0 fuera |
+| §1.5 `instances.length === quantity` | 0 errores |
+| Despiece vs. pre-Etapa 0 | Solo cambian las piezas de D1 (laterales del mueble, divisores, montantes, tamponados). Igual cantidad de piezas y herrajes en las 90 configuraciones. |
+
+### Defectos de la Etapa 0 encontrados y corregidos (`76ac3f5`)
+1. **D1 se aplicó también a los laterales de cajón.** Su canto va arriba, así que pasaron de `500 × 171.5` a `499.5 × 172`: más cortos que la corredera y más altos que la pieza frente/trasera. Ahora declaran `{top:true}`. Además, el CSV del cliente colapsaba `top` en `front`; ahora aplica la misma regla que el servidor. Queda cubierto por `cutlistParity.test.js`, que falla contra el commit anterior.
+2. **Travesaño trasero contra fondo ranurado**: chocaban. Ahora el travesaño se apoya en la cara real del fondo según `backStyle`.
+3. **Travesaño frontal con tablero de 25 mm** invadía 5 mm la puerta sobrepuesta. Ahora su cara queda en `min(D − 20, CD)`; con T = 18 no cambia nada.
+4. **`tampon_bottom` con `'z'`** (copiado de la heurística vieja): es una tapa acostada, así que pasa a `'y'`. Los exports la dibujaban como una pared de 310 mm.
+
+### Desvíos del spec que siguen abiertos (no son defectos de geometría)
+- §1.3 / 0.D: no implementé el contador `legacyOrientationFallbacks`. Los consumidores usan `orientation` si existe, sin mirar `frame`. El resultado es equivalente, pero sin métrica.
+- `engineVersion` no lo consume nadie todavía (solo `version`); existe por el §1.3.
+- `makePiece` redondea los centros a mm enteros. Con espesores impares (15, 25) las caras quedan a ±0,5 mm, dentro de la tolerancia. El contrato dice "centro exacto".
+- §1.1 envolvente: hay excepciones reales que no estaban declaradas:
+  - puertas legacy y tamponados a ras de ellas (hasta D + T);
+  - puertas de correr sobrepuestas (hasta D + T + 25);
+  - puerta del aéreo con cava, que baja 15 mm por debajo del módulo.
+
+### Defectos PREVIOS a la Etapa 0 que destapó la auditoría (no tocados)
+- **`extractPieces` ignora `quantity`**: las **etiquetas térmicas** y el **nesting del cliente** cuentan 1 lateral/frente/trasera por cajón cuando son 2. El CSV principal no tiene el problema porque sale del `cutList` del servidor. Afecta al taller.
+- Lateral central centrado en D/2 (pisa 3 mm el fondo). En las bases llega 6 mm dentro del plano de las puertas y no tiene muesca para los travesaños.
+- Montantes de gavetas dentro de la puerta y atravesados por el estante de ancho completo.
+- Tapa del nicho del horno en el mismo lugar que el techo. Tapa inferior del aéreo con cava en el mismo lugar que el piso.
+
+El arnés ahora cubre 19 casos; trinquete **32** = 15 decisiones de taller (G1, G2, R1–R6) + **G3** (6) + 11 triage previos.
