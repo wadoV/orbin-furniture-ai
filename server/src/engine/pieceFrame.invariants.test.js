@@ -65,6 +65,32 @@ function isGrooveJoint(cfg, A, B) {
   return Math.min(...overlapExtents(A.b, B.b)) <= gd + EPS
 }
 
+// Uniones DECLARADAS por el propio generador (no son choques). Cada entrada cita la nota
+// de la pieza que la declara. Sólo se admiten con la interpenetración medida.
+const DECLARED_JOINTS = [
+  // baseRegrueso.js · Lateral Central: "Muesca frontal para la L de 50/70mm y muesca
+  // trasera para el travesaño superior".
+  { a: 'Lateral Central', b: 'Travesaño Frontal', maxMinOverlap: 15 + EPS, why: 'muesca frontal (L)' },
+  { a: 'Lateral Central', b: 'Travesaño Trasero', maxMinOverlap: 15 + EPS, why: 'muesca trasera' },
+]
+function isDeclaredJoint(cfg, A, B) {
+  if (cfg.moduleType !== 'base_regrueso') return false
+  const names = [A.p.name, B.p.name]
+  return DECLARED_JOINTS.some(j => names.includes(j.a) && names.includes(j.b) &&
+    Math.min(...overlapExtents(A.b, B.b)) <= j.maxMinOverlap)
+}
+
+// Plano frontal de la puerta según el método de montaje (closetEngine: doorStyle).
+//   overlay (default de 'base'): la puerta está DENTRO de D → cara exterior en z = D.
+//   legacy  (default del resto):  D es la CARCASA y la puerta va sobrepuesta por delante
+//   → cara exterior en z = D + T. Semántica histórica declarada (Piece Frame v1 §1.1).
+function doorFrontPlane(cfg, door) {
+  const style = (cfg.doorStyle && cfg.doorStyle !== 'auto') ? cfg.doorStyle
+    : (cfg.moduleType === 'base' ? 'overlay' : 'legacy')
+  const legacy = style === 'legacy' && !['base_regrueso', 'desk', 'panel'].includes(cfg.moduleType)
+  return cfg.depth + (legacy ? door.thickness : 0)
+}
+
 function collectViolations() {
   const out = []
   MATRIX.forEach((params, ci) => {
@@ -76,7 +102,8 @@ function collectViolations() {
     for (const { p, b } of boxes) {
       if (!['x', 'y', 'z'].includes(p.orientation)) out.push(`${ci}|I1|${p.id}`)
       if (!b) continue
-      if ((p.type === 'standard_door' || p.type === 'drawer_front') && !sliding && Math.abs(b.max[2] - D) > EPS) {
+      const frontPlane = p.type === 'standard_door' ? doorFrontPlane(r.configuration, p) : D
+      if ((p.type === 'standard_door' || p.type === 'drawer_front') && !sliding && Math.abs(b.max[2] - frontPlane) > EPS) {
         out.push(`${ci}|I3|${p.id}`)
       }
       if (p.type === 'fondo' && !(p.z < D / 2)) out.push(`${ci}|I4|${p.id}`)
@@ -86,7 +113,7 @@ function collectViolations() {
         const A = boxes[i], B = boxes[j]
         if (!A.b || !B.b) continue
         if (A.p.drawerGroupId && A.p.drawerGroupId === B.p.drawerGroupId) continue
-        if (overlapsAllAxes(A.b, B.b) && !isGrooveJoint(r.configuration, A, B)) {
+        if (overlapsAllAxes(A.b, B.b) && !isGrooveJoint(r.configuration, A, B) && !isDeclaredJoint(r.configuration, A, B)) {
           const [a, b] = [A.p.id, B.p.id].sort()
           out.push(`${ci}|I2|${a}|${b}`)
         }
@@ -101,32 +128,24 @@ function collectViolations() {
 // VISIBLES las que la heurística ocultaba (piezas sin orientation no se medían) → 64.
 // 0.C: fondo/travesaños/base_regrueso al marco +Z = frente → 32. Quedan sólo `triage:`
 // (geometría real a revisar con el taller, NO errores de marco).
+// T2 (correr) 32→31 · T3a (estantes dentro de gavetas cava45) →25 · T4/T1 (uniones declaradas
+// y plano frontal legacy) →15. Lo que queda son DECISIONES de taller: docs/ETAPA0 §8.
 const KNOWN_VIOLATIONS = new Set([
-  '0|I3|PORTA-018', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
-  '0|I3|PORTA-019', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
-  '10|I2|BR-002|BR-013', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-003|BR-006', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-003|BR-013', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-004|BR-005', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-004|BR-006', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-005|BR-007', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-005|BR-014', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-005|BR-015', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-005|BR-016', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-005|BR-017', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-006|BR-009', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-009|BR-010', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-009|BR-012', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '10|I2|BR-010|BR-011', // triage: plantilla base_regrueso (geometría de taller, no marco)
-  '2|I2|GAV-FF-009|TRAV-GAV-021', // triage: geometría interna gavetas cava45 / repisa de privacidad
-  '2|I2|GAV-FF-013|TRAV-GAV-022', // triage: geometría interna gavetas cava45 / repisa de privacidad
-  '2|I2|GAV-LAT-018|TRAV-F-003', // triage: caja de la gaveta superior invade la franja del travesaño frontal (antes chocaba TRAV-B, mal ubicado, con el frente)
-  '4|I3|PORTA-007', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
-  '4|I3|PORTA-008', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
-  '7|I3|PORTA-009', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
-  '7|I3|PORTA-010', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
-  '8|I3|PORTA-009', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
-  '8|I3|PORTA-010', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
+  '10|I2|BR-002|BR-013', // DECISIÓN taller R1: lateral corto 510 + retiro 20 = 530 pisa el fondo de 6mm (el central sí usa 504 = 530−20−6)
+  '10|I2|BR-003|BR-006', // DECISIÓN taller R2: esquina regrueso lateral × regrueso de base (sin descuento de capa)
+  '10|I2|BR-003|BR-013', // DECISIÓN taller R1: regrueso lateral 510 + retiro 20 pisa el fondo
+  '10|I2|BR-004|BR-005', // DECISIÓN taller R3: base 524 desde el frente ocupa los 30mm del falso regrueso de base
+  '10|I2|BR-004|BR-006', // DECISIÓN taller R3: idem capa 2
+  '10|I2|BR-005|BR-007', // DECISIÓN taller R4: zócalo frontal y 1ª capa de regrueso en el mismo plano (15mm en Y)
+  '10|I2|BR-005|BR-014', // DECISIÓN taller R5: puerta arranca en 68 (base+3) y el regrueso de base llega a 75 → 7mm
+  '10|I2|BR-005|BR-015', // DECISIÓN taller R5
+  '10|I2|BR-005|BR-016', // DECISIÓN taller R5
+  '10|I2|BR-005|BR-017', // DECISIÓN taller R5
+  '10|I2|BR-006|BR-009', // DECISIÓN taller R2: esquina regrueso de base × lateral central
+  '10|I2|BR-010|BR-011', // DECISIÓN taller R6: L frontal 50/70 — los dos tramos comparten la esquina de 15×15
+  '2|I2|GAV-FF-009|TRAV-GAV-021', // DECISIÓN taller G1: frente 158 + luz 30 + travesaño 50 no caben en la celda de 195 (cava45)
+  '2|I2|GAV-FF-013|TRAV-GAV-022', // DECISIÓN taller G1
+  '2|I2|GAV-LAT-018|TRAV-F-003', // DECISIÓN taller G2: caja 187 (> frente 158) invade la franja del travesaño frontal
 ])
 
 describe('Piece Frame v1 — invariantes geométricos (trinquete)', () => {
