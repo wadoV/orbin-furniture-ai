@@ -49,6 +49,8 @@ const ADJUSTMENT_SOURCES = [
   'engine/closetEngine.js',
   'engine/nlParser.js',
   'ai/paramContract.js',
+  // ★ Etapa 0.F: sus specAdjustments (JOINERY_*) viajan al plano vía generateProject.
+  'engine/joineryExtensions.js',
 ]
 
 /** Rutas HTTP cuyo `code` viaja al cliente dentro de una respuesta de error. */

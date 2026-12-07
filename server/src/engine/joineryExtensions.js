@@ -235,6 +235,7 @@ function attachJoineryToDespiece(pieces, cfg = {}, opts = {}) {
         code: 'JOINERY_TYPE_UNKNOWN',
         severity: 'warning',
         field: 'joineryType',
+        params: { requested: mode.requested },   // ★ i18n (message intacto = fallback)
         message: `"${mode.requested}" no es un tipo de unión soportado ` +
                  `(mortise_tenon, dovetail). Se dejó el despiece sin uniones.`,
       })
@@ -272,6 +273,7 @@ function attachJoineryToDespiece(pieces, cfg = {}, opts = {}) {
         severity: 'warning',
         field: 'joineryType',
         pieceId: piece.id,
+        params: { pieceId: piece.id, type: mode.type, errors: validation.errors.join(' ') },
         message: `La pieza ${piece.id} no admite ${mode.type}: ${validation.errors.join(' ')}`,
       })
     }

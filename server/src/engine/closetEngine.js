@@ -22,6 +22,7 @@ const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, ED
 // ★ ADITIVO F2 2026-10-29 — topología 'panel': pieza plana suelta, sin carcasa.
 const { generateLoosePanel } = require('./loosePanel')
 const { generateBaseRegrueso } = require('./baseRegrueso')
+const { attachJoineryToDespiece } = require('./joineryExtensions')
 
 // ★ RODAPIÉ UNIVERSAL 2026-07-20 — recuo con guard de fondo.
 //   El zócalo frontal se coloca en `z = D − T/2 − inset` y el trasero en `z = T/2 + inset`.
@@ -1817,7 +1818,12 @@ function generateProject(params) {
       generated = generateBaseRegrueso(brCfg)
     }
     else generated = generateFurniture(cfg)
-    const { pieces, config, internalDimensions } = generated
+    const { pieces: rawPieces, config, internalDimensions } = generated
+    // ★ Etapa 0.F 2026-12-06 — uniones OPT-IN (joineryType ya pasa por paramContract y
+    //   el motor lo ignoraba). Inactivo ⇒ misma referencia de piezas y salida idéntica.
+    //   Activo ⇒ sólo AGREGA `piece.joinery`; medidas y posiciones intactas.
+    const joinery = attachJoineryToDespiece(rawPieces, config)
+    const pieces = joinery.pieces
     // ★ 2026-10-17 — el despiece descuenta el espesor de cinta ELEGIDO (no un 1.0 fijo).
     //   Se publica el valor resuelto en `configuration` para que UI, export y regen lo lean.
     const edge = resolveEdgeBandThickness(config)
@@ -1831,6 +1837,7 @@ function generateProject(params) {
     // para que UI y PDF puedan mostrarla. Nada se corrige en silencio.
     const specAdjustments = [...(config.specAdjustments || [])]
     if (edge.adjustment) specAdjustments.push(edge.adjustment)
+    specAdjustments.push(...joinery.adjustments)
     for (const group of nesting) {
       if (group.oversizedPieces && group.oversizedPieces.length) {
         specAdjustments.push({
@@ -1895,6 +1902,7 @@ function generateProject(params) {
       version:     ENGINE_VERSION,
       engineVersion: ENGINE_VERSION,
       frame:       PIECE_FRAME_VERSION,   // ★ Etapa 0.B — contrato de coordenadas (Piece Frame v1)
+      joinery:     joinery.active ? { type: joinery.joineryType, specs: joinery.specs } : undefined,
       generatedAt: new Date().toISOString(),
       units:       'mm',
       dimensions: {

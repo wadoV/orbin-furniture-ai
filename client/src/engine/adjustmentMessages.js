@@ -149,6 +149,17 @@ const ADJUSTMENT_TEMPLATES = {
     'Não há espaço suficiente para o separador estrutural acima das gavetas.',
     'There is not enough space for the structural separator above the drawers.'
   ],
+  // ★ Etapa 0.F 2026-12-06 — uniones opt-in (joineryExtensions.attachJoineryToDespiece)
+  JOINERY_TYPE_UNKNOWN: [
+    '"{requested}" no es un tipo de unión soportado (mortise_tenon, dovetail). Se dejó el despiece sin uniones.',
+    '"{requested}" não é um tipo de união suportado (mortise_tenon, dovetail). O plano de corte ficou sem uniões.',
+    '"{requested}" is not a supported joint type (mortise_tenon, dovetail). The cut list was left without joints.'
+  ],
+  JOINERY_NOT_FABRICABLE: [
+    'La pieza {pieceId} no admite {type}: {errors}',
+    'A peça {pieceId} não admite {type}: {errors}',
+    'Piece {pieceId} cannot take {type}: {errors}'
+  ],
   SHELVES_OMITTED_DRAWERS_FILL: [
     'Las gavetas ocupan todo el frente: se omitieron {requested} estante(s) y el separador (no hay vano).',
     'As gavetas ocupam toda a frente: {requested} prateleira(s) e o separador foram omitidos (não há vão).',
