@@ -363,7 +363,7 @@ Todas son medidas o posiciones de un manual o sistema de taller. No son errores 
   - puerta del aéreo con cava, que baja 15 mm por debajo del módulo.
 
 ### Defectos PREVIOS a la Etapa 0 que destapó la auditoría (no tocados)
-- **`extractPieces` ignora `quantity`**: las **etiquetas térmicas** y el **nesting del cliente** cuentan 1 lateral/frente/trasera por cajón cuando son 2. El CSV principal no tiene el problema porque sale del `cutList` del servidor. Afecta al taller.
+- ~~**`extractPieces` ignora `quantity`**~~ → **RESUELTO** en `8c1ffe4`: ahora genera una entrada por copia física, con el mismo id `-k` y nombre `(k/n)` que el `cutList` del servidor, y la posición de cada copia según `instances`. Las etiquetas térmicas, el nesting del cliente y el G-code cuentan 23 piezas, no 19, en un armario de 900 con 2 gavetas. El código de etiqueta (`MOD-LAT-NN`) pasa a ser único dentro del módulo; antes "Lateral Izquierdo" y "Lateral Derecho" salían los dos como LAT-01. Queda cubierto por `cutlistParity.test.js`: 11 de sus tests fallan con el código anterior.
 - Lateral central centrado en D/2 (pisa 3 mm el fondo). En las bases llega 6 mm dentro del plano de las puertas y no tiene muesca para los travesaños.
 - Montantes de gavetas dentro de la puerta y atravesados por el estante de ancho completo.
 - Tapa del nicho del horno en el mismo lugar que el techo. Tapa inferior del aéreo con cava en el mismo lugar que el piso.
