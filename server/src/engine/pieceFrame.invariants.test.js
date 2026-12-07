@@ -129,7 +129,6 @@ const KNOWN_VIOLATIONS = new Set([
   '2|I2|GAV-LAT-018|TRAV-F-003', // triage: caja de la gaveta superior invade la franja del travesaño frontal (antes chocaba TRAV-B, mal ubicado, con el frente)
   '4|I3|PORTA-007', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
   '4|I3|PORTA-008', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
-  '5|I2|PORTA-CORRER-009|PORTA-CORRER-010', // triage: puertas de correr en el mismo plano Z (falta offset de riel)
   '7|I3|PORTA-009', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
   '7|I3|PORTA-010', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante
   '8|I3|PORTA-009', // triage: semántica de D — doorStyle legacy/aéreo: D = carcasa, la puerta sobrepuesta sale T por delante

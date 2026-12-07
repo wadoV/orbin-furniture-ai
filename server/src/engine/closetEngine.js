@@ -181,6 +181,10 @@ function makePiece(id, name, type, w, h, t, qty, x, y, z, grainDir, edgeBanding,
 const SLIDING_RAIL_OFFSET = 80        // retranqueo para riel
 const SLIDING_SHEET_OVERLAP = 100      // traslape entre hojas
 const SLIDING_DOOR_HEIGHT_DEDUCTION = 35  // descontar para kit carros
+// ★ T2 2026-12-06 — paso entre los dos canales del riel "duplo 50mm" del BOM (50/2).
+//   Las hojas contiguas se traslapan SLIDING_SHEET_OVERLAP en X; sólo pueden hacerlo
+//   si corren en canales distintos. Antes todas compartían el plano z → se cruzaban.
+const SLIDING_TRACK_PITCH = 25
 
 function calculateSlidingDoors(cfg, D, CD, T, BT, internalWidth, internalDepth, H, hasDoors, nextId) {
   const { slidingDoorSheets = 2, puxadorCava45 = false } = cfg
@@ -226,13 +230,22 @@ function calculateSlidingDoors(cfg, D, CD, T, BT, internalWidth, internalDepth, 
   const doorY = yBase + doorHeight / 2
   
   for (let i = 0; i < nSheets; i++) {
-    const xPos = (internalWidth / 2) + (i - (nSheets - 1) / 2) * (sheetWidth - sheetOverlap)
+    // ★ T2 2026-12-06 — marco del módulo: x = 0 es la cara EXTERIOR izquierda. El vano
+    //   arranca en T; antes faltaba + T y las hojas quedaban corridas 18mm a la izquierda
+    //   (20mm de luz a un lado y 56mm al otro en un 1800).
+    const xPos = T + (internalWidth / 2) + (i - (nSheets - 1) / 2) * (sheetWidth - sheetOverlap)
+    // Canal alternado. Las hojas son SOBREPUESTAS (delante de la carcasa: cubren el canto
+    //   del piso), así que ambos canales quedan por delante de z = CD: hojas pares en el
+    //   plano histórico (CD + T/2), impares un paso hacia AFUERA. Un canal hacia adentro
+    //   chocaba con piso y repisas, que llegan al frente de la carcasa.
+    const trackPitch = Math.max(SLIDING_TRACK_PITCH, T + 2)
+    const sheetZ = CD + T/2 + (i % 2) * trackPitch
     const notes = puxadorCava45 ? "USINAGEM: Cava 45° superior + labio 3mm" : ""
     
     pieces.push(makePiece(
       nextId("PORTA-CORRER"), `Porta de Correr ${i + 1}/${nSheets}`, "sliding_door",
       sheetWidth, doorHeight, T, 1,
-      xPos, doorY, CD + T/2,
+      xPos, doorY, sheetZ,
       "vertical", { all: true }, notes, "sliding_door"
     ))
   }
@@ -243,7 +256,7 @@ function calculateSlidingDoors(cfg, D, CD, T, BT, internalWidth, internalDepth, 
     pieces.push(makePiece(
       nextId('TRAV-CAVA'), 'Traviesa Respaldo Cava 45°', 'travesano',
       internalWidth, traviesaHeight, T, 1,
-      internalWidth / 2, yBase + doorHeight + traviesaHeight / 2, CD + T/2,
+      T + internalWidth / 2 /* ★ T2: vano arranca en T */, yBase + doorHeight + traviesaHeight / 2, CD + T/2,
       'horizontal', { front: true },
       'Cierre visual y anti-polvo para cava 45°', 'travesano'
     ))
