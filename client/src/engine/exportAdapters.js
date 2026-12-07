@@ -42,7 +42,13 @@ function pieceToBox(p){
 // Cajas-mundo de un módulo: usa pieces[] si existen; si no, deriva de configuration
 export function moduleBoxes(mod, fallbackPieces){
   const pieces=(mod.pieces&&mod.pieces.length)?mod.pieces:(mod.piezas||null)
-  if(pieces) return pieces.filter(p=>typeof p.x==='number').map(pieceToBox)
+  // ★ Etapa 0.G — Piece Frame v1: una pieza con `instances` (quantity>1: laterales y
+  //   frente/trasera de caja de gaveta) se exporta como UNA caja por copia física.
+  //   Sin `instances` (diseños previos) se conserva una caja en el centro del grupo.
+  if(pieces) return pieces.filter(p=>typeof p.x==='number').flatMap(p=>
+    (Array.isArray(p.instances)&&p.instances.length)
+      ? p.instances.map((inst,k)=>({...pieceToBox({...p,...inst}),instance:k+1}))
+      : [pieceToBox(p)])
   // fallback: piezas planas sin posición → colócalas como cortes (sin geometría de ensamble)
   return (fallbackPieces||[]).map((p,i)=>({name:p.name,type:p.type,cx:(p.w||p.width||100)/2,cy:(p.h||p.height||100)/2,cz:(p.t||p.thickness||18)/2,dx:p.w||p.width||100,dy:p.h||p.height||100,dz:p.t||p.thickness||18,thickness:p.t||18}))
 }

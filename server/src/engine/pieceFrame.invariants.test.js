@@ -6,6 +6,7 @@
  * Contrato (marco LOCAL del módulo, mm, Y-up):
  *   origen = esquina izquierda · inferior · TRASERA · +X derecha · +Y arriba · +Z FRENTE
  *   x,y,z de la pieza = CENTRO de su caja · `orientation` = eje del ESPESOR.
+ *   I5 (0.G): quantity > 1 ⇒ `instances` con una posición por copia física.
  *
  * Trinquete: KNOWN_VIOLATIONS lista las violaciones existentes. Una violación NUEVA
  * falla; una entrada que ya no se observa TAMBIÉN falla (obliga a borrarla). La lista
@@ -98,9 +99,14 @@ function collectViolations() {
     assert.equal(r.success, true, `caso ${ci} (${params.moduleType}) no generó: ${r.error || ''}`)
     const D = r.configuration.depth
     const sliding = r.configuration.doorType === 'sliding'
-    const boxes = r.pieces.map(p => ({ p, b: aabb(p) }))
+    // Etapa 0.G: cada copia física (`instances`) se mide por separado.
+    const boxes = r.pieces.flatMap(p => (Array.isArray(p.instances) && p.instances.length)
+      ? p.instances.map((inst, k) => ({ p: { ...p, ...inst, id: `${p.id}#${k + 1}` }, b: aabb({ ...p, ...inst }) }))
+      : [{ p, b: aabb(p) }])
     for (const { p, b } of boxes) {
       if (!['x', 'y', 'z'].includes(p.orientation)) out.push(`${ci}|I1|${p.id}`)
+      if (!p.id.includes('#') && (p.quantity || 1) > 1 &&
+          !(Array.isArray(p.instances) && p.instances.length === p.quantity)) out.push(`${ci}|I5|${p.id}`)
       if (!b) continue
       const frontPlane = p.type === 'standard_door' ? doorFrontPlane(r.configuration, p) : D
       if ((p.type === 'standard_door' || p.type === 'drawer_front') && !sliding && Math.abs(b.max[2] - frontPlane) > EPS) {
@@ -145,7 +151,9 @@ const KNOWN_VIOLATIONS = new Set([
   '10|I2|BR-010|BR-011', // DECISIÓN taller R6: L frontal 50/70 — los dos tramos comparten la esquina de 15×15
   '2|I2|GAV-FF-009|TRAV-GAV-021', // DECISIÓN taller G1: frente 158 + luz 30 + travesaño 50 no caben en la celda de 195 (cava45)
   '2|I2|GAV-FF-013|TRAV-GAV-022', // DECISIÓN taller G1
-  '2|I2|GAV-LAT-018|TRAV-F-003', // DECISIÓN taller G2: caja 187 (> frente 158) invade la franja del travesaño frontal
+  '2|I2|GAV-EST-019#2|TRAV-F-003', // DECISIÓN taller G2: caja 187 (> frente 158) invade la franja del travesaño frontal
+  '2|I2|GAV-LAT-018#1|TRAV-F-003', // DECISIÓN taller G2
+  '2|I2|GAV-LAT-018#2|TRAV-F-003', // DECISIÓN taller G2
 ])
 
 describe('Piece Frame v1 — invariantes geométricos (trinquete)', () => {

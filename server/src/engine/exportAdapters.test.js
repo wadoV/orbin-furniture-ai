@@ -389,3 +389,20 @@ describe('exportAdapters · regresión módulo standard', () => {
     assert.equal(pieces.length, piecesOf(mod).length)
   })
 })
+
+// ─── Etapa 0.G: copias físicas (`instances`) en los exports 3D ──────────────
+describe('exportAdapters · instances (quantity > 1)', () => {
+  it('cada lateral y frente/trasera de caja de gaveta sale como caja propia', () => {
+    const design = generateProject({ moduleType: 'standard', width: 900, height: 2200, depth: 580, numDrawers: 2, hasDoors: true, numDoors: 2 })
+    const boxes = EA.moduleBoxes(design)
+    const extra = design.pieces.reduce((n, p) => n + (Array.isArray(p.instances) ? p.instances.length - 1 : 0), 0)
+    assert.ok(extra > 0, 'el motor no emitió instances en las cajas de gaveta')
+    assert.equal(boxes.length, design.pieces.length + extra)
+    const lat = design.pieces.find(p => /^GAV-LAT/.test(p.id))
+    const sides = boxes.filter(b => b.name === lat.name)
+    assert.equal(sides.length, 2)
+    const outerW = Math.abs(sides[1].cx - sides[0].cx) + lat.thickness
+    const bottom = design.pieces.find(p => p.drawerGroupId === lat.drawerGroupId && p.type === 'drawer_bottom')
+    assert.ok(Math.abs(outerW - bottom.width) <= 1, `laterales a ${outerW}mm, caja exterior ${bottom.width}mm`)
+  })
+})

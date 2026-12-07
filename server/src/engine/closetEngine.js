@@ -164,6 +164,21 @@ function makePiece(id, name, type, w, h, t, qty, x, y, z, grainDir, edgeBanding,
   }
 }
 
+// ★ Etapa 0.G 2026-12-06 — Piece Frame v1: `instances` = posición (centro) de CADA copia
+//   física de una pieza con quantity > 1. La pieza conserva su x/y/z (centro del grupo)
+//   por compatibilidad; despiece y cantidad no cambian. Sin esto los exports 3D
+//   (DXF/OBJ/DAE "SketchUp") dibujaban cada caja de gaveta con UN lateral y UN frente
+//   en el centro del cajón. Invariante: instances.length === quantity.
+const r1 = v => Math.round(v * 10) / 10
+function drawerSideInstances(cx, cy, cz, outerW, T) {
+  const dx = outerW / 2 - T / 2   // laterales: caras externas en ±outerW/2
+  return [{ x: r1(cx - dx), y: r1(cy), z: r1(cz) }, { x: r1(cx + dx), y: r1(cy), z: r1(cz) }]
+}
+function drawerEndInstances(cx, cy, cz, boxD, T) {
+  const dz = boxD / 2 - T / 2     // frente/trasera de caja: entre los laterales, en ±boxD/2
+  return [{ x: r1(cx), y: r1(cy), z: r1(cz - dz) }, { x: r1(cx), y: r1(cy), z: r1(cz + dz) }]
+}
+
 // ★ FIX 2026-07-20 (auditoría estructural — profundidad de caja de gaveta):
 //   El motor elegía `Math.max(250, floor((D-BT-20)/50)*50)`. El piso de 250mm
 //   IGNORABA el espacio disponible: con D < 276mm emitía una caja MÁS PROFUNDA
@@ -465,8 +480,8 @@ function generateDeskFurniture(cfg) {
     const boxD = pickSlideDepth(D - drawerDepthClearance(T, BT, cfg.backStyle, cfg.grooveDepth))
     const boxH = dh - 40
     if (boxOuterW > 2 * T && boxInnerW > 10 && boxH > 20 && boxD > 0) {
-      pieces.push({ ...makePiece(nextId('GAV-LAT'), `Lateral Cajon ${i+1}`, 'drawer_box', boxD, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), orientation: 'x', drawerGroupId: drawerId })
-      pieces.push({ ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajon ${i+1}`, 'drawer_box', boxInnerW, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), orientation: 'z', drawerGroupId: drawerId })
+      pieces.push({ ...makePiece(nextId('GAV-LAT'), `Lateral Cajon ${i+1}`, 'drawer_box', boxD, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), orientation: 'x', instances: drawerSideInstances(pedCenterX, yPos, D/2, boxOuterW, T), drawerGroupId: drawerId })
+      pieces.push({ ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajon ${i+1}`, 'drawer_box', boxInnerW, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), orientation: 'z', instances: drawerEndInstances(pedCenterX, yPos, D/2, boxD, T), drawerGroupId: drawerId })
       pieces.push({ ...makePiece(nextId('GAV-FUNDO'), `Fondo Cajon ${i+1}`, 'drawer_bottom', boxOuterW, boxD, 6, 1, pedCenterX, yPos - boxH/2 + 3, D/2, 'horizontal', { none: true }), drawerGroupId: drawerId })
     }
   }
@@ -1070,11 +1085,13 @@ function generateFurniture(params) {
       if (boxOuterW > 2 * T && boxInnerW > 10 && boxD > 50 && individualBoxHeight > 20) {
         pieces.push({
           ...makePiece(nextId('GAV-LAT'), `Lateral Cajón ${i+1}`, 'drawer_box', boxD, individualBoxHeight, T, 2, xPos, yPos, boxZ, 'horizontal', { front: true }), orientation: 'x',
+          instances: drawerSideInstances(xPos, yPos, boxZ, boxOuterW, T),
           drawerGroupId: drawerId
         })
 
         pieces.push({
           ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajón ${i+1}`, 'drawer_box', boxInnerW, individualBoxHeight, T, 2, xPos, yPos, boxZ, 'horizontal', { front: true }), orientation: 'z',
+          instances: drawerEndInstances(xPos, yPos, boxZ, boxD, T),
           drawerGroupId: drawerId
         })
 
