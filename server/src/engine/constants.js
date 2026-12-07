@@ -246,4 +246,23 @@ const DEFAULTS = {
   drawerBottomStyle: 'grooved_6mm', // 'grooved_6mm' | 'screwed_15mm'
 }
 
-module.exports = { MATERIAL, EDGE_BANDING, HARDWARE, STRUCTURAL_LIMITS, BASEBOARD, PANEL_VISTA, DEFAULTS, AEREO, DRAWER_SYSTEM, DRAWER_STACK_ALIGNMENT }
+
+// ★ ADITIVO 2026-12-06 — Etapa 0 · Piece Frame v1 (docs/ETAPA0_PIECE_FRAME_V1.md)
+//   Marco LOCAL del módulo (mm, Y-up): origen = esquina izquierda·inferior·TRASERA,
+//   +X derecha · +Y arriba · +Z FRENTE (z = D es la cara exterior de puertas/frentes).
+//   `orientation` = eje del ESPESOR: 'x' → (th, height, width) · 'y' → (width, th, height)
+//   · 'z' → (width, height, th). Valores = lo que exportAdapters.pieceToBox YA deducía
+//   por tipo (cero cambio geométrico); lo nuevo es que el motor lo DECLARA.
+const ENGINE_VERSION = '4.6.0'
+const PIECE_FRAME_VERSION = 'piece-frame/1'
+const ORIENTATION_BY_TYPE = Object.freeze({
+  lateral: 'x', divider: 'x', divisor: 'x', tamponado: 'x',
+  piso: 'y', base: 'y', techo: 'y', shelf: 'y', repisa: 'y', estante: 'y',
+  bancada: 'y', tampo: 'y', countertop: 'y', cubierta: 'y', drawer_bottom: 'y',
+  fondo: 'z', standard_door: 'z', door: 'z', sliding_door: 'z', drawer_front: 'z',
+  baseboard: 'z', tie_strip: 'z', travesano: 'z', tampon_bottom: 'z', panel: 'z',
+  // drawer_box es ambiguo (lateral 'x' / frente-trasera 'z'): lo declara cada llamada.
+})
+
+module.exports = { MATERIAL, EDGE_BANDING, HARDWARE, STRUCTURAL_LIMITS, BASEBOARD, PANEL_VISTA, DEFAULTS, AEREO, DRAWER_SYSTEM, DRAWER_STACK_ALIGNMENT,
+  ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE }

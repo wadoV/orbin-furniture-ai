@@ -136,10 +136,16 @@ describe('exportAdapters · fallback por tipo sin orientation (legacy)', () => {
     assert.equal(design.success, true)
     const tampo = design.pieces.find(p => /Tampo Escritorio/i.test(p.name))
     assert.ok(tampo, 'el escritorio no emitió el tampo')
-    assert.equal(tampo.orientation, undefined)
-    const box = EA.pieceToBox(tampo)
-    assert.equal(box.dy, tampo.thickness)
-    assert.equal(box.dz, tampo.height)
+    // ★ Etapa 0.B: el motor ahora DECLARA orientation 'y'. El fallback legacy se prueba
+    //   quitándola (payloads guardados antes de Piece Frame v1) y debe coincidir.
+    assert.equal(tampo.orientation, 'y')
+    const legacy = { ...tampo }
+    delete legacy.orientation
+    for (const piece of [tampo, legacy]) {
+      const box = EA.pieceToBox(piece)
+      assert.equal(box.dy, tampo.thickness)
+      assert.equal(box.dz, tampo.height)
+    }
   })
 })
 

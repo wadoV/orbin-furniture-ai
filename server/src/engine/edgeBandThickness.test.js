@@ -16,7 +16,8 @@ const BASE = { moduleType: 'standard', width: 600, height: 720, depth: 580, thic
                numShelves: 1, numDrawers: 0, hasDoors: false }
 
 const r1 = v => Math.round(v * 10) / 10
-// El lateral lleva cinta SOLO en el canto frontal → 1 lado en el eje "height".
+// El lateral lleva cinta SOLO en el canto frontal → 1 lado en el eje "width" (profundidad).
+// ★ Etapa 0.B (D1): con orientation 'x' el canto frontal recorre el alto y consume PROFUNDIDAD.
 const lateral = d => d.cutList.find(r => r.type === 'lateral')
 const codes = d => (d.specAdjustments || []).map(a => a.code)
 
@@ -26,8 +27,8 @@ describe('espesor de cinta → despiece (generateProject)', () => {
     assert.equal(d.success, true)
     assert.equal(d.configuration.edgeBandThickness, 0.5)
     const l = lateral(d)
-    assert.equal(l.cutWidth, l.nominalWidth)                       // sin cinta en este eje
-    assert.equal(l.cutHeight, r1(l.nominalHeight - 0.5))
+    assert.equal(l.cutHeight, l.nominalHeight)                       // sin cinta en este eje
+    assert.equal(l.cutWidth, r1(l.nominalWidth - 0.5))
     assert.ok(!codes(d).includes('EDGE_THICKNESS_INVALID'))
   })
 
@@ -36,7 +37,7 @@ describe('espesor de cinta → despiece (generateProject)', () => {
       const d = generateProject({ ...BASE, edgeBandThickness: t })
       const l = lateral(d)
       assert.equal(d.configuration.edgeBandThickness, t)
-      assert.equal(l.cutHeight, r1(l.nominalHeight - t))
+      assert.equal(l.cutWidth, r1(l.nominalWidth - t))
     })
   }
 
@@ -44,14 +45,14 @@ describe('espesor de cinta → despiece (generateProject)', () => {
     const a = lateral(generateProject({ ...BASE, edgeBandThickness: 0.5 }))
     const b = lateral(generateProject({ ...BASE, edgeBandThickness: 3 }))
     assert.equal(a.nominalHeight, b.nominalHeight)                 // la medida FINAL no cambia
-    assert.equal(r1(a.cutHeight - b.cutHeight), 2.5)
+    assert.equal(r1(a.cutWidth - b.cutWidth), 2.5)
   })
 
-  test('el espesor se aplica solo a los lados canteados (ancho intacto en el lateral)', () => {
+  test('el espesor se aplica solo a los lados canteados (alto intacto en el lateral)', () => {
     const d = generateProject({ ...BASE, edgeBandThickness: 3 })
     const l = lateral(d)
-    assert.equal(l.cutWidth, l.nominalWidth)                       // eje sin cinta → sin descuento
-    assert.equal(l.cutHeight, r1(l.nominalHeight - 3))             // eje con cinta frontal
+    assert.equal(l.cutHeight, l.nominalHeight)                       // eje sin cinta → sin descuento
+    assert.equal(l.cutWidth, r1(l.nominalWidth - 3))             // eje con cinta frontal
   })
 
   test('acepta coma decimal y strings numéricos ("0,5", "1")', () => {

@@ -128,8 +128,12 @@ const SNAP_COLOR = 0x00AAFF  // Blue guide line color
  * inicial y las capturas del plano tienen que respetar ese eje; si no, el visor
  * muestra el FONDO del mueble en lugar de las puertas.
  */
+// ★ Etapa 0.C — desde Piece Frame v1 (`frame: 'piece-frame/1'`) base_regrueso mira a +z
+//   como todo el motor. Sólo los diseños GUARDADOS antes (sin `frame`) siguen con el
+//   frente en z=0 y necesitan la cámara invertida.
 const frontFacesMinZ = (mods) =>
-  (Array.isArray(mods) ? mods : []).some(m => m?.configuration?.moduleType === 'base_regrueso')
+  (Array.isArray(mods) ? mods : []).some(m =>
+    m?.configuration?.moduleType === 'base_regrueso' && m?.frame !== 'piece-frame/1')
 
 export default function Viewer3D({
   modules          = [],

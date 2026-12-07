@@ -134,6 +134,7 @@ function generateLoosePanel(params = {}) {
     x: Math.round(width / 2),
     y: Math.round(height / 2),
     z: Math.round(thickness / 2),
+    orientation: 'z',  // ★ Etapa 0.B — Piece Frame v1 (espesor en Z)
     grainDirection,
     edgeBanding,
     notes: `Pieza suelta ${width}×${height}×${thickness}mm · canto ${edgeSides} lado(s)`,

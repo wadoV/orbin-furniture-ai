@@ -53,7 +53,11 @@ const EPS = 1.0         // tolerancia: el motor redondea centros a mm entero (±
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-/** Caja mundo de una pieza, respetando `orientation` (igual que Viewer3D/export). */
+/** Caja mundo de una pieza, respetando `orientation` (igual que Viewer3D/export).
+ *  ★ Etapa 0.C — Piece Frame v1: el motor emite +Z = FRENTE (z = D cara exterior).
+ *  Estas aserciones de taller miden PROFUNDIDAD DESDE EL FRENTE (0 = frente), así que
+ *  z0/z1 se expresan en ese eje: z0 = D − zMax, z1 = D − zMin. Un único punto de
+ *  conversión; las medidas de carpintería que se verifican no cambian. */
 function box(p) {
   const ori = p.orientation || 'z'
   const [dx, dy, dz] = ori === 'x' ? [p.thickness, p.height, p.width]
@@ -62,7 +66,7 @@ function box(p) {
   return {
     x0: p.x - dx / 2, x1: p.x + dx / 2,
     y0: p.y - dy / 2, y1: p.y + dy / 2,
-    z0: p.z - dz / 2, z1: p.z + dz / 2,
+    z0: D - (p.z + dz / 2), z1: D - (p.z - dz / 2),
     dx, dy, dz,
   }
 }

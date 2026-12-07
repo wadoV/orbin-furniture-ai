@@ -407,8 +407,11 @@ function generateBaseRegrueso(params = {}) {
     specAdjustments,
   }
 
+  // ★ Etapa 0.C — la plantilla se modeló con el FRENTE en z = 0. Piece Frame v1 fija
+  //   +Z = frente (z = D cara exterior), igual que el resto del motor y el visor.
+  //   Espejo puro en Z: medidas de corte, x/y y relaciones entre piezas intactas.
   return {
-    pieces,
+    pieces: pieces.map(p => ({ ...p, z: D - p.z })),
     config,
     internalDimensions: {
       width: innerW,

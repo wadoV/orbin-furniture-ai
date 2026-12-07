@@ -17,7 +17,8 @@ const FurnitureMath = require('../ai/furnitureMathSpecs')
 // ★ Ley física (chapa + herrajes): FUENTE ÚNICA en ./constants.
 //   Generador y validador leen el MISMO MATERIAL y el MISMO HARDWARE para evitar
 //   que el motor genere piezas que su propio validador rechaza (P0 resuelto 2026-07-19).
-const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING } = require('./constants')
+const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING,
+  ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE } = require('./constants')
 // ★ ADITIVO F2 2026-10-29 — topología 'panel': pieza plana suelta, sin carcasa.
 const { generateLoosePanel } = require('./loosePanel')
 const { generateBaseRegrueso } = require('./baseRegrueso')
@@ -144,9 +145,11 @@ const DEFAULTS = {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function makePiece(id, name, type, w, h, t, qty, x, y, z, grainDir, edgeBanding, notes, frontType = null) {
+function makePiece(id, name, type, w, h, t, qty, x, y, z, grainDir, edgeBanding, notes, frontType = null, orientation = null) {
   return {
     id, name, type,
+    // ★ Etapa 0.B — eje del espesor DECLARADO (Piece Frame v1). drawer_box lo pasa explícito.
+    orientation: orientation || ORIENTATION_BY_TYPE[type] || null,
     width:  Math.max(2, Math.round(w)),
     height: Math.max(2, Math.round(h)),
     thickness: t,
@@ -407,7 +410,7 @@ function generateDeskFurniture(cfg) {
     pieces.push(makePiece(nextId('PED-BASE'), 'Base Pedestal', 'piso', pedInterior, D - BT, T, 1, pedMidX, T/2, (D - BT)/2, 'horizontal', { front: true }))
 
     // Fondo solo detrás del pedestal (el vano queda abierto para cables)
-    pieces.push(makePiece(nextId('PED-FUNDO'), 'Fondo Pedestal', 'fondo', pedInterior, latH - T, BT, 1, pedMidX, (latH + T)/2, D - BT/2, 'none'))
+    pieces.push(makePiece(nextId('PED-FUNDO'), 'Fondo Pedestal', 'fondo', pedInterior, latH - T, BT, 1, pedMidX, (latH + T)/2, BT/2 /* ★ 0.C: trasera = z 0 */, 'none'))
   }
 
   // Faldón trasero (modesty panel) — rigidiza el conjunto a la altura correcta:
@@ -420,7 +423,7 @@ function generateDeskFurniture(cfg) {
   const apronCX = hasPedestal
     ? (pedSide === 'right' ? ((W - pedW + T)/2) : ((W + pedW - T)/2))
     : W/2
-  pieces.push(makePiece(nextId('TRAV-FALDON'), 'Faldon Trasero', 'tie_strip', kneeSpan, apronH, T, 1, apronCX, latH - apronH/2, D - BT - T/2, 'horizontal', { front: true }, 'Modesty panel — rigidez del vano'))
+  pieces.push(makePiece(nextId('TRAV-FALDON'), 'Faldon Trasero', 'tie_strip', kneeSpan, apronH, T, 1, apronCX, latH - apronH/2, BT + T/2 /* ★ 0.C: contra el fondo (z 0) */, 'horizontal', { front: true }, 'Modesty panel — rigidez del vano'))
 
   // Gavetas del pedestal — AUTO-FIT: se estiran para llenar el pedestal bajo un
   // TRAVESAÑO de cierre pegado al tampo. Holgura de corredera 26mm (CLEAR/gaveta).
@@ -449,8 +452,8 @@ function generateDeskFurniture(cfg) {
     const boxD = pickSlideDepth(D - drawerDepthClearance(T, BT, cfg.backStyle, cfg.grooveDepth))
     const boxH = dh - 40
     if (boxOuterW > 2 * T && boxInnerW > 10 && boxH > 20 && boxD > 0) {
-      pieces.push({ ...makePiece(nextId('GAV-LAT'), `Lateral Cajon ${i+1}`, 'drawer_box', boxD, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), drawerGroupId: drawerId })
-      pieces.push({ ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajon ${i+1}`, 'drawer_box', boxInnerW, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), drawerGroupId: drawerId })
+      pieces.push({ ...makePiece(nextId('GAV-LAT'), `Lateral Cajon ${i+1}`, 'drawer_box', boxD, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), orientation: 'x', drawerGroupId: drawerId })
+      pieces.push({ ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajon ${i+1}`, 'drawer_box', boxInnerW, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), orientation: 'z', drawerGroupId: drawerId })
       pieces.push({ ...makePiece(nextId('GAV-FUNDO'), `Fondo Cajon ${i+1}`, 'drawer_bottom', boxOuterW, boxD, 6, 1, pedCenterX, yPos - boxH/2 + 3, D/2, 'horizontal', { none: true }), drawerGroupId: drawerId })
     }
   }
@@ -832,8 +835,8 @@ function generateFurniture(params) {
   //   Los travesaños no pueden ocupar el frente entre tampo y puerta: se retranquean 100mm.
   const cavaSlotSetback = (cfg.puxadorCava45 && (cfg.numDoors || 0) > 0 && !isAereo) ? 100 : 0
   if (useTieRails) {
-    if (!drawerTopFlush) pieces.push(makePiece(nextId('TRAV-F'), 'Travesaño Frontal', 'tie_strip', internalWidth - PV, tieH, T, 1, W/2, H - tieH/2, T/2 + 20, 'horizontal', { front: true }, 'Refuerzo Estructural'))
-    pieces.push(makePiece(nextId('TRAV-B'), 'Travesaño Trasero', 'tie_strip', internalWidth - PV, tieH, T, 1, W/2, H - tieH/2, D - BT - T/2 - cavaSlotSetback, 'horizontal', { front: true }, 'Refuerzo Estructural'))
+    if (!drawerTopFlush) pieces.push(makePiece(nextId('TRAV-F'), 'Travesaño Frontal', 'tie_strip', internalWidth - PV, tieH, T, 1, W/2, H - tieH/2, D - T/2 - 20 - cavaSlotSetback /* ★ 0.C (D2): frontal, cede la ranura cava */, 'horizontal', { front: true }, 'Refuerzo Estructural'))
+    pieces.push(makePiece(nextId('TRAV-B'), 'Travesaño Trasero', 'tie_strip', internalWidth - PV, tieH, T, 1, W/2, H - tieH/2, BT + T/2 /* ★ 0.C (D2): trasero, contra el fondo */, 'horizontal', { front: true }, 'Refuerzo Estructural'))
   } else {
     // COHERENCIA OBLIGATORIA: si el lateral se acortó (overlay), la tapa se apoya
     // encima y debe cubrir el ancho COMPLETO. Con W−2T quedaría flotando dejando
@@ -855,7 +858,16 @@ function generateFurniture(params) {
     : (cfg.backStyle === 'nailed')
       ? FurnitureMath.backPanels.nailedWidth(W)
       : internalWidth
-  pieces.push(makePiece(nextId('FUNDO'), 'Fondo', 'fondo', backWidth, backH, BT, 1, W/2, BH3 + T + baseBackH/2, CD - BT/2, 'none'))
+  // ★ Etapa 0.C (D3) — Piece Frame v1: trasera = z 0. Antes `CD - BT/2` (marco frente=0)
+  //   dejaba el fondo pegado a puertas/frentes en todo export 3D.
+  //   · grooved: retranqueado `grooveDepth` — la MISMA reserva trasera que usa
+  //     drawerDepthClearance (Tb + grooveDepth) → las cajas de gaveta no lo cruzan.
+  //   · nailed: ancho W−2, va clavado SOBRE los cantos traseros → detrás de z 0.
+  //   · resto (atornillado entre laterales): z ∈ [0, BT].
+  const fondoZ = (cfg.backStyle === 'grooved') ? grooveDepth + BT/2
+    : (cfg.backStyle === 'nailed') ? -BT/2
+    : BT/2
+  pieces.push(makePiece(nextId('FUNDO'), 'Fondo', 'fondo', backWidth, backH, BT, 1, W/2, BH3 + T + baseBackH/2, fondoZ, 'none'))
 
   // ★ RODAPIÉ UNIVERSAL 2026-07-20: recuo desde SSOT (BASEBOARD.INSET = 100mm, estándar
   //   BR 10–15cm) con clamp para fondos poco profundos. Antes era `50` hardcodeado, por
@@ -1044,12 +1056,12 @@ function generateFurniture(params) {
       // BUG FIX #2: skip drawer box if it's physically impossible (too narrow)
       if (boxOuterW > 2 * T && boxInnerW > 10 && boxD > 50 && individualBoxHeight > 20) {
         pieces.push({
-          ...makePiece(nextId('GAV-LAT'), `Lateral Cajón ${i+1}`, 'drawer_box', boxD, individualBoxHeight, T, 2, xPos, yPos, boxZ, 'horizontal', { front: true }),
+          ...makePiece(nextId('GAV-LAT'), `Lateral Cajón ${i+1}`, 'drawer_box', boxD, individualBoxHeight, T, 2, xPos, yPos, boxZ, 'horizontal', { front: true }), orientation: 'x',
           drawerGroupId: drawerId
         })
 
         pieces.push({
-          ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajón ${i+1}`, 'drawer_box', boxInnerW, individualBoxHeight, T, 2, xPos, yPos, boxZ, 'horizontal', { front: true }),
+          ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajón ${i+1}`, 'drawer_box', boxInnerW, individualBoxHeight, T, 2, xPos, yPos, boxZ, 'horizontal', { front: true }), orientation: 'z',
           drawerGroupId: drawerId
         })
 
@@ -1843,7 +1855,9 @@ function generateProject(params) {
       drawerBox:   drawerBoxSpec,
       id:          'ORB-' + uuidv4().slice(0, 8).toUpperCase(),
       type:        config.moduleType,
-      version:     '4.5.0-LEGACY_RESTORATION',
+      version:     ENGINE_VERSION,
+      engineVersion: ENGINE_VERSION,
+      frame:       PIECE_FRAME_VERSION,   // ★ Etapa 0.B — contrato de coordenadas (Piece Frame v1)
       generatedAt: new Date().toISOString(),
       units:       'mm',
       dimensions: {

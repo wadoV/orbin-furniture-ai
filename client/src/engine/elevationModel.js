@@ -37,7 +37,12 @@ function pieceBox(p) {
   const w = p.width, h = p.height, th = p.thickness, t = p.type, nm = (p.name || '').toLowerCase()
   const side = t === 'drawer_box' && nm.includes('lateral')
   let dx, dy
-  if (VERTICAL.has(t) && (t !== 'drawer_box' || side)) { dx = th; dy = h }
+  // ★ Etapa 0.D — Piece Frame v1: `orientation` (eje del espesor) MANDA. La heurística
+  //   por tipo/nombre queda sólo para diseños guardados antes de v1 (sin orientation).
+  if (p.orientation === 'x') { dx = th; dy = h }
+  else if (p.orientation === 'y') { dx = w; dy = th }
+  else if (p.orientation === 'z') { dx = w; dy = h }
+  else if (VERTICAL.has(t) && (t !== 'drawer_box' || side)) { dx = th; dy = h }
   else if (HORIZONTAL.has(t)) { dx = w; dy = th }
   else { dx = w; dy = h }
   return { type: t, name: nm, cx: p.x, cy: p.y, dx, dy }
