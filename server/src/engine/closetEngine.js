@@ -1010,7 +1010,7 @@ function generateFurniture(params) {
       pieces.push(makePiece(
         nextId('DIV-GAV'), `Montante Gavetas ${cols > 2 ? c : 'Central'}`, 'divider',
         internalDepth, montH, T, 1,
-        T + c * (drawerW + T) - T/2, (montBot + montTop)/2, D/2,
+        T + c * (drawerW + T) - T/2, (montBot + montTop)/2, BT + internalDepth / 2,  // ★ ETAPA0.FIX2: D/2 overlaps fondo
         'vertical', { front: true }, 'Lateral interno entre columnas de gavetas — fijación de corredicas'
       ))
     }
@@ -1304,7 +1304,7 @@ function generateFurniture(params) {
         pieces.push(makePiece(
           nextId('DIV'), `Lateral Central ${i}`, 'divider',
           internalDepth, divHeight, T, 1,
-          xPos, divStartY + divHeight / 2, D / 2,
+          xPos, divStartY + divHeight / 2, BT + internalDepth / 2,  // ★ ETAPA0.FIX1: D/2 overlaps fondo by BT/2
           'vertical', { front: true }, 'Divisor vertical — para encima de separadora'
         ))
       }
@@ -1463,7 +1463,7 @@ function generateFurniture(params) {
           pieces.push(makePiece(
             nextId('TAMPON-INF-AERO'), 'Tamponado Inferior Aéreo', 'tampon_bottom',
             internalWidth - 2, internalDepth - tamponRetranqueo, cfg.tamponadoThickness || T, 1,
-            W/2, Math.max((cfg.tamponadoThickness || T) / 2, BH3 + doorLift + nicheOffset + (puxadorOverhang - tamponRetranqueo) / 2), 
+            W/2, Math.max(BH3 + T + (cfg.tamponadoThickness || T) / 2, BH3 + doorLift + nicheOffset + (puxadorOverhang - tamponRetranqueo) / 2),  // ★ ETAPA0.FIX4: lower bound era T/2 (= piso center); ahora BH3+T+tamponT/2 despeja cara interna del piso 
             internalDepth/2 + BT - tamponRetranqueo/2,
             'horizontal', { front: true },
             'Cierre visual inferior — retranqueado 25mm en profundidad'
@@ -1512,7 +1512,7 @@ function generateFurniture(params) {
         pieces.push(makePiece(
           nextId('TAPA-HORNO'), 'Tapa Superior Nicho Horno', 'repisa',
           internalWidth - 2 - PV, internalDepth, T, 1,
-          W/2, H - T/2, internalDepth/2 + BT, 'horizontal', { front: true },
+          W/2, H - T - T/2, internalDepth/2 + BT, 'horizontal', { front: true },  // ★ ETAPA0.FIX3: era H-T/2 = mismo y que techo; ahora H-3T/2 (debajo de cara interna techo)
           'Cierre superior del nicho del horno — fija, sin apertura. Cierra el módulo por arriba'
         ))
       }
