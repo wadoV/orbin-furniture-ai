@@ -85,22 +85,48 @@ router.post('/generate', requireAuth, checkPlanLimit('design.generate', { when: 
       }
     }
 
+    // ★ ADITIVO F3 2026-10-29 — un panel plano no es una carcasa: no se le aplican
+    //   los clamps ni las validaciones cruzadas de módulo cerrado. Sin esto, un panel
+    //   de 60×80mm se clampeaba a 100×200 y el zócalo por defecto (100mm) lo rechazaba.
+    const isPanelRequest = finalParams.moduleType === 'panel' || finalParams.type === 'panel'
+    // ★ ADITIVO 2026-10-29 — plantilla de taller "base con regrueso espejado".
+    //   Tiene defaults PROPIOS (1550×770×530, 15mm, zócalo 50, 4 puertas) que no
+    //   coinciden con los de la carcasa genérica. Sin esta rama, un pedido sin
+    //   baseboardHeight recibía 100mm y el despiece salía con zócalo equivocado.
+    const isRegruesoRequest = finalParams.moduleType === 'base_regrueso' || finalParams.type === 'base_regrueso'
+
     // Clamp values to safe ranges (never reject — clamp silently so engine never crashes)
-    if (finalParams.width)  finalParams.width  = Math.max(100,  Math.min(6000, finalParams.width))
-    if (finalParams.height) finalParams.height = Math.max(200,  Math.min(3500, finalParams.height))
-    if (finalParams.depth)  finalParams.depth  = Math.max(100,  Math.min(1000, finalParams.depth))
+    if (!isPanelRequest) {
+      if (finalParams.width)  finalParams.width  = Math.max(100,  Math.min(6000, finalParams.width))
+      if (finalParams.height) finalParams.height = Math.max(200,  Math.min(3500, finalParams.height))
+      if (finalParams.depth)  finalParams.depth  = Math.max(100,  Math.min(1000, finalParams.depth))
+    }
 
     // Apply defaults for any missing structural fields so cross-field checks are always valid
-    finalParams.width         = Number(finalParams.width)         || 600
-    finalParams.height        = Number(finalParams.height)        || 2200
-    finalParams.depth         = Number(finalParams.depth)         || 580
-    finalParams.thickness     = Number(finalParams.thickness)     || 18
+    finalParams.width         = Number(finalParams.width)         || (isRegruesoRequest ? 1550 : 600)
+    finalParams.height        = Number(finalParams.height)        || (isRegruesoRequest ? 770 : isPanelRequest ? 400 : 2200)
+    finalParams.depth         = Number(finalParams.depth)         || (isRegruesoRequest ? 530 : isPanelRequest ? 18  : 580)
+    finalParams.thickness     = Number(finalParams.thickness)     || (isRegruesoRequest ? 15 : 18)
     finalParams.backThickness = Number(finalParams.backThickness) || 6
-    finalParams.numShelves    = finalParams.numShelves    != null ? Number(finalParams.numShelves)    : 1
+    finalParams.numShelves    = finalParams.numShelves    != null ? Number(finalParams.numShelves)    : (isRegruesoRequest ? 0 : 1)
     finalParams.numDrawers    = finalParams.numDrawers    != null ? Number(finalParams.numDrawers)    : 0
     finalParams.drawerHeight  = Number(finalParams.drawerHeight)  || 180
-    finalParams.baseboard     = finalParams.baseboard     ?? true
-    finalParams.baseboardHeight = Number(finalParams.baseboardHeight) || 100
+    finalParams.baseboard     = isPanelRequest ? false : (finalParams.baseboard ?? true)
+    finalParams.baseboardHeight = isPanelRequest ? 0 : (Number(finalParams.baseboardHeight) || (isRegruesoRequest ? 50 : 100))
+
+    if (isRegruesoRequest) {
+      finalParams.numDividers    = finalParams.numDividers != null ? Number(finalParams.numDividers) : 1
+      finalParams.hasDoors       = finalParams.hasDoors ?? true
+      finalParams.numDoors       = finalParams.numDoors != null ? Number(finalParams.numDoors) : 4
+      finalParams.doorType       = finalParams.doorType || 'hinged'
+      finalParams.puxadorCava45  = finalParams.puxadorCava45 ?? true
+      finalParams.hasCountertop  = false
+      finalParams.materialId     = finalParams.materialId || 'mdf_15'
+      finalParams.regrueso_side  = finalParams.regrueso_side || finalParams.regruesoSide || 'DERECHO'
+      finalParams.doorGapSide    = finalParams.doorGapSide   != null ? Number(finalParams.doorGapSide)   : 3
+      finalParams.doorGapBottom  = finalParams.doorGapBottom != null ? Number(finalParams.doorGapBottom) : 3
+      finalParams.doorGapTop     = finalParams.doorGapTop    != null ? Number(finalParams.doorGapTop)    : 30
+    }
 
     // BUG FIX: Normalize type → moduleType so Viewer3D renders the correct geometry.
     // nlParser returns type:'kitchen_low' but Viewer3D expects moduleType:'base'.
@@ -111,12 +137,15 @@ router.post('/generate', requireAuth, checkPlanLimit('design.generate', { when: 
 
     // BUG FIX T12/T15/T23: Cross-field constraints that cause ENGINE_CRASH if unchecked
     // FIXED: was using (width || 0)/2 which caused 18 >= 0 = always true → always rejected
-    const t = finalParams.thickness
-    if (t <= 0 || t >= finalParams.width / 2) {
-      return res.status(400).json({ success: false, error: `Espesor (${t}mm) inválido para el ancho (${finalParams.width}mm). Debe ser menor a la mitad del ancho.` })
-    }
-    if (finalParams.baseboard && finalParams.baseboardHeight >= finalParams.height) {
-      return res.status(400).json({ success: false, error: `Altura del zócalo (${finalParams.baseboardHeight}mm) debe ser menor que la altura total (${finalParams.height}mm).` })
+    // ★ F3: no aplican a un panel plano (sin zócalo ni relación ancho/espesor de carcasa).
+    if (!isPanelRequest) {
+      const t = finalParams.thickness
+      if (t <= 0 || t >= finalParams.width / 2) {
+        return res.status(400).json({ success: false, error: `Espesor (${t}mm) inválido para el ancho (${finalParams.width}mm). Debe ser menor a la mitad del ancho.` })
+      }
+      if (finalParams.baseboard && finalParams.baseboardHeight >= finalParams.height) {
+        return res.status(400).json({ success: false, error: `Altura del zócalo (${finalParams.baseboardHeight}mm) debe ser menor que la altura total (${finalParams.height}mm).` })
+      }
     }
 
     // Generate design
@@ -250,11 +279,19 @@ const ENGINE_INPUT_KEYS = [
   'moduleType', 'type',
   'width', 'height', 'depth', 'thickness', 'backThickness',
   'numShelves', 'numDrawers', 'numDividers', 'numDoors', 'drawerHeight',
-  'hasDoors', 'doorType', 'baseboard', 'baseboardHeight',
+  'hasDoors', 'doorType', 'baseboard', 'baseboardHeight', 'baseboardDepth',
   'hasCountertop', 'countertopThickness', 'countertopOverhang',
   'materialId', 'materialBody', 'materialFront',
   'hangingRod', 'slideType', 'edgeBanding', 'grainDirection',
   'edgeBandThickness',
+  // ★ 2026-10-30 (base_regrueso): sin el lado, la Galería regeneraba el módulo
+  //   espejado por defecto (DERECHO) y el diseño guardado dejaba de ser replayable.
+  'regrueso_side', 'regruesoSide',
+  // ★ 2026-10-30 (base_regrueso): parámetros propios del módulo. Sin ellos, la
+  //   Galería regeneraba con los defaults (coincidían, pero el payload no era
+  //   fiel ni editable: regrueso, L, holguras de puerta y zócalo).
+  'tampoThickness', 'regruesoThickness', 'doorGapSide', 'doorGapBottom', 'doorGapTop',
+  'baseRegruesoHeight', 'frontRailHeight', 'topRailHeight', 'centerRailHeight',
   // ★ 2026-10-18 (QA): sin estos campos la galería regeneraba otro mueble (p.ej. horizontal → vertical).
   'drawerLayout', 'drawerColumns', 'drawerDistributionMode', 'drawerStackAlignment', 'drawerFrontStyle',
   'drawerBottomStyle', 'drawerPrivacyPanel', 'doorStyle', 'topStyle', 'tamponado', 'baseType', 'legHeight',

@@ -107,6 +107,13 @@ const TYPE_COLORS = {
   // ★ F3 2026-07-19 (aditivo): tipos nuevos del engine. El fallback a
   // 'structural' sigue cubriendo cualquier tipo futuro no mapeado.
   bancada:       0xF0EAE0,
+  // ★ ADITIVO 2026-10-29 — tipos del despiece base_regrueso (visor 3D).
+  lateral:       0xC8A96E,
+  piso:          0xD4B483,
+  divider:       0xC8A96E,
+  tie_strip:     0xB89B6A,
+  fondo:         0x8B7355,
+  regrueso:      0xD9B97C,
 }
 
 const SELECTION_COLOR = 0xFFD700
@@ -114,6 +121,15 @@ const MODULE_HIGHLIGHT_COLOR = 0xF5A623
 const SCALE = 0.1
 const SNAP_THRESHOLD = 3  // ★ PROTECTED: snap distance in scene units (~30mm real)
 const SNAP_COLOR = 0x00AAFF  // Blue guide line color
+
+/**
+ * `base_regrueso` se modela con el frente en z=0 (puertas y zócalo), mientras que
+ * las topologías legacy miran al frente desde +z. Las vistas técnicas, el encuadre
+ * inicial y las capturas del plano tienen que respetar ese eje; si no, el visor
+ * muestra el FONDO del mueble en lugar de las puertas.
+ */
+const frontFacesMinZ = (mods) =>
+  (Array.isArray(mods) ? mods : []).some(m => m?.configuration?.moduleType === 'base_regrueso')
 
 export default function Viewer3D({
   modules          = [],
@@ -136,6 +152,7 @@ export default function Viewer3D({
 }) {
   const { t, lang } = usePreferences()
   const mountRef = useRef(null)
+  const resizeRef = useRef(null)
 
   // ★ StrictMode guard — prevents double init
   const initRef = useRef(false)
@@ -152,6 +169,10 @@ export default function Viewer3D({
   const mouseRef     = useRef(new THREE.Vector2())
   const frameRef     = useRef(null)
   const gridRef      = useRef(null)
+  // El efecto de init corre UNA sola vez; las capturas del plano necesitan ver
+  // los módulos actuales, no el array vacío del primer render.
+  const modulesRef   = useRef(modules)
+  useEffect(() => { modulesRef.current = modules }, [modules])
 
   // UI state
   const [isReady,     setIsReady]     = useState(false)
@@ -421,7 +442,15 @@ export default function Viewer3D({
     sceneRef.current = scene
 
     // --- Camera ---
-    const cam = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 1, 50000)
+    // ★ FIX 2026-10-30 — el contenedor puede medir 0×0 en el primer render
+    //   (panel oculto o transición de vista). Antes el aspect quedaba Infinity/NaN
+    //   y la cámara no proyectaba nada: visor y "Exportar PNG" salían negros.
+    //   Usamos medidas reales con fallback seguro y siempre un aspect finito.
+    const _initRect = canvas.getBoundingClientRect()
+    const _initW = canvas.clientWidth || _initRect.width || container?.clientWidth || 800
+    const _initH = canvas.clientHeight || _initRect.height || container?.clientHeight || 600
+    const _initAspect = (_initW > 0 && _initH > 0 && Number.isFinite(_initW / _initH)) ? (_initW / _initH) : 1
+    const cam = new THREE.PerspectiveCamera(40, _initAspect, 1, 50000)
 
     // [2026-07] SSAO opcional (oclusión ambiental en juntas) — OFF por defecto.
     // Se activa con ?ssao=1 o localStorage 'orbin-ssao'='1'. Import dinámico +
@@ -520,15 +549,22 @@ export default function Viewer3D({
     const onResize = () => {
       const c = mountRef.current || canvas
       if (!c) return
-      const w = c.clientWidth || c.parentElement?.clientWidth || 0
-      const h = c.clientHeight || c.parentElement?.clientHeight || 0
+      const rect = c.getBoundingClientRect()
+      const w = c.clientWidth || rect.width || c.parentElement?.clientWidth || 0
+      const h = c.clientHeight || rect.height || c.parentElement?.clientHeight || 0
       if (w <= 0 || h <= 0) return
-      cam.aspect = w / h
+      const aspect = w / h
+      if (!Number.isFinite(aspect) || aspect <= 0) return
+      cam.aspect = aspect
       cam.updateProjectionMatrix()
       renderer.setSize(w, h, false)
       if (composerRef.current) composerRef.current.setSize(w, h)
     }
     window.addEventListener('resize', onResize)
+    resizeRef.current = onResize
+    // Asegura una primera corrección después de que el panel tenga layout.
+    onResize()
+    requestAnimationFrame(onResize)
 
     let _ro = null
     try {
@@ -923,8 +959,10 @@ export default function Viewer3D({
         const meshes = meshesRef.current
 
         // ── Save camera state & setup Orthographic Camera ──────────────────
-        const activeModule = (Array.isArray(modules) ? modules : []).find(m => m?.id === stateRef.current.selectedModuleId) || (Array.isArray(modules) ? modules[0] : null)
+        const mods = modulesRef.current
+        const activeModule = (Array.isArray(mods) ? mods : []).find(m => m?.id === stateRef.current.selectedModuleId) || (Array.isArray(mods) ? mods[0] : null)
         const cfg = activeModule?.configuration || { width: 600, height: 720 }
+        const frontAtMinZ = frontFacesMinZ(mods)
         const w = (cfg.width || 600) * SCALE
         const h = (cfg.height || 720) * SCALE
 
@@ -948,8 +986,9 @@ export default function Viewer3D({
           frustumHeight / 2, -frustumHeight / 2,
           1, 1000
         )
-        // Set exact frontal orthographic position looking down Z axis
-        orthoCam.position.set(center.x, center.y, center.z + 300)
+        // Set exact frontal orthographic position looking down Z axis.
+        // base_regrueso tiene el frente en z=0; el resto de topologías en +z.
+        orthoCam.position.set(center.x, center.y, center.z + (frontAtMinZ ? -300 : 300))
         orthoCam.lookAt(center)
 
         // ── Save current material state ──────────────────────────────────
@@ -1029,7 +1068,8 @@ export default function Viewer3D({
         const maxDim = Math.max(size.x, size.y, size.z) || 10
         const aspect = rdr.domElement.width / rdr.domElement.height
         const isoCam = new THREE.PerspectiveCamera(32, aspect, 1, 100000)
-        const dir = new THREE.Vector3(1, 0.8, 1).normalize()
+        const frontAtMinZ = frontFacesMinZ(modulesRef.current)
+        const dir = new THREE.Vector3(1, 0.8, frontAtMinZ ? -1 : 1).normalize()
         isoCam.position.copy(center).add(dir.multiplyScalar(maxDim * 2.3))
         isoCam.lookAt(center)
         const saved = meshes.map(m => ({
@@ -1097,10 +1137,11 @@ export default function Viewer3D({
         const size = new THREE.Vector3(); box.getSize(size)
         const CW = rdr.domElement.width, CH = rdr.domElement.height
         const aspect = CW / CH, maxDim = Math.max(size.x, size.y, size.z) || 10
+        const frontAtMinZ = frontFacesMinZ(modulesRef.current)
         let cam, fx = 1, fy = 1
         if (kind === 'iso') {
           cam = new THREE.PerspectiveCamera(32, aspect, 1, 100000)
-          const dir = new THREE.Vector3(1, 0.8, 1).normalize()
+          const dir = new THREE.Vector3(1, 0.8, frontAtMinZ ? -1 : 1).normalize()
           cam.position.copy(center).add(dir.multiplyScalar(maxDim * 2.3)); cam.lookAt(center)
         } else {
           const viewW = size.x, viewH = (kind === 'top') ? size.z : size.y
@@ -1109,7 +1150,7 @@ export default function Viewer3D({
           fx = viewW / fw; fy = viewH / fh
           cam = new THREE.OrthographicCamera(-fw / 2, fw / 2, fh / 2, -fh / 2, 0.1, maxDim * 8)
           if (kind === 'top') { cam.position.set(center.x, center.y + maxDim * 3, center.z); cam.up.set(0, 0, -1) }
-          else { cam.position.set(center.x, center.y, center.z + maxDim * 3); cam.up.set(0, 1, 0) }
+          else { cam.position.set(center.x, center.y, center.z + (frontAtMinZ ? -maxDim * 3 : maxDim * 3)); cam.up.set(0, 1, 0) }
           cam.lookAt(center)
         }
         const saved = meshes.map(m => ({
@@ -1201,6 +1242,16 @@ export default function Viewer3D({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // ★ FIX 2026-10-30 — al cambiar de panel/vista el canvas puede estrenar tamaño.
+  //   Reaplicamos el aspect real cuando el visor ya está listo o cambia el modo.
+  useEffect(() => {
+    if (!isReady) return
+    const run = () => resizeRef.current?.()
+    run()
+    const raf = requestAnimationFrame(run)
+    return () => cancelAnimationFrame(raf)
+  }, [isReady, viewMode])
 
   // ★ FIX: Delete key handler REMOVED from Viewer3D — App.jsx lo maneja centralmente.
   // Tener dos handlers causaba doble llamado a onDeleteModule → historial corrupto → error en Ctrl+Z.
@@ -1362,12 +1413,18 @@ export default function Viewer3D({
       }
 
       // If no configuration, try to build from pieces array or apply safe fallback
-      if (!cfg) {
+      // ★ ADITIVO 2026-10-29 — `base_regrueso` es una plantilla de taller con
+      //   piezas explícitas (regrueso de 2 capas, tampo de 2 capas, L frontal,
+      //   zócalo retranqueado). El builder paramétrico de carcasa no la conoce:
+      //   se dibuja el despiece real, que es además lo que se corta.
+      const forcePieces = cfg?.moduleType === 'base_regrueso'
+      if (!cfg || forcePieces) {
         if (design.pieces && Array.isArray(design.pieces) && design.pieces.length > 0) {
           buildFromPieces(design, dIdx, group, currentXOffset)
-          currentXOffset += 100
+          currentXOffset += (cfg?.width ? cfg.width * SCALE + 5 : 100)
           return
         }
+        if (forcePieces) return
         cfg = {
           width: 800,
           height: 2100,
@@ -2008,10 +2065,11 @@ export default function Viewer3D({
       const maxDim = Math.max(size.x, size.y, size.z) || 10
       const fov = camRef.current.fov * (Math.PI / 180)
       const cameraDistance = Math.abs(maxDim / 2 / Math.tan(fov / 2)) * 1.8
+      const frontAtMinZ = frontFacesMinZ(modules)
       camRef.current.position.set(
         bCenter.x + cameraDistance * 0.5,
         bCenter.y + size.y * 0.4,
-        bCenter.z + cameraDistance
+        bCenter.z + (frontAtMinZ ? -cameraDistance : cameraDistance)
       )
       controlsRef.current.target.copy(bCenter)
       controlsRef.current.update()
@@ -2129,11 +2187,45 @@ export default function Viewer3D({
   function buildFromPieces(design, dIdx, group, xOff) {
     const pieces = design.pieces || design.piezas || []
     if (!pieces.length) return
-    const scene = sceneRef.current
+    const cfg = design.configuration || {}
+    const Wm = (cfg.width || 600) * SCALE
+    const Dm = (cfg.depth || 580) * SCALE
 
     const mGroup = new THREE.Group()
     mGroup.name = String(design.id || `MOD-${dIdx + 1}`)  // ★ jerarquía nombrada en el .glb
-    mGroup.position.x = xOff
+
+    // ★ ADITIVO 2026-10-29 — el builder fallback también respeta la POSICIÓN
+    //   guardada. Antes apilaba los módulos con un gap fijo de 5 mm e ignoraba
+    //   `design.position`; el par espejado quedaba separado y la ficha/técnica
+    //   calculaba cajas en el lugar equivocado. Usamos el mismo centro que el
+    //   builder paramétrico, así `moduleWorldBox` recibe el anchor correcto.
+    let saved = modulePositionsRef.current[design.id]
+    if (!saved && design?.position && typeof design.position.x === 'number' && !isNaN(design.position.x)) {
+      const py = design.position.y
+      saved = {
+        x: design.position.x * SCALE + Wm / 2,
+        z: (design.position.z || 0) * SCALE,
+        y: (py !== undefined && py !== null) ? py * SCALE : 0,
+      }
+      modulePositionsRef.current[design.id] = saved
+    }
+    if (saved) {
+      mGroup.position.set(saved.x, saved.y ?? 0, saved.z ?? 0)
+    } else {
+      mGroup.position.set(xOff + Wm / 2, 0, 0)
+      modulePositionsRef.current[design.id] = { x: mGroup.position.x, z: 0, y: 0 }
+    }
+
+    const rotDeg = normalizeRotation(design.rotation)
+    const rotOff = rotationOffset(Dm, rotDeg)
+    mGroup.position.x += rotOff.dx
+    mGroup.position.z += rotOff.dz
+    mGroup.rotation.y = (rotDeg * Math.PI) / 180
+    mGroup.userData.rotOffset = rotOff
+    mGroup.userData.rotation = rotDeg
+    mGroup.userData.moduleId = design.id
+    mGroup.userData.moduleWidth = Wm
+    moduleGroupsRef.current[design.id] = mGroup
 
     pieces.forEach((p, i) => {
       const w = (p.width || 100) * SCALE
@@ -2141,16 +2233,26 @@ export default function Viewer3D({
       const d = (p.thickness || 18) * SCALE
       const color = TYPE_COLORS[p.type] || TYPE_COLORS.structural
 
-      const geo = new THREE.BoxGeometry(w, h, d)
+      // ★ ADITIVO 2026-10-29 — eje del espesor. Las piezas de base_regrueso traen
+      //   `orientation` porque width/height son medidas de CORTE, no ejes 3D:
+      //   un lateral (524×770×15) tiene el espesor en X, no en Z.
+      const ori = p.orientation || 'z'
+      let geo
+      if (ori === 'x')      geo = new THREE.BoxGeometry(d, h, w)
+      else if (ori === 'y') geo = new THREE.BoxGeometry(w, d, h)
+      else                  geo = new THREE.BoxGeometry(w, h, d)
       const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.04, transparent: true, envMapIntensity: 0.5 })
       const mesh = new THREE.Mesh(geo, mat)
       mesh.castShadow = true
-      mesh.position.set((p.x || 0) * SCALE, (p.y || 0) * SCALE, (p.z || 0) * SCALE)
+      // Las piezas traen `x` absoluta desde el borde izquierdo del módulo; el
+      // grupo ahora está centrado, así que se resta media anchura.
+      mesh.position.set((p.x || 0) * SCALE - Wm / 2, (p.y || 0) * SCALE, (p.z || 0) * SCALE)
 
       const edgesGeo = new THREE.EdgesGeometry(geo)
       const edgesMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.06 })
       const edgeHelper = new THREE.LineSegments(edgesGeo, edgesMat)
       edgeHelper.userData._isEdge = true
+      edgeHelper.position.copy(mesh.position)
 
       const pos = mesh.position.clone()
       // ★ 2026-07-26 (auditoría CAD): igual que el builder principal — GLTFExporter
@@ -2185,7 +2287,8 @@ export default function Viewer3D({
 
       meshesRef.current.push(mesh)
       mGroup.add(mesh)
-      if (scene) scene.add(edgeHelper)
+      // La arista debe viajar con el módulo (arrastre/giro), no quedar en la escena.
+      mGroup.add(edgeHelper)
     })
 
     group.add(mGroup)
@@ -2223,9 +2326,10 @@ export default function Viewer3D({
   }
 
   // ─── ★ 2026-10-10 (b) — VISTAS TÉCNICAS EN VIVO ───────────────────────────────
-  //   Frontal: cámara en +Z mirando al frente. Lateral: desde +X (perfil derecho).
-  //   3D: vuelve a la isométrica. Orbitar con el mouse devuelve el modo a '3D'
-  //   (las cotas vuelven a incluir profundidad).
+  //   Frontal: cámara del lado del frente (z=+ para legacy, z=0 para base_regrueso).
+  //   Lateral: desde +X (perfil derecho). 3D: vuelve a la isométrica del frente.
+  //   Orbitar con el mouse devuelve el modo a '3D' (las cotas vuelven a incluir
+  //   profundidad).
   const setTechnicalView = useCallback((mode) => {
     const cam = camRef.current, controls = controlsRef.current, grp = groupRef.current
     if (!cam || !controls || !grp) return
@@ -2240,17 +2344,20 @@ export default function Viewer3D({
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3())
     const tanHalf = Math.tan((cam.fov * Math.PI) / 360)
     const fitDist = (w, h) => (Math.max(h, w / (cam.aspect || 1)) / 2) / tanHalf * 1.3
+    const frontAtMinZ = frontFacesMinZ(modules)
     let pos
-    if (mode === 'front') pos = new THREE.Vector3(c.x, c.y, box.max.z + fitDist(sz.x, sz.y))
+    if (mode === 'front') pos = new THREE.Vector3(
+      c.x, c.y, (frontAtMinZ ? box.min.z - fitDist(sz.x, sz.y) : box.max.z + fitDist(sz.x, sz.y))
+    )
     else if (mode === 'side') pos = new THREE.Vector3(box.max.x + fitDist(sz.z, sz.y), c.y, c.z)
-    else pos = c.clone().add(new THREE.Vector3(1, 0.8, 1).normalize().multiplyScalar(Math.max(sz.x, sz.y, sz.z) * 2.2))
+    else pos = c.clone().add(new THREE.Vector3(1, 0.8, frontAtMinZ ? -1 : 1).normalize().multiplyScalar(Math.max(sz.x, sz.y, sz.z) * 2.2))
     controls.target.copy(c)
     cam.position.copy(pos)
     cam.up.set(0, 1, 0)
     cam.lookAt(c)
     controls.update()
     setViewMode(mode)
-  }, [])
+  }, [modules])
 
   useEffect(() => {
     const controls = controlsRef.current
@@ -2300,7 +2407,7 @@ export default function Viewer3D({
     const fw = Math.max(viewW, viewH * aspect), fh = fw / aspect
     const cam = new THREE.OrthographicCamera(-fw / 2, fw / 2, fh / 2, -fh / 2, 0.1, 20000)
     if (mode === 'side') cam.position.set(box.max.x + 2000, c.y, c.z)
-    else cam.position.set(c.x, c.y, box.max.z + 2000)
+    else cam.position.set(c.x, c.y, frontFacesMinZ(modules) ? box.min.z - 2000 : box.max.z + 2000)
     cam.up.set(0, 1, 0)
     cam.lookAt(c)
     cam.updateProjectionMatrix()
@@ -2393,6 +2500,20 @@ export default function Viewer3D({
     } finally {
       renderer.setPixelRatio(prevRatio)
       renderer.setSize(prevSize.x, prevSize.y, false)
+      const scene = sceneRef.current
+      const cam = camRef.current
+      if (scene && cam) {
+        if (prevSize.x > 0 && prevSize.y > 0) {
+          const liveAspect = prevSize.x / prevSize.y
+          if (Number.isFinite(liveAspect) && liveAspect > 0) {
+            cam.aspect = liveAspect
+            cam.updateProjectionMatrix()
+          }
+        }
+        // La ficha cambia el tamaño del renderer; restauramos y repintamos para
+        // que al volver al visor no quede un canvas negro/vacío.
+        renderer.render(scene, cam)
+      }
       setIsExportingSheet(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2457,6 +2578,15 @@ export default function Viewer3D({
     try {
       renderer.setPixelRatio(Math.max(2, prevRatio))
       renderer.setSize(size.x, size.y, false)
+      // El canvas pudo montarse con aspect inválido (panel oculto). Exportar
+      // siempre recalcula el aspect con el tamaño real antes de proyectar.
+      if (size.x > 0 && size.y > 0) {
+        const exportAspect = size.x / size.y
+        if (Number.isFinite(exportAspect) && exportAspect > 0) {
+          cam.aspect = exportAspect
+          cam.updateProjectionMatrix()
+        }
+      }
       renderer.render(scene, cam)   // render directo: el composer conserva su buffer a 1×
       src = renderer.domElement
       const out = document.createElement('canvas')
@@ -2495,6 +2625,9 @@ export default function Viewer3D({
       })
       renderer.setPixelRatio(prevRatio)
       renderer.setSize(size.x, size.y, false)
+      // Repinta el visor tras restaurar tamaño/materiales; si no, el canvas
+      // puede quedar con el último frame de exportación (o negro).
+      if (scene && cam) renderer.render(scene, cam)
     }
   }, [modules])
 

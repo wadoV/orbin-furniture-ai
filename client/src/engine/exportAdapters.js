@@ -11,21 +11,36 @@ const SHEET_WIDTH=2440, SHEET_HEIGHT=1830, SAW_KERF=4, EDGE_MARGIN=10
 
 // ── Mapeo tipo→caja-mundo (dx,dy,dz centrados en x,y,z) ──
 const VERTICAL=new Set(['lateral','divider','divisor','drawer_box','tamponado'])
-const HORIZONTAL=new Set(['techo','piso','base','shelf','repisa','estante','drawer_bottom'])
+// `bancada` (tampo de base_regrueso) entra como HORIZONTAL para que los módulos
+// viejos sin `orientation` también salgan como tapa y no como pared vertical.
+const HORIZONTAL=new Set(['techo','piso','base','shelf','repisa','estante','drawer_bottom','bancada'])
 const HIDDEN_ELEV=new Set(['drawer_box','drawer_bottom','fondo'])
 
+/**
+ * ★ ADITIVO 2026-10-29 — `orientation` MANDA sobre el tipo.
+ *   El motor emite `width/height/thickness` como medidas de CORTE (2D), no como ejes
+ *   de mundo. Sin esto, un tampo de 1550×530 se exportaba como pared de 530 de alto y
+ *   un lateral de 510×705 como frente. Mismo criterio que Viewer3D:
+ *     'x' → espesor en X (laterales, divisores, regrueso lateral)
+ *     'y' → espesor en Y (base, tampo, travesaño superior de la L)
+ *     'z' → espesor en Z (puertas, fondo, zócalo, travesaños verticales, regrueso de base)
+ *   Sin `orientation` se conserva el fallback histórico por tipo (módulos legacy).
+ */
 function pieceToBox(p){
   const w=p.width,h=p.height,th=p.thickness,t=p.type
   const nm=(p.name||'').toLowerCase()
   const isDrawerSide=t==='drawer_box'&&nm.includes('lateral')
   let dx,dy,dz
-  if(VERTICAL.has(t)&&(t!=='drawer_box'||isDrawerSide)){dx=th;dy=h;dz=w}
+  if(p.orientation==='x'){dx=th;dy=h;dz=w}
+  else if(p.orientation==='y'){dx=w;dy=th;dz=h}
+  else if(p.orientation==='z'){dx=w;dy=h;dz=th}
+  else if(VERTICAL.has(t)&&(t!=='drawer_box'||isDrawerSide)){dx=th;dy=h;dz=w}
   else if(HORIZONTAL.has(t)){dx=w;dy=th;dz=h}
   else{dx=w;dy=h;dz=th}
-  return {name:p.name,type:t,cx:p.x,cy:p.y,cz:p.z,dx,dy,dz,thickness:th}
+  return {name:p.name,type:t,cx:p.x,cy:p.y,cz:p.z,dx,dy,dz,thickness:th,orientation:p.orientation}
 }
 // Cajas-mundo de un módulo: usa pieces[] si existen; si no, deriva de configuration
-function moduleBoxes(mod, fallbackPieces){
+export function moduleBoxes(mod, fallbackPieces){
   const pieces=(mod.pieces&&mod.pieces.length)?mod.pieces:(mod.piezas||null)
   if(pieces) return pieces.filter(p=>typeof p.x==='number').map(pieceToBox)
   // fallback: piezas planas sin posición → colócalas como cortes (sin geometría de ensamble)
@@ -51,12 +66,140 @@ function exportMeta(modules,options={}){
 }
 
 // ── Mapa tipo→abreviatura y color ACI (para capas/subcapas por pieza) ──
-const TYPE_ABBR={lateral:'LAT',divider:'DIV',divisor:'DIV',shelf:'EST',repisa:'EST',estante:'EST',techo:'TAM',piso:'BASE',base:'BASE',drawer_front:'FFR',drawer_box:'CGV',drawer_bottom:'FUN',fondo:'FND',door:'PTA',tamponado:'TMP',countertop:'TMP',baseboard:'ZOC',feet:'PATA',structural:'EST'}
-const TYPE_ACI={lateral:5,divider:4,divisor:4,shelf:3,repisa:3,estante:3,techo:2,piso:2,base:2,drawer_front:1,drawer_box:6,drawer_bottom:8,fondo:8,door:1,tamponado:4,countertop:30,baseboard:9,feet:250,structural:3}
+// ★ ADITIVO 2026-10-29 — tipos de la plantilla `base_regrueso` (puerta cava 45,
+//   tampo de 2 capas, regrueso lateral/base y los dos tramos de la L). Sin abreviatura
+//   caían en `PZA` y el Layer Manager de AutoCAD mostraba 5 capas indistinguibles.
+const TYPE_ABBR={lateral:'LAT',divider:'DIV',divisor:'DIV',shelf:'EST',repisa:'EST',estante:'EST',techo:'TAM',piso:'BASE',base:'BASE',drawer_front:'FFR',drawer_box:'CGV',drawer_bottom:'FUN',fondo:'FND',door:'PTA',tamponado:'TMP',countertop:'TMP',baseboard:'ZOC',feet:'PATA',structural:'EST',standard_door:'PTA',bancada:'TAM',regrueso:'REG',tie_strip:'TRA'}
+const TYPE_ACI={lateral:5,divider:4,divisor:4,shelf:3,repisa:3,estante:3,techo:2,piso:2,base:2,drawer_front:1,drawer_box:6,drawer_bottom:8,fondo:8,door:1,tamponado:4,countertop:30,baseboard:9,feet:250,structural:3,standard_door:1,bancada:2,regrueso:4,tie_strip:3}
 const abbrOf=(t)=>TYPE_ABBR[t]||'PZA'
 const aciOf=(t)=>TYPE_ACI[t]||7
+// ★ 2026-10-29 — texto de cota en mm. El motor redondea los CENTROS de pieza a mm
+// entero, así que con placa de 15mm el borde cae en x.5 y la cota bruta imprimía 1551
+// para un módulo de 1550 (y 801 para uno de 800). Se recorta ese medio milímetro de
+// ruido de redondeo SÓLO en el texto de cota/cajetín: la geometría no se altera.
+const dimMM=(v)=>String(Math.round(v-1e-6))
 // Capa por pieza: M{n}-{TIPO}-{k}. Prefijo de módulo → AutoCAD agrupa (subcapas por filtro).
 function pieceLayer(modIdx,box,counters){const key=`M${modIdx+1}-${abbrOf(box.type)}`;const n=(counters[key]=(counters[key]||0)+1);return `${key}-${n}`}
+
+// ── Tipo de PIEZA del motor → tipo de CUTLIST/exportación ──────────────────────
+// El motor emite tipos de topología (`bancada`, `tie_strip`, `regrueso`,
+// `standard_door`…) que la lista de corte no conoce. Sin este mapa esas piezas caían
+// al `else` y salían sin canto o con el tipo crudo en el CSV.
+const EXPORT_TYPE_MAP={
+  standard_door:'door',
+  lateral:'structural', divider:'structural', divisor:'structural',
+  piso:'structural', bancada:'structural', tie_strip:'structural', regrueso:'structural',
+  fondo:'structural', shelf:'shelf',
+  baseboard:'baseboard', drawer_front:'drawer_front', drawer_box:'drawer_box',
+}
+export function normalizeExportType(t){return EXPORT_TYPE_MAP[t]||t||'structural'}
+
+/**
+ * Canto declarado por el MOTOR (`edgeBanding`) manda sobre la regla histórica por tipo.
+ * Devuelve `{front,back,left,right}` o `null` cuando la regla por tipo debe decidir.
+ *   all:true                 → 4 bordes (puertas cava 45, tampo de 2 capas)
+ *   front/back/left/right    → borde a borde
+ *   top/bottom               → alias de front/back (convención del motor)
+ *   {} (objeto vacío)        → sin datos: se aplica la regla por tipo (compat)
+ */
+export function edgeFlagsOf(p){
+  const eb=p.edgeBanding
+  if(!eb||typeof eb!=='object'||Array.isArray(eb))return null
+  if(eb.all)return{front:true,back:true,left:true,right:true}
+  // `{}` es una declaración EXPLÍCITA de "sin canto" en el despiece del motor.
+  // Antes se confundía con "sin datos" y la regla por tipo le agregaba canto a
+  // laterales cortos y fondos que el taller corta a medida limpia.
+  return{front:!!(eb.front||eb.top),back:!!(eb.back||eb.bottom),left:!!eb.left,right:!!eb.right}
+}
+const TYPE_EDGE_FLAGS={
+  door:{front:true,back:true,left:true,right:true},
+  drawer_front:{front:true,back:true,left:true,right:true},
+  structural:{front:true},
+  shelf:{front:true},
+  drawer_box:{front:true},
+  baseboard:{front:true,back:true},
+}
+function edgeFlagsForPiece(p){
+  const flags=edgeFlagsOf(p)
+  if(flags)return flags
+  const byType=TYPE_EDGE_FLAGS[p.type]
+  if(!byType)return null
+  // Regla histórica: el fondo de la carcasa no lleva canto frontal.
+  if(p.type==='structural'&&/back|fondo/i.test(p.name||''))return null
+  return byType
+}
+
+/**
+ * ★ ADITIVO 2026-10-29 — EXTRACCIÓN COMPARTIDA de piezas para CSV, etiquetas, nesting,
+ * CNC y el propio `ExportAdapter`. Antes había DOS implementaciones: la del adaptador
+ * (usaba `configuration`) y una copia local en ExportPanel. Las dos armaban una CARCASA
+ * GENÉRICA aunque el módulo trajera su despiece real, así que `base_regrueso` exportaba
+ * laterales/base/puertas inventados en lugar de sus 19 piezas de taller.
+ *   · Si `mod.pieces` (o `mod.piezas`) tiene piezas → se usan TAL CUAL (con orientación,
+ *     canto y posición, que es lo que hace falta para nesting/etiquetas).
+ *   · Si no → fallback de carcasa genérica desde `configuration` (módulos viejos).
+ */
+export function extractPieces(modules){
+  const pieces=[]
+  ;(modules||[]).forEach((mod)=>{
+    if(!mod)return
+    const cfg=mod.configuration||{}
+    const modId=mod.id||mod.name||'MOD'
+    const src=(mod.pieces&&mod.pieces.length)?mod.pieces:((mod.piezas&&mod.piezas.length)?mod.piezas:null)
+    if(src){
+      const edgeT=Number(cfg.edgeBandThickness)>0?Number(cfg.edgeBandThickness):undefined
+      const edgeLabel=edgeT>0?edgeT:1
+      const label=(on)=>on?`${edgeLabel}mm`:''
+      for(const p of src){
+        const type=normalizeExportType(p.type)
+        const f=edgeFlagsForPiece({...p,type})
+        pieces.push({
+          moduleId:modId,
+          name:p.name||p.type||'Unknown',
+          w:p.width||100,
+          h:p.height||100,
+          t:p.thickness||18,
+          type,
+          material:p.material||cfg.materialId||'MDP',
+          L1:label(f&&f.front),
+          L2:label(f&&f.back),
+          A1:label(f&&f.left),
+          A2:label(f&&f.right),
+          edgeT,
+          edgeBanding:p.edgeBanding,
+          orientation:p.orientation,
+          x:p.x, y:p.y, z:p.z,
+        })
+      }
+      return
+    }
+    if(!cfg)return
+    // fallback: carcasa genérica (sin despiece del motor)
+    const edgeT=Number(cfg.edgeBandThickness)>0?Number(cfg.edgeBandThickness):undefined
+    const edgeLabel=edgeT>0?edgeT:1
+    const label=(on)=>on?`${edgeLabel}mm`:''
+    const W=cfg.width||600,H=cfg.height||720,D=cfg.depth||580,T=cfg.thickness||18,BT=cfg.backThickness||6
+    const material=cfg.materialId||cfg.material||'MDP'
+    const push=(name,w,h,t,type,mat)=>{
+      const f=edgeFlagsForPiece({name,type})
+      pieces.push({moduleId:modId,name,w,h,t,type,material:mat||material,L1:label(f&&f.front),L2:label(f&&f.back),A1:label(f&&f.left),A2:label(f&&f.right),edgeT})
+    }
+    // Nombres canónicos del motor (ES): así `localizePieceName` los traduce igual que
+    // las piezas reales y la etiqueta térmica coincide con el plano en PT/EN.
+    push('Lateral Izquierdo',D,H,T,'structural')
+    push('Lateral Derecho',D,H,T,'structural')
+    push('Techo',W-2*T,D,T,'structural')
+    push('Base Inferior',W-2*T,D,T,'structural')
+    push('Fondo',W,H,BT,'structural','HDF')
+    const shelves=cfg.numShelves||cfg.shelfCount||cfg.divisions||0
+    for(let s=0;s<shelves;s++)push(`Estante ${s+1}`,W-2*T,D-20,T,'shelf')
+    const drawers=cfg.numDrawers||cfg.drawerCount||0
+    for(let d=0;d<drawers;d++)push(`Frente Gaveta ${d+1}`,W-2*T-6,cfg.drawerHeight||150,T,'drawer_front')
+    const doors=cfg.numDoors||cfg.doorCount||0
+    for(let dr=0;dr<doors;dr++)push(`Puerta ${dr+1}`,(W-2*T)/Math.max(doors,1),H-(cfg.baseboardHeight||100),T,'door')
+  })
+  return pieces
+}
 
 class ExportAdapter{
   constructor(name,extension,mimeType){this.name=name;this.extension=extension;this.mimeType=mimeType}
@@ -65,29 +208,7 @@ class ExportAdapter{
     if(!modules||modules.length===0)return{valid:false,errors:['No modules to export']}
     return{valid:true,errors:[]}
   }
-  extractPieces(modules){ // compat: lista plana de cortes desde configuration
-    const pieces=[]
-    modules.forEach((mod)=>{
-      const cfg=mod.configuration
-      if(cfg){
-        const W=cfg.width||600,H=cfg.height||720,D=cfg.depth||580,T=cfg.thickness||18,BT=cfg.backThickness||6
-        pieces.push({moduleId:mod.id,name:'Left Panel',w:D,h:H,t:T,type:'structural',material:cfg.material||'MDP'})
-        pieces.push({moduleId:mod.id,name:'Right Panel',w:D,h:H,t:T,type:'structural',material:cfg.material||'MDP'})
-        pieces.push({moduleId:mod.id,name:'Top Panel',w:W-2*T,h:D,t:T,type:'structural',material:cfg.material||'MDP'})
-        pieces.push({moduleId:mod.id,name:'Bottom Panel',w:W-2*T,h:D,t:T,type:'structural',material:cfg.material||'MDP'})
-        pieces.push({moduleId:mod.id,name:'Back Panel',w:W,h:H,t:BT,type:'structural',material:'HDF'})
-        const shelves=cfg.numShelves||cfg.shelfCount||cfg.divisions||0
-        for(let s=0;s<shelves;s++)pieces.push({moduleId:mod.id,name:`Shelf ${s+1}`,w:W-2*T,h:D-20,t:T,type:'shelf',material:cfg.material||'MDP'})
-        const drawers=cfg.numDrawers||cfg.drawerCount||0
-        for(let d=0;d<drawers;d++)pieces.push({moduleId:mod.id,name:`Drawer Front ${d+1}`,w:W-2*T-6,h:cfg.drawerHeight||150,t:T,type:'drawer_front',material:cfg.material||'MDP'})
-        const doors=cfg.numDoors||cfg.doorCount||0
-        for(let dr=0;dr<doors;dr++)pieces.push({moduleId:mod.id,name:`Door ${dr+1}`,w:(W-2*T)/Math.max(doors,1),h:H-(cfg.baseboardHeight||100),t:T,type:'door',material:cfg.material||'MDP'})
-      }else{
-        (mod.pieces||mod.piezas||[]).forEach(p=>pieces.push({moduleId:mod.id,name:p.name||p.type||'Unknown',w:p.width||100,h:p.height||100,t:p.thickness||18,type:p.type||'structural',material:p.material||'MDP'}))
-      }
-    })
-    return pieces
-  }
+  extractPieces(modules){return extractPieces(modules)} // compat: delega en la función compartida
 }
 
 /**
@@ -98,12 +219,14 @@ class ExportAdapter{
  * SketchUp el cliente veía los muebles atravesándose entre sí. El DXF sí offseteaba.
  * Devuelve el origen de cada módulo respetando su posición guardada si existe;
  * si no, los alinea al piso, contiguos, midiendo el ancho REAL de la geometría.
+ * `boxesOf` es opcional: sin argumento usa `moduleBoxes` + `extractPieces`.
  */
-function moduleOrigins(modules, boxesOf){
+export function moduleOrigins(modules, boxesOf){
+  const boxesFn = typeof boxesOf==='function' ? boxesOf : ((mod)=>moduleBoxes(mod,extractPieces([mod])))
   let cursor=0
   return modules.map((mod,i)=>{
     const cfg=mod.configuration||{}
-    const boxes=boxesOf(mod,i)
+    const boxes=boxesFn(mod,i)
     let minX=Infinity,maxX=-Infinity
     for(const b of boxes){minX=Math.min(minX,b.cx-b.dx/2);maxX=Math.max(maxX,b.cx+b.dx/2)}
     if(!isFinite(minX)){minX=0;maxX=cfg.width||600}
@@ -200,7 +323,7 @@ class GLTFAdapter extends ExportAdapter{
         const meshIdx=meshes.length
         meshes.push({name:pieceName,primitives:[{attributes:{POSITION:aIdx+1},indices:aIdx,mode:4}]})
         const nodeIdx=nodes.length
-        nodes.push({name:pieceName,mesh:meshIdx,extras:{type:b.type,thickness:b.thickness,moduleId:modId}})
+        nodes.push({name:pieceName,mesh:meshIdx,extras:{type:b.type,thickness:b.thickness,orientation:b.orientation,moduleId:modId}})
         children.push(nodeIdx)}
       const modNodeIdx=nodes.length
       // translation a nivel NODO: coloca el módulo en el ensamble sin tocar la
@@ -269,13 +392,13 @@ class DXFAdapter extends ExportAdapter{
       const gx0=ox+mMinX,gx1=ox+mMaxX,W=mMaxX-mMinX,H=mMaxY-mMinY
       const dy=mMinY-90, tick=25
       entities+=L(cotasLayer,gx0,dy,gx1,dy)+L(cotasLayer,gx0,dy-tick,gx0,dy+tick)+L(cotasLayer,gx1,dy-tick,gx1,dy+tick)
-      entities+=TXT(cotasLayer,(gx0+gx1)/2-40,dy+12,String(Math.round(W)),40)
+      entities+=TXT(cotasLayer,(gx0+gx1)/2-40,dy+12,dimMM(W),40)
       const dxv=gx0-90
       entities+=L(cotasLayer,dxv,mMinY,dxv,mMaxY)+L(cotasLayer,dxv-tick,mMinY,dxv+tick,mMinY)+L(cotasLayer,dxv-tick,mMaxY,dxv+tick,mMaxY)
-      entities+=TXT(cotasLayer,dxv-70,(mMinY+mMaxY)/2,String(Math.round(H)),40)
+      entities+=TXT(cotasLayer,dxv-70,(mMinY+mMaxY)/2,dimMM(H),40)
       track(dxv-70,dy-tick)
       // ── 3. CAJETÍN / rótulo ──
-      entities+=TXT(TITLE_LAYER,gx0,mMaxY+60,`${safeId(mod.id,i)}  ${Math.round(W)}x${Math.round(H)}x${cfg.depth||''} mm`,50)
+      entities+=TXT(TITLE_LAYER,gx0,mMaxY+60,`${safeId(mod.id,i)}  ${dimMM(W)}x${dimMM(H)}x${cfg.depth||''} mm`,50)
       track(gx1,mMaxY+110)
       xOff+=W+300})
     if(!isFinite(ext.minX)){ext.minX=0;ext.minY=0;ext.maxX=0;ext.maxY=0}
@@ -339,5 +462,5 @@ export async function exportDesign(format,modules,options={}){
 }
 export function getExportFormats(){return Object.entries(adapters).map(([id,a])=>({id,name:a.name,extension:a.extension,mimeType:a.mimeType})).concat([{id:'skp',name:'SketchUp',extension:'.dae',mimeType:'model/vnd.collada+xml'}])}
 export function downloadBlob(blob,filename){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url)}
-export {ExportAdapter,DXFAdapter,DAEAdapter,OBJAdapter,GLTFAdapter,CNCAdapter,CSVAdapter}
+export {ExportAdapter,DXFAdapter,DAEAdapter,OBJAdapter,GLTFAdapter,CNCAdapter,CSVAdapter,pieceToBox}
 export default exportDesign

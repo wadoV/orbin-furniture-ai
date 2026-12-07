@@ -1,0 +1,385 @@
+/**
+ * Orbin AI — Tests de EXPORTACIÓN (DXF / OBJ / COLLADA / glTF / CSV)
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Nació del bug de `base_regrueso`: `pieceToBox()` sólo miraba el TIPO de pieza e
+ * ignoraba `orientation`, así que el tampo de 1550×530×15 se exportaba como una
+ * PARED de 1550×530 y el lateral de 510×705×15 como un FRENTE de 510×705. El DXF
+ * de alzado y los tres formatos 3D heredaban el error.
+ *
+ * Contrato verificado acá:
+ *   1. `pieceToBox` respeta `orientation` ('x' | 'y' | 'z') antes del fallback por tipo.
+ *   2. `base_regrueso` exporta sus 19 piezas de taller con las cajas correctas.
+ *   3. El par espejado (DERECHO + IZQUIERDO) se coloca contiguo, sin superponerse.
+ *   4. Módulos legacy (`standard`, `desk`) siguen exportando sin regresión.
+ *   5. `extractPieces` (compartida con CSV/etiquetas/nesting) usa `mod.pieces`.
+ */
+
+const { describe, it, before } = require('node:test')
+const assert = require('node:assert/strict')
+
+const { generateProject } = require('./closetEngine')
+const { bundleClientEngine } = require('./clientBundle.helper')
+
+let EA = null
+
+before(() => {
+  EA = bundleClientEngine('exportAdapters.js')
+})
+
+// ─── helpers ────────────────────────────────────────────────────────────────
+
+/** Módulo de `base_regrueso` tal como lo entrega el motor. */
+function baseRegrueso(side = 'DERECHO', id = 'MOD-BR') {
+  const design = generateProject({ moduleType: 'base_regrueso', regrueso_side: side })
+  assert.equal(design.success, true, `el motor falló: ${design.details || design.error}`)
+  return { ...design, id }
+}
+
+function piecesOf(mod) {
+  return mod.pieces || mod.piezas || []
+}
+
+function byName(mod, name) {
+  const found = piecesOf(mod).filter(p => p.name === name)
+  assert.equal(found.length, 1, `se esperaba 1 pieza "${name}" y hay ${found.length}`)
+  return found[0]
+}
+
+/** Vértices/caras DXF: {layer, x1,y1,x2,y2} por LINE. */
+function dxfLines(dxf) {
+  const out = []
+  for (const chunk of dxf.split('\n0\nLINE\n').slice(1)) {
+    const f = chunk.split('\n')
+    if (f[0] === '8' && f[2] === '10' && f[8] === '11') {
+      out.push({ layer: f[1], x1: +f[3], y1: +f[5], x2: +f[9], y2: +f[11] })
+    }
+  }
+  return out
+}
+
+function bboxOfLayer(lines, prefix) {
+  const sel = lines.filter(l => l.layer.startsWith(prefix))
+  assert.ok(sel.length > 0, `no hay geometría en capas ${prefix}*`)
+  const xs = sel.flatMap(l => [l.x1, l.x2])
+  const ys = sel.flatMap(l => [l.y1, l.y2])
+  return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), n: sel.length }
+}
+
+/** Textos DXF: {layer, text}. */
+function dxfTexts(dxf) {
+  const out = []
+  for (const chunk of dxf.split('\n0\nTEXT\n').slice(1)) {
+    const f = chunk.split('\n')
+    if (f[0] === '8' && f[2] === '10' && f[10] === '1') out.push({ layer: f[1], text: f[11] })
+  }
+  return out
+}
+
+const round1 = v => Math.round(v * 10) / 10
+
+// ─── 1. pieceToBox: orientation manda sobre el tipo ─────────────────────────
+
+describe('exportAdapters · pieceToBox respeta orientation', () => {
+  it('lateral (x) → espesor en X, alto en Y, corte en Z', () => {
+    const b = EA.pieceToBox({ type: 'lateral', name: 'Lateral Derecho', width: 524, height: 770, thickness: 15, x: 0, y: 0, z: 0, orientation: 'x' })
+    assert.deepEqual([b.dx, b.dy, b.dz], [15, 770, 524])
+  })
+
+  it('base (y) → ancho en X, espesor en Y, fondo en Z', () => {
+    const b = EA.pieceToBox({ type: 'piso', name: 'Base Inferior', width: 1520, height: 524, thickness: 15, x: 0, y: 0, z: 0, orientation: 'y' })
+    assert.deepEqual([b.dx, b.dy, b.dz], [1520, 15, 524])
+  })
+
+  it('tampo (y) → 1550×15×530 (tapa, NO pared)', () => {
+    const b = EA.pieceToBox({ type: 'bancada', name: 'Tampo 1', width: 1550, height: 530, thickness: 15, x: 0, y: 0, z: 0, orientation: 'y' })
+    assert.deepEqual([b.dx, b.dy, b.dz], [1550, 15, 530])
+  })
+
+  it('travesaño superior de la L (y) → 1505×15×70', () => {
+    const b = EA.pieceToBox({ type: 'tie_strip', name: 'Travesaño Superior', width: 1505, height: 70, thickness: 15, x: 0, y: 0, z: 0, orientation: 'y' })
+    assert.deepEqual([b.dx, b.dy, b.dz], [1505, 15, 70])
+  })
+
+  it('puerta (z) → 376×672×15', () => {
+    const b = EA.pieceToBox({ type: 'standard_door', name: 'Puerta 1', width: 376, height: 672, thickness: 15, x: 0, y: 0, z: 0, orientation: 'z' })
+    assert.deepEqual([b.dx, b.dy, b.dz], [376, 672, 15])
+  })
+
+  it('regrueso de base (z) → 1520×40×15', () => {
+    const b = EA.pieceToBox({ type: 'regrueso', name: 'Regrueso Base 1', width: 1520, height: 40, thickness: 15, x: 0, y: 0, z: 0, orientation: 'z' })
+    assert.deepEqual([b.dx, b.dy, b.dz], [1520, 40, 15])
+  })
+
+  it('regrueso lateral (x) → 15×705×510 (lateral, NO frente)', () => {
+    const b = EA.pieceToBox({ type: 'regrueso', name: 'Regrueso Lateral Derecho', width: 510, height: 705, thickness: 15, x: 0, y: 0, z: 0, orientation: 'x' })
+    assert.deepEqual([b.dx, b.dy, b.dz], [15, 705, 510])
+  })
+})
+
+// ─── 2. Fallback legacy (sin orientation) ───────────────────────────────────
+
+describe('exportAdapters · fallback por tipo sin orientation (legacy)', () => {
+  it('lateral legacy → 15×770×524', () => {
+    const b = EA.pieceToBox({ type: 'lateral', name: 'Lateral Izquierdo', width: 524, height: 770, thickness: 15, x: 0, y: 0, z: 0 })
+    assert.deepEqual([b.dx, b.dy, b.dz], [15, 770, 524])
+  })
+
+  it('shelf legacy → 800×15×500', () => {
+    const b = EA.pieceToBox({ type: 'shelf', name: 'Estante 1', width: 800, height: 500, thickness: 15, x: 0, y: 0, z: 0 })
+    assert.deepEqual([b.dx, b.dy, b.dz], [800, 15, 500])
+  })
+
+  it('desk: `bancada` sin orientation cae en HORIZONTAL (tampo acostado)', () => {
+    // El escritorio emite 'Tampo Escritorio' con type 'bancada' y SIN orientation.
+    // Antes de agregar `bancada` a HORIZONTAL se exportaba como pared de D de alto.
+    const design = generateProject({ moduleType: 'desk' })
+    assert.equal(design.success, true)
+    const tampo = design.pieces.find(p => /Tampo Escritorio/i.test(p.name))
+    assert.ok(tampo, 'el escritorio no emitió el tampo')
+    assert.equal(tampo.orientation, undefined)
+    const box = EA.pieceToBox(tampo)
+    assert.equal(box.dy, tampo.thickness)
+    assert.equal(box.dz, tampo.height)
+  })
+})
+
+// ─── 3. base_regrueso: exports completos ────────────────────────────────────
+
+describe('exportAdapters · base_regrueso (19 piezas de taller)', () => {
+  it('el motor entrega las 19 piezas y todas con orientation', () => {
+    const mod = baseRegrueso()
+    const pieces = piecesOf(mod)
+    assert.equal(pieces.length, 19)
+    assert.ok(pieces.every(p => ['x', 'y', 'z'].includes(p.orientation)))
+  })
+
+  it('DXF: 18 capas de pieza (19 − Fondo oculto en alzado) con abreviaturas nuevas', async () => {
+    const mod = baseRegrueso()
+    const r = await new EA.DXFAdapter().export([mod], {})
+    assert.equal(r.metadata.pieces, 18)
+    const dxf = await r.blob.text()
+    for (const layer of ['M1-LAT-1', 'M1-PTA-1', 'M1-TAM-1', 'M1-REG-1', 'M1-ZOC-1', 'M1-TRA-1', 'M1-TRA-2', 'M1-TRA-3']) {
+      assert.ok(dxf.includes(`\n${layer}\n`), `falta la capa ${layer} en el DXF`)
+    }
+  })
+
+  it('DXF: el tampo se dibuja como tapa de 15mm de alto, no como pared de 530', async () => {
+    const mod = baseRegrueso()
+    const r = await new EA.DXFAdapter().export([mod], {})
+    const lines = dxfLines(await r.blob.text())
+    const tam = bboxOfLayer(lines, 'M1-TAM-1')
+    assert.equal(tam.w, 1550)
+    assert.equal(tam.h, 15)
+    // y el lateral es una franja de 15mm de ancho y 770 de alto
+    const lat = bboxOfLayer(lines, 'M1-LAT-1')
+    assert.equal(lat.w, 15)
+    assert.equal(lat.h, 770)
+    // el fondo no se dibuja en el alzado (política histórica HIDDEN_ELEV)
+    assert.equal(lines.filter(l => l.layer.startsWith('M1-FND')).length, 0)
+  })
+
+  it('DXF: cotas nominales 1550 × 800 (el tampo suma 30 al alto), no 1551 × 801', async () => {
+    const mod = baseRegrueso()
+    const r = await new EA.DXFAdapter().export([mod], {})
+    const texts = dxfTexts(await r.blob.text())
+    const cotas = texts.filter(t => t.layer === 'M1-COTAS').map(t => t.text)
+    assert.deepEqual(cotas, ['1550', '800'])
+    const title = texts.find(t => t.layer === 'ORBIN-TITULO')
+    assert.ok(title.text.includes('1550x800x530'), `cajetín inesperado: ${title.text}`)
+  })
+
+  it('OBJ: 19 objetos (uno por pieza)', async () => {
+    const mod = baseRegrueso()
+    const r = await new EA.OBJAdapter().export([mod], {})
+    const obj = await r.blob.text()
+    assert.equal((obj.match(/\no /g) || []).length, 19)
+  })
+
+  it('DAE: metadata.pieces === 19', async () => {
+    const mod = baseRegrueso()
+    const r = await new EA.DAEAdapter().export([mod], {})
+    assert.equal(r.metadata.pieces, 19)
+    const dae = await r.blob.text()
+    assert.equal((dae.match(/<geometry /g) || []).length, 19)
+  })
+
+  it('glTF: 19 meshes y 19 nodos con mesh', async () => {
+    const mod = baseRegrueso()
+    const r = await new EA.GLTFAdapter().export([mod], {})
+    const gltf = JSON.parse(await r.blob.text())
+    assert.equal(gltf.meshes.length, 19)
+    assert.equal(gltf.nodes.filter(n => n.mesh !== undefined).length, 19)
+    // los extras conservan el eje del espesor para el consumidor 3D
+    const tampo = gltf.nodes.find(n => n.name.includes('Tampo_1'))
+    assert.equal(tampo.extras.orientation, 'y')
+  })
+
+  it('CSV: 19 filas de pieza y descuenta canto de 4 lados en el tampo', async () => {
+    const mod = baseRegrueso()
+    const r = await new EA.CSVAdapter().export([mod], {})
+    assert.equal(r.metadata.pieceCount, 19)
+    const csv = await r.blob.text()
+    for (const name of ['Tampo 1', 'Puerta 1', 'Regrueso Base 1']) {
+      assert.ok(csv.includes(`"${name}"`), `el CSV no lista "${name}"`)
+    }
+    const tampoRow = csv.split('\n').find(l => l.startsWith('"Tampo 1"'))
+    assert.ok(tampoRow, 'no hay fila para Tampo 1')
+    const cols = tampoRow.split(',')
+    // edgeT = 0.5mm en los 4 bordes → 1550−1.0 × 530−1.0
+    assert.equal(cols[2], round1(1550 - 1.0).toFixed(1))
+    assert.equal(cols[3], round1(530 - 1.0).toFixed(1))
+    assert.equal(cols[5], '"0.5mm"')
+    assert.equal(cols[8], '"0.5mm"')
+  })
+
+  it('CSV: cada eje descuenta su canto y las piezas sin canto quedan nominales', async () => {
+    const mod = baseRegrueso()
+    const r = await new EA.CSVAdapter().export([mod], {})
+    const csv = await r.blob.text()
+    const row = (name) => {
+      const line = csv.split('\n').find(l => l.startsWith(`"${name}"`))
+      assert.ok(line, `no hay fila para ${name}`)
+      return line.split(',')
+    }
+    // lateral visto x: canto frontal sobre la profundidad → 770 × 523.5
+    const fullSide = row('Lateral Derecho')
+    assert.equal(fullSide[2], '770.0')
+    assert.equal(fullSide[3], '523.5')
+    // lateral corto `{}`: sin canto → 705 × 510
+    const shortSide = row('Lateral Izquierdo')
+    assert.equal(shortSide[2], '705.0')
+    assert.equal(shortSide[3], '510.0')
+    assert.equal(shortSide[5], '""')
+    assert.equal(shortSide[6], '""')
+    assert.equal(shortSide[7], '""')
+    assert.equal(shortSide[8], '""')
+    // divisor x, base y y frente z: el descuento cae en el eje correcto
+    const divider = row('Lateral Central')
+    assert.equal(divider[2], '690.0')
+    assert.equal(divider[3], '503.5')
+    const base = row('Base Inferior')
+    assert.equal(base[2], '1520.0')
+    assert.equal(base[3], '523.5')
+    const frontRail = row('Travesaño Frontal')
+    assert.equal(frontRail[2], '1505.0')
+    assert.equal(frontRail[3], '49.5')
+  })
+
+  it('CSV: etiquetas de canto por pieza (frente / estructura)', () => {
+    const mod = baseRegrueso()
+    const pieces = EA.extractPieces([mod])
+    // El lado DERECHO (default) es el visto: lleva canto frontal.
+    const lateral = pieces.find(p => p.name === 'Lateral Derecho')
+    assert.equal(lateral.L1, '0.5mm')
+    assert.equal(lateral.L2, '')
+    assert.equal(lateral.type, 'structural')
+    // El lado corto declara `{}`: sin canto, NO se le aplica la regla por tipo.
+    const shortSide = pieces.find(p => p.name === 'Lateral Izquierdo')
+    assert.equal(shortSide.L1, '')
+    assert.equal(shortSide.L2, '')
+    assert.equal(shortSide.A1, '')
+    const puerta = pieces.find(p => p.name === 'Puerta 1')
+    assert.equal(puerta.type, 'door')
+    assert.equal(puerta.A1, '0.5mm')
+    assert.equal(puerta.orientation, 'z')
+  })
+})
+
+// ─── 4. Par espejado ────────────────────────────────────────────────────────
+
+describe('exportAdapters · par espejado DERECHO + IZQUIERDO', () => {
+  function pair() {
+    return [baseRegrueso('DERECHO', 'MOD-D'), baseRegrueso('IZQUIERDO', 'MOD-I')]
+  }
+
+  it('los dos despieces son espejo (regrueso en lados opuestos)', () => {
+    const [der, izq] = pair()
+    const regDer = byName(der, 'Regrueso Lateral Derecho')
+    const regIzq = byName(izq, 'Regrueso Lateral Izquierdo')
+    assert.ok(regDer.x > der.configuration.width / 2)
+    assert.ok(regIzq.x < izq.configuration.width / 2)
+    // mismas medidas de corte: sólo cambia el lado
+    assert.deepEqual(
+      [regDer.width, regDer.height, regDer.thickness],
+      [regIzq.width, regIzq.height, regIzq.thickness]
+    )
+  })
+
+  it('moduleOrigins los deja contiguos, sin superposición', () => {
+    const mods = pair()
+    const origins = EA.moduleOrigins(mods)
+    assert.equal(origins.length, 2)
+    const maxOf = (o) => Math.max(...o.boxes.map(b => o.x + b.cx + b.dx / 2))
+    const minOf = (o) => Math.min(...o.boxes.map(b => o.x + b.cx - b.dx / 2))
+    assert.ok(maxOf(origins[0]) <= minOf(origins[1]) + 1e-6,
+      `los módulos se pisan: ${maxOf(origins[0])} > ${minOf(origins[1])}`)
+    assert.ok(minOf(origins[1]) - maxOf(origins[0]) < 1e-6, 'los módulos quedan separados, no contiguos')
+    // misma huella para ambos: es un par
+    assert.equal(origins[0].width, origins[1].width)
+  })
+
+  it('el DXF del par contiene las capas de los DOS módulos', async () => {
+    const mods = pair()
+    const r = await new EA.DXFAdapter().export(mods, {})
+    assert.equal(r.metadata.pieces, 36) // 18 por módulo
+    const dxf = await r.blob.text()
+    assert.ok(dxf.includes('\nM1-LAT-1\n'))
+    assert.ok(dxf.includes('\nM2-LAT-1\n'))
+    const lines = dxfLines(dxf)
+    const b1 = lines.filter(l => l.layer.startsWith('M1-'))
+    const b2 = lines.filter(l => l.layer.startsWith('M2-'))
+    const max1 = Math.max(...b1.flatMap(l => [l.x1, l.x2]))
+    const min2 = Math.min(...b2.flatMap(l => [l.x1, l.x2]))
+    assert.ok(max1 < min2, `los dos módulos se superponen en el DXF: ${max1} >= ${min2}`)
+  })
+})
+
+// ─── 5. extractPieces compartida + regresión clásica ────────────────────────
+
+describe('exportAdapters · extractPieces compartida', () => {
+  it('usa el despiece real del módulo y no una carcasa genérica', () => {
+    const mod = baseRegrueso()
+    const pieces = EA.extractPieces([mod])
+    assert.equal(pieces.length, 19)
+    assert.deepEqual(
+      [...new Set(pieces.map(p => p.name))].sort(),
+      piecesOf(mod).map(p => p.name).sort()
+    )
+    assert.ok(!pieces.some(p => /^Left Panel$|^Door 1$|^Top Panel$/.test(p.name)))
+    assert.equal(pieces[0].moduleId, 'MOD-BR')
+  })
+
+  it('cae al despiece genérico sólo si el módulo no trae pieces[]', () => {
+    const legacy = {
+      id: 'LEG-1',
+      configuration: { width: 600, height: 720, depth: 580, thickness: 18, numShelves: 1, numDoors: 2 },
+    }
+    const pieces = EA.extractPieces([legacy])
+    // 2 laterales + techo + base + fondo + 1 estante + 2 puertas
+    assert.equal(pieces.length, 8)
+    assert.ok(pieces.some(p => p.name === 'Lateral Izquierdo'))
+    assert.ok(pieces.some(p => p.name === 'Estante 1'))
+  })
+})
+
+describe('exportAdapters · regresión módulo standard', () => {
+  it('exporta DXF y OBJ sin romper y con sus piezas reales', async () => {
+    const design = generateProject({ moduleType: 'standard' })
+    assert.equal(design.success, true)
+    const mod = { ...design, id: 'MOD-STD' }
+    assert.ok(piecesOf(mod).length > 0)
+
+    const dxf = await new EA.DXFAdapter().export([mod], {})
+    assert.ok(dxf.metadata.pieces > 0)
+    const text = await dxf.blob.text()
+    assert.ok(text.includes('M1-COTAS'))
+    assert.ok(text.includes('ORBIN-TITULO'))
+
+    const obj = await new EA.OBJAdapter().export([mod], {})
+    const objText = await obj.blob.text()
+    assert.equal((objText.match(/\no /g) || []).length, piecesOf(mod).length)
+
+    const pieces = EA.extractPieces([mod])
+    assert.equal(pieces.length, piecesOf(mod).length)
+  })
+})

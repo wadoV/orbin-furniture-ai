@@ -42,6 +42,13 @@ const ENGINE_PARAM_KEYS = [
   'drawerColumnIndex', 'divideDrawers', 'cavaCncWidth', 'cavaCncDepth',
   // ★ ADITIVO F2 2026-10-29 — panel plano suelto (moduleType:'panel').
   'panelEdgeSides',
+  // ★ ADITIVO 2026-10-29 — mueble base con regrueso espejado (plantilla de taller).
+  //   Sin estas llaves, la ruta IA descartaba el lado del regrueso y las holguras
+  //   de puerta en silencio (el mismo bug que F2 corrigió para el panel).
+  'regrueso_side', 'tampoThickness', 'regruesoThickness',
+  'doorGapSide', 'doorGapBottom', 'doorGapTop',
+  'baseRegruesoHeight', 'frontRailHeight', 'topRailHeight', 'centerRailHeight',
+  'baseboardDepth',
 ]
 
 // ─── 2. Alias → llave canónica del motor ─────────────────────────────────────
@@ -87,6 +94,14 @@ const KEY_ALIASES = {
   edgeSides: 'panelEdgeSides',
   ladosCanto: 'panelEdgeSides',
   cantos: 'panelEdgeSides',
+  // ★ ADITIVO 2026-10-29 — alias del regrueso espejado. El LLM suele emitir
+  //   camelCase; sin estos alias el contrato los descartaba y el lado/tampo se
+  //   perdían antes de llegar al motor.
+  regruesoSide: 'regrueso_side',
+  ladoRegrueso: 'regrueso_side',
+  ladoDelRegrueso: 'regrueso_side',
+  regruesoTampoThickness: 'tampoThickness',
+  tampoRegrueso: 'tampoThickness',
 }
 
 // ★ ADITIVO 2026-10-12 — tipologías de horno que el LLM emite como moduleType/type/subType.
@@ -95,7 +110,7 @@ const OVEN_TYPES = ['oven', 'oven_cavity', 'oven_module', 'horno', 'forno', 'mod
 
 // ─── Enums cerrados ──────────────────────────────────────────────────────────
 const ENUMS = {
-  moduleType: ['standard', 'base', 'aereo', 'desk', 'panel'],
+  moduleType: ['standard', 'base', 'aereo', 'desk', 'panel', 'base_regrueso'],
   doorType: ['hinged', 'sliding', 'none'],
   drawerLayout: ['vertical', 'horizontal', 'left', 'right'],
   drawerFrontStyle: ['flat', 'cava_cnc', 'cava45', 'internal'],
@@ -118,6 +133,8 @@ const COMMERCIAL_DEFAULTS = {
   desk:     { width: 1400, height: 750,  depth: 600 },
   // ★ ADITIVO F2: panel plano. `depth` = espesor (se sobrescribe con thickness real).
   panel:    { width: 600,  height: 400,  depth: 18 },
+  // ★ ADITIVO 2026-10-29 — plantilla de taller: 1550 × 770 × 530 (cuerpo) + tampo 30.
+  base_regrueso: { width: 1550, height: 770, depth: 530 },
 }
 
 const RANGES = {
@@ -363,6 +380,18 @@ function coerceEngineParams(raw, opts = {}) {
     grooveDepth:        [3, 20],     // ranura del fondo (default 8)
     pedestalWidth:      [200, 1200], // gavetero de escritorio (default 400; motor acota a W)
     tamponadoThickness: [3, 30],     // espesor del tapatornillos (default T)
+    // ★ ADITIVO 2026-10-29 — plantilla base_regrueso. Son mm CHICOS: no deben
+    //   pasar por la inferencia "2.4" → 2400 de toNumberMM.
+    tampoThickness:     [15, 60],    // tampo 30 = 2 capas de 15
+    regruesoThickness:  [15, 60],    // regrueso 30 = 2 capas de 15
+    doorGapSide:        [0, 20],     // 3mm por lado
+    doorGapBottom:      [0, 20],     // 3mm abajo
+    doorGapTop:         [0, 100],    // 30mm arriba (puxar)
+    baseRegruesoHeight: [10, 200],   // 40mm de borde
+    frontRailHeight:    [20, 200],   // 50mm (L vertical)
+    topRailHeight:      [20, 200],   // 70mm (L horizontal)
+    centerRailHeight:   [20, 200],   // 50mm (travesaño trasero sobre el central)
+    baseboardDepth:     [100, 1000], // 460mm de retranqueo
   }
   for (const [k, [lo, hi]] of Object.entries(PASS_THROUGH_RANGES)) {
     if (norm[k] === undefined) continue
@@ -386,6 +415,8 @@ function coerceEngineParams(raw, opts = {}) {
     panelVista:   ['ninguno', 'uno', 'ambos'],        // PANEL_VISTA.MODES
     fijacion:     ['minifix', 'espiga', 'tornillo_visto'], // PANEL_VISTA.FIJACIONES
     pedestalSide: ['left', 'right', 'center'],        // motor: 'left' | resto → 'right'
+    // ★ ADITIVO 2026-10-29 — lado del regrueso. Se normaliza a MAYÚSCULAS en 2.j.
+    regrueso_side: ['izquierdo', 'derecho'],
   }
   for (const [k, allowed] of Object.entries(PASS_THROUGH_ENUMS)) {
     if (norm[k] === undefined) continue
@@ -519,6 +550,97 @@ function coerceEngineParams(raw, opts = {}) {
     }
   }
 
+  // ─── 2.j — MUEBLE BASE CON REGRUESO ESPEJADO (ADITIVO 2026-10-29) ──────────
+  // Plantilla de taller: cuerpo 1550×770×530, tampo 30, regrueso lateral 30,
+  // 4 puertas cava 45 con holguras 3/3/30 y fondo 6mm. La topología manda:
+  // neutraliza estantes/gavetas/encimera y fija los valores de la plantilla.
+  if (out.moduleType === 'base_regrueso') {
+    if (out.thickness !== 15) {
+      // Si el cliente NO pidió espesor, el 18 es el default del contrato, no una
+      // decisión suya: se aplica 15 en silencio (la topología lo exige). Sólo se
+      // avisa cuando pidió explícitamente otro espesor.
+      if (norm.thickness !== undefined) {
+        specAdjustments.push({
+          code: 'NLP_VALUE_CLAMPED', severity: 'warning', field: 'thickness',
+          message: `La plantilla de base con regrueso se fabrica en 15mm (el regrueso de 30mm son 2 capas). ` +
+                   `Se ajustó de ${out.thickness}mm a 15mm.`,
+        })
+      }
+      out.thickness = 15
+    }
+    if (out.backThickness !== 6) {
+      specAdjustments.push({
+        code: 'NLP_VALUE_CLAMPED', severity: 'warning', field: 'backThickness',
+        message: `La plantilla usa fondo de 6mm (1535 × 750). Se ajustó de ${out.backThickness}mm a 6mm.`,
+      })
+      out.backThickness = 6
+    }
+
+    if (out.baseboardHeight === undefined) {
+      out.baseboardHeight = 50
+      specAdjustments.push({
+        code: 'ASSUMED_DEFAULT', severity: 'info', field: 'baseboardHeight',
+        message: 'La plantilla usa zócalo de 50mm (válido para esta topología). Se aplicó 50mm.',
+        assumed: 50,
+      })
+    }
+
+    if (out.numDoors === undefined) {
+      out.numDoors = 4
+      specAdjustments.push({
+        code: 'ASSUMED_DEFAULT', severity: 'info', field: 'numDoors',
+        message: 'La plantilla usa 4 puertas cava 45°. Se aplicaron 4 hojas.',
+        assumed: 4,
+      })
+    }
+    out.numDoors = Math.max(1, Math.min(4, out.numDoors))
+
+    if (out.regrueso_side === undefined) {
+      out.regrueso_side = 'DERECHO'
+      specAdjustments.push({
+        code: 'ASSUMED_DEFAULT', severity: 'info', field: 'regrueso_side',
+        message: 'No se indicó el lado del regrueso. Se usó DERECHO.',
+        assumed: 'DERECHO',
+      })
+    } else {
+      out.regrueso_side = String(out.regrueso_side).toUpperCase()
+      if (!['IZQUIERDO', 'DERECHO'].includes(out.regrueso_side)) out.regrueso_side = 'DERECHO'
+    }
+
+    // Valores de la plantilla (todos en mm). Si el LLM no los pide, se aplican
+    // los del taller; si pide otro tampo/regrueso, se ajusta y se declara.
+    const template = {
+      tampoThickness: 30, regruesoThickness: 30,
+      doorGapSide: 3, doorGapBottom: 3, doorGapTop: 30,
+      baseRegruesoHeight: 40, frontRailHeight: 50, topRailHeight: 70,
+      centerRailHeight: 50, baseboardDepth: 460,
+    }
+    for (const [k, v] of Object.entries(template)) {
+      if (out[k] === undefined) out[k] = v
+      else if (out[k] !== v && (k === 'tampoThickness' || k === 'regruesoThickness')) {
+        specAdjustments.push({
+          code: 'NLP_VALUE_CLAMPED', severity: 'warning', field: k,
+          message: `La plantilla usa ${k} = ${v}mm (2 capas de 15mm). Se ajustó de ${out[k]}mm a ${v}mm.`,
+        })
+        out[k] = v
+      }
+    }
+
+    // La topología manda sobre cualquier herencia de carcasa.
+    out.baseboard = true
+    out.baseType = 'recessed'
+    out.legHeight = 0
+    out.numShelves = 0
+    out.numDrawers = 0
+    out.numDividers = 1
+    out.hasDoors = true
+    out.doorType = 'hinged'
+    out.puxadorCava45 = true
+    out.hasCountertop = false
+    out.hasPedestal = false
+    delete out.drawerLayout
+  }
+
   return { params: out, specAdjustments, dropped }
 }
 
@@ -560,10 +682,17 @@ R2. TIPOS ESTRICTOS. Todas las medidas son NÚMEROS enteros en MILÍMETROS, sin 
     Los booleanos son true/false literales, nunca "si"/"sim"/"yes".
 
 R3. ENUMS CERRADOS:
-    moduleType: standard | base | aereo | desk
+    moduleType: standard | base | aereo | desk | panel | base_regrueso
     doorType: hinged | sliding | none
     drawerLayout: vertical | horizontal | left | right
     handleType: standard | gola | push
+    regrueso_side: IZQUIERDO | DERECHO   (sólo moduleType base_regrueso)
+
+    "panel" = pieza plana suelta (ancho × alto × espesor, sin carcasa).
+    "base_regrueso" = plantilla de taller: cuerpo 1550×770×530, tampo 30mm,
+    regrueso lateral de 30mm en un lado, 4 puertas cava 45 con holguras 3/3/30
+    y fondo de 6mm. Si el cliente describe este mueble, usá esa tipología y
+    "regrueso_side"; no la modeles como "base" genérica.
 
 R4. PROHIBIDO ALUCINAR DIMENSIONES. Si el cliente no dio una medida, NO la inventes
     "para que quede lindo". Aplicá el estándar comercial de marcenaria y DECLARÁ el

@@ -11,6 +11,8 @@ const Viewer3D = lazy(() => import('./components/Viewer3D.jsx'))
 import ExportPanel from './components/ExportPanel.jsx'
 import MemoryPanel from './components/MemoryPanel.jsx'
 import DesignHealthPanel from './components/DesignHealthPanel.jsx'
+// ★ ADITIVO F3 2026-10-29 — árbol de capas DERIVADO de modules[] (no persiste nada).
+import LayerTree from './components/LayerTree.jsx'
 import WelcomeScreen from './components/WelcomeScreen.jsx'
 import OnboardingWizard from './components/OnboardingWizard.jsx'
 import MultiplayerLayer from './components/MultiplayerLayer.jsx'
@@ -1355,6 +1357,15 @@ export default function App() {
                 />
               )}
 
+              {modules.length > 0 && (
+                <LayerTree
+                  modules={modules}
+                  selectedModuleId={selectedModuleId}
+                  selectedPieceIds={selectedPieceIds}
+                  onSelectModule={setSelectedModuleId}
+                  onSelectPiece={setSelectedPieceIds}
+                />
+              )}
               {modules.length > 0 && <DesignHealthPanel modules={modules} />}
 
               <MemoryPanel

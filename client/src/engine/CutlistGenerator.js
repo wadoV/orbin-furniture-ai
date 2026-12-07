@@ -3,56 +3,83 @@
  * ★ PROTECTED: Industrial CNC Cutlist logic with edgebanding deductions
  */
 
+/**
+ * Canto declarado por el MOTOR (`edgeBanding`) → bordes que llevan cinta.
+ * Devuelve `{front,back,left,right}` o `null` si la pieza NO declara el campo
+ * (compatibilidad con piezas legacy que no lo traen).
+ *   all:true → 4 bordes · top/bottom son alias de front/back (convención del motor)
+ *   {} (objeto vacío) → SIN canto (declaración explícita del motor)
+ */
+function edgeFlagsOf(p) {
+  const eb = p.edgeBanding
+  if (!eb || typeof eb !== 'object' || Array.isArray(eb)) return null
+  if (eb.all) return { front: true, back: true, left: true, right: true }
+  return { front: !!(eb.front || eb.top), back: !!(eb.back || eb.bottom), left: !!eb.left, right: !!eb.right }
+}
+
 export function generateFactoryCutlist(rawPieces, options = {}) {
-  const edgeThickness = options.edgeThickness || 1 // 1mm default edgebanding
+  // ★ 2026-10-17 — espesor por PIEZA (p.edgeT = cinta del módulo); `options` es solo el respaldo.
+  const defaultEdgeThickness = options.edgeThickness || 0.5
 
   // Apply industrial logic:
   // 1. Assign edgebanding based on piece type
   // 2. Calculate net dimensions (gross - edgebanding)
   // 3. Ensure Largo >= Ancho (grain direction standard)
   const processedPieces = rawPieces.map(p => {
-    let edgeL1 = 0, edgeL2 = 0, edgeA1 = 0, edgeA2 = 0
-    let labelL1 = '', labelL2 = '', labelA1 = '', labelA2 = ''
+    const edgeThickness = p.edgeT > 0 ? p.edgeT : defaultEdgeThickness
 
-    // Tapacanto (Edgebanding) rules
-    if (p.type === 'door' || p.type === 'drawer_front') {
-      // All 4 sides
-      edgeL1 = edgeL2 = edgeA1 = edgeA2 = edgeThickness
-      labelL1 = labelL2 = labelA1 = labelA2 = `${edgeThickness}mm`
-    } else if (p.type === 'structural' || p.type === 'shelf') {
-      if (!p.name.includes('Back') && !p.name.includes('Fondo')) {
-        // Front edge only (typically one long edge)
-        edgeL1 = edgeThickness
-        labelL1 = `${edgeThickness}mm`
-      }
-    } else if (p.type === 'drawer_box') {
-      // Top edge only
-      edgeL1 = edgeThickness
-      labelL1 = `${edgeThickness}mm`
-    } else if (p.type === 'baseboard') {
-      // Top and bottom
-      edgeL1 = edgeL2 = edgeThickness
-      labelL1 = labelL2 = `${edgeThickness}mm`
+    // ── Deducción de canto en los DOS EJES DE LA PIEZA ──────────────────────
+    // `p.w`/`p.h` son las medidas de corte 2D. El eje del espesor decide dónde
+    // está el canto frontal:
+    //   x (lateral/divisorio): canto frontal recorre el alto → descuenta `w`.
+    //   y (base/tampo) / z (frente/zócalo): canto frontal recorre el ancho →
+    //   descuenta `h`.
+    // Cuando el motor declara `edgeBanding` (incluido `{}` = sin canto), esa
+    // declaración manda. Sólo las piezas legacy sin el campo usan la regla por tipo.
+    let edgeW = 0, edgeH = 0
+    const labelsW = [], labelsH = []
+    const pushW = () => { edgeW += edgeThickness; labelsW.push(`${edgeThickness}mm`) }
+    const pushH = () => { edgeH += edgeThickness; labelsH.push(`${edgeThickness}mm`) }
+    const fbOnWidth = p.orientation === 'x'
+
+    const applyFlags = (flags) => {
+      if (!flags) return
+      const all = flags.all || (flags.front && flags.back && flags.left && flags.right)
+      if (all) { pushW(); pushW(); pushH(); pushH(); return }
+      if (flags.left)  pushW()
+      if (flags.right) pushW()
+      if (flags.front) (fbOnWidth ? pushW : pushH)()
+      if (flags.back)  (fbOnWidth ? pushW : pushH)()
     }
 
-    // Ensure Largo is the longest dimension (following grain if applicable)
-    const isWLongest = p.w >= p.h
-    let largoBruto = isWLongest ? p.w : p.h
-    let anchoBruto = isWLongest ? p.h : p.w
+    const declared = edgeFlagsOf(p)
+    if (declared) {
+      // ★ ADITIVO 2026-10-29 — el canto que DECLARA el motor manda sobre la regla
+      //   por tipo: las 4 puertas cava 45 y el tampo de 2 capas llevan los 4 bordes,
+      //   el lateral/base sólo el frontal y las piezas con `{}` no llevan ninguno.
+      applyFlags(declared)
+    } else if (p.type === 'door' || p.type === 'drawer_front') {
+      applyFlags({ front: true, back: true, left: true, right: true })
+    } else if (p.type === 'structural' || p.type === 'shelf') {
+      if (!p.name.includes('Back') && !p.name.includes('Fondo')) applyFlags({ front: true })
+    } else if (p.type === 'drawer_box') {
+      // Top edge only (front es el alias histórico del borde superior).
+      applyFlags({ front: true })
+    } else if (p.type === 'baseboard') {
+      applyFlags({ front: true, back: true })
+    }
 
-    // Align edge deductions based on orientation
-    let eL1 = isWLongest ? edgeL1 : edgeA1
-    let eL2 = isWLongest ? edgeL2 : edgeA2
-    let eA1 = isWLongest ? edgeA1 : edgeL1
-    let eA2 = isWLongest ? edgeA2 : edgeL2
+    const netW = Math.max(2, Math.round((p.w - edgeW) * 10) / 10)
+    const netH = Math.max(2, Math.round((p.h - edgeH) * 10) / 10)
+    const widthIsLong = netW >= netH
+    const netoLargo = Math.max(netW, netH)
+    const netoAncho = Math.min(netW, netH)
 
-    let lL1 = isWLongest ? labelL1 : labelA1
-    let lL2 = isWLongest ? labelL2 : labelA2
-    let lA1 = isWLongest ? labelA1 : labelL1
-    let lA2 = isWLongest ? labelA2 : labelL2
-
-    let netoLargo = largoBruto - eL1 - eL2
-    let netoAncho = anchoBruto - eA1 - eA2
+    // Etiquetas L1/L2 para el lado largo y A1/A2 para el corto.
+    const lL1 = widthIsLong ? (labelsW[0] || '') : (labelsH[0] || '')
+    const lL2 = widthIsLong ? (labelsW[1] || '') : (labelsH[1] || '')
+    const lA1 = widthIsLong ? (labelsH[0] || '') : (labelsW[0] || '')
+    const lA2 = widthIsLong ? (labelsH[1] || '') : (labelsW[1] || '')
 
     return {
       name: p.name,

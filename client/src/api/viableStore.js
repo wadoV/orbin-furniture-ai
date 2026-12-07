@@ -17,7 +17,6 @@
  *   { id, design_name, module_type, category, parametric_json, engine_version, created_at }
  */
 import { api } from './client.js'
-import { DEMO_MODE } from '../config/demoMode.js'
 import { getInitialSeeds } from '../data/seedViableDesigns.js'
 
 const LS_KEY = 'orbin:viableDesigns'
@@ -131,11 +130,6 @@ export class ViabilityError extends Error {
  */
 export async function saveViable({ designName, params, category }) {
   const moduleType = params?.moduleType
-  if (DEMO_MODE) {
-    const rec = toLocalRecord({ designName, params, category, moduleType })
-    const all = readLocal(); all.unshift(rec); writeLocal(all)
-    return rec
-  }
   try {
     const res = await api.saveViableDesign(designName, params, category || null)
     return res?.saved || res
@@ -160,8 +154,9 @@ export async function saveViable({ designName, params, category }) {
  */
 export async function listViable() {
   ensureDemoSeed()  // Siempre garantiza seeds si está vacío (modo y no-modo)
-  if (DEMO_MODE) { return readLocal() }
-  
+
+  // ★ 2026-10-18: en DEMO también se lee el server (antes solo localStorage, y los
+  //   diseños guardados en Supabase no aparecían). Si el server falla, cae a local.
   let server = []
   try {
     const res = await api.listViableDesigns()
@@ -186,19 +181,19 @@ export async function listViable() {
  * @returns {Promise<boolean>}
  */
 export async function removeViable(id) {
-  // Si es una seed, marcala como descartada
-  if (id && id.startsWith('seed:')) {
+  const rec = readLocal().find(d => d.id === id)
+  // Seeds (locales): se marcan como descartadas y no vuelven.
+  if (rec?._isSeed || (id && id.startsWith('seed:'))) {
     markSeedDismissed(id)
-  }
-  
-  if (DEMO_MODE || isLocalId(id)) {
-    const all = readLocal().filter(d => d.id !== id)
-    writeLocal(all)
-    if (!DEMO_MODE && !isLocalId(id)) {
-      try { await api.deleteViableDesign(id) } catch { /* best-effort en no-demo */ }
-    }
+    writeLocal(readLocal().filter(d => d.id !== id))
     return true
   }
+  // Registros solo locales (fallback offline): purga local.
+  if (isLocalId(id)) {
+    writeLocal(readLocal().filter(d => d.id !== id))
+    return true
+  }
+  // ★ 2026-10-18: en DEMO también se borra en el server (antes solo local → la fila volvía).
   await api.deleteViableDesign(id)            // server autoritativo (lanza si falla)
   writeLocal(readLocal().filter(d => d.id !== id))
   return true

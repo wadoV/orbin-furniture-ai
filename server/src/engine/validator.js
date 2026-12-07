@@ -49,6 +49,87 @@ function validatePanelDesign(design) {
   }
 }
 
+// ★ ADITIVO 2026-10-29 — MUEBLE BASE CON REGRUESO ESPEJADO.
+// Es una plantilla de taller, no una carcasa genérica: el zócalo de 50mm y el
+// vano de 1520mm son VÁLIDOS por diseño (el lateral central divide el vano).
+// Se valida con reglas propias para no relajar las constantes globales ni
+// disparar falsos positivos de "zócalo bajo" / "vano excesivo".
+function validateBaseRegrueso(design) {
+  const cfg = design.configuration || {}
+  const pieces = Array.isArray(design.pieces) ? design.pieces : []
+  const errors = []
+  const warnings = []
+
+  if (cfg.thickness !== 15) {
+    errors.push('Base con regrueso: la plantilla es de 15mm (el regrueso de 30mm son 2 capas). ' +
+      'Espesor recibido: ' + cfg.thickness + 'mm.')
+  }
+  if (!(Number(cfg.width) > 0)) errors.push('Base con regrueso: ancho inválido (' + cfg.width + 'mm).')
+  if (!(Number(cfg.height) > 0)) errors.push('Base con regrueso: alto inválido (' + cfg.height + 'mm).')
+  if (!(Number(cfg.depth) > 0)) errors.push('Base con regrueso: profundidad inválida (' + cfg.depth + 'mm).')
+  if (!['IZQUIERDO', 'DERECHO'].includes(String(cfg.regrueso_side || '').toUpperCase())) {
+    errors.push('Base con regrueso: lado "' + cfg.regrueso_side + '" no válido. Admitidos: IZQUIERDO, DERECHO.')
+  }
+  if (cfg.backThickness !== 6) {
+    warnings.push('Base con regrueso: la plantilla usa fondo de 6mm. Recibido: ' + cfg.backThickness + 'mm.')
+  }
+  if (cfg.baseboard && (cfg.baseboardHeight < 40 || cfg.baseboardHeight > 150)) {
+    errors.push('Base con regrueso: zócalo de ' + cfg.baseboardHeight + 'mm fuera del rango de la plantilla (40–150mm).')
+  }
+
+  const doors = pieces.filter(p => p.type === 'standard_door')
+  const expectedDoors = Math.min(4, Math.max(1, cfg.numDoors || 4))
+  if (doors.length !== expectedDoors) {
+    errors.push('Base con regrueso: se esperaban ' + expectedDoors + ' puertas y hay ' + doors.length + '.')
+  }
+  for (const door of doors) {
+    if (door.width < 100) errors.push('Puerta "' + door.name + '" de ' + door.width + 'mm: demasiado angosta para cava 45°.')
+    if (door.height < 250) errors.push('Puerta "' + door.name + '" de ' + door.height + 'mm: mínimo de referencia 250mm.')
+  }
+
+  const has = (type) => pieces.some(p => p.type === type)
+  if (!has('lateral')) errors.push('Base con regrueso: falta el lateral visto.')
+  if (!has('piso')) errors.push('Base con regrueso: falta la base inferior.')
+  if (!has('divider')) errors.push('Base con regrueso: falta el lateral central divisorio.')
+  if (!has('fondo')) errors.push('Base con regrueso: falta el fondo.')
+  if (!has('regrueso')) errors.push('Base con regrueso: falta el regrueso lateral/base (2 capas de 15mm).')
+  if (pieces.filter(p => p.type === 'bancada').length < 2) {
+    errors.push('Base con regrueso: el tampo de 30mm debe tener 2 capas de 15mm.')
+  }
+
+  // Ninguna pieza de la plantilla debería exceder la chapa; si el usuario agranda
+  // el mueble, se avisa (no se rechaza: el taller decide).
+  for (const p of pieces) {
+    const maxDim = Math.max(p.width, p.height)
+    const minDim = Math.min(p.width, p.height)
+    if (maxDim > MATERIAL.PLATE_WIDTH || minDim > MATERIAL.PLATE_HEIGHT) {
+      warnings.push('Pieza "' + p.name + '" (' + p.width + '×' + p.height + 'mm) excede la chapa ' +
+        MATERIAL.PLATE_WIDTH + '×' + MATERIAL.PLATE_HEIGHT + 'mm. Se acepta bajo responsabilidad del taller.')
+    }
+  }
+
+  if (Array.isArray(design.nesting)) {
+    for (const n of design.nesting) {
+      // El fondo de 6mm es una pieza chica en una placa propia: la eficiencia baja
+      // es normal y no es un problema de fabricación. No se avisa por ese espesor.
+      if (n.thickness !== 6 && n.overallEfficiency !== undefined && n.overallEfficiency < 0.5 && n.plateCount > 0) {
+        warnings.push('Eficiencia baja (' + Math.round(n.overallEfficiency * 100) + '%) para placas de ' + n.thickness + 'mm.')
+      }
+    }
+  }
+
+  return {
+    status: errors.length > 0 ? 'RECHAZADO' : 'VALIDADO',
+    errors,
+    warnings,
+    summary: errors.length > 0
+      ? (errors.length + ' error(es) crítico(s). Corrija antes de producir.')
+      : warnings.length > 0
+        ? ('Base con regrueso aprobada con ' + warnings.length + ' aviso(s). Revise antes de cortar.')
+        : 'Base con regrueso válida. Lista para producción.',
+  }
+}
+
 function validateDesign(design) {
   const errors   = []
   const warnings = []
@@ -58,6 +139,8 @@ function validateDesign(design) {
   //   las reglas de carcasa. Sin esto, un panel recibiría errores de "módulo
   //   cerrado" (puertas/vanos) que no le corresponden.
   if (cfg && cfg.moduleType === 'panel') return validatePanelDesign(design)
+  // ★ ADITIVO 2026-10-29 — plantilla de taller con regrueso espejado.
+  if (cfg && cfg.moduleType === 'base_regrueso') return validateBaseRegrueso(design)
 
   // 0. Hard sanity guards — geometry impossibilities
   if (cfg.thickness === undefined || cfg.thickness === null || isNaN(cfg.thickness)) {

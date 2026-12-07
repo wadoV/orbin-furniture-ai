@@ -168,14 +168,34 @@ async function runChain(method, args) {
  * @returns {{ params, specAdjustments, confidence, interpreted, source }}
  */
 async function parseDesignIntent(text) {
-    let raw = null, provider = 'nlparser-local';
+    let raw = null, provider = 'nlparser-local', fromAI = false;
     try {
         const r = await runChain('parseDesignIntent', [text]);
         raw = r.out;
+        fromAI = true;
         provider = r.out.source || (r.provider === 'gemini' ? 'gemini-api' : r.provider);
     } catch (err) {
         console.warn('[aiOrchestrator] parseDesignIntent → fallback regex local:', err.message);
         raw = parseNaturalLanguage(text);
+    }
+
+    // ★ 2026-10-18: si la IA omite campos estructurales, completarlos con el parser local.
+    //   Antes coerceEngineParams los rellenaba con COMMERCIAL_DEFAULTS (2000×2200×580, 0 gavetas)
+    //   en silencio: "Mueble de cocina 800×720 con gaveta arriba y puerta abajo" salía como clóset 2000×2200.
+    if (fromAI && raw && typeof raw === 'object') {
+        const aiSrc = raw.params && typeof raw.params === 'object' ? raw.params : raw;
+        const local = (parseNaturalLanguage(text) || {}).params || {};
+        const FILL = ['type', 'moduleType', 'width', 'height', 'depth', 'numDrawers', 'drawerLayout', 'numDoors', 'hasDoors', 'doorType', 'numShelves'];
+        const merged = { ...aiSrc };
+        for (const k of FILL) {
+            if ((merged[k] === undefined || merged[k] === null || merged[k] === '') && local[k] !== undefined) merged[k] = local[k];
+        }
+        // ★ 2026-10-18: conteos y layout EXPLÍCITOS del texto ("4 gavetas horizontales", "dos puertas")
+        //   ganan sobre la IA: el regex los extrae con precisión; la IA los erró (4 → 1, horizontal → vertical).
+        if (local.numDrawers > 0) merged.numDrawers = local.numDrawers;
+        if (local.numDoors > 0) { merged.numDoors = local.numDoors; merged.hasDoors = true; }
+        if (local.drawerLayout && local.numDrawers > 0) merged.drawerLayout = local.drawerLayout;
+        raw = { ...raw, params: merged };
     }
 
     const seed = Array.isArray(raw?.specAdjustments) ? raw.specAdjustments : [];

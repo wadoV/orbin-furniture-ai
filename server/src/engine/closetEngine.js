@@ -20,6 +20,7 @@ const FurnitureMath = require('../ai/furnitureMathSpecs')
 const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING } = require('./constants')
 // ★ ADITIVO F2 2026-10-29 — topología 'panel': pieza plana suelta, sin carcasa.
 const { generateLoosePanel } = require('./loosePanel')
+const { generateBaseRegrueso } = require('./baseRegrueso')
 
 // ★ RODAPIÉ UNIVERSAL 2026-07-20 — recuo con guard de fondo.
 //   El zócalo frontal se coloca en `z = D − T/2 − inset` y el trasero en `z = T/2 + inset`.
@@ -306,20 +307,35 @@ function generateCutList(pieces, defaultEdgeThickness = 1.0) {
     const eb = piece.edgeBanding || {}
     const tEdge = typeof eb.thickness === 'number' ? eb.thickness : defaultEdgeThickness
 
+    // ★ 2026-10-29 — El descuento de canto respeta el EJE DEL ESPESOR.
+    //   En un lateral/divisorio (`orientation: 'x'`) el canto frontal recorre el
+    //   alto: la cinta se pega sobre la profundidad, así que se corta 0.5mm menos
+    //   de profundidad, NO de alto. En base/tampo (`y`) y frente/zócalo (`z`) el
+    //   canto frontal recorre el ancho y descuenta el fondo/alto como antes.
+    //   Sin `orientation` se conserva la regla histórica de los módulos legacy.
+    const frontBackOnWidth = piece.orientation === 'x'
     let countW = 0
     if (eb.all) {
       countW = 2
     } else {
       if (eb.left) countW++
       if (eb.right) countW++
+      if (frontBackOnWidth) {
+        if (eb.front) countW++
+        if (eb.back) countW++
+      }
     }
 
     let countH = 0
     if (eb.all) {
       countH = 2
     } else {
-      if (eb.top || eb.front) countH++
-      if (eb.bottom || eb.back) countH++
+      if (eb.top) countH++
+      if (eb.bottom) countH++
+      if (!frontBackOnWidth) {
+        if (eb.front) countH++
+        if (eb.back) countH++
+      }
     }
 
     const netCutWidth  = Math.max(2, Math.round((piece.width - (countW * tEdge)) * 10) / 10)
@@ -336,6 +352,7 @@ function generateCutList(pieces, defaultEdgeThickness = 1.0) {
         cutHeight:      netCutHeight,
         thickness:      piece.thickness,
         grainDirection: piece.grainDirection,
+        orientation:    piece.orientation,
         edgeBanding:    piece.edgeBanding,
         ...(piece.notes ? { notes: piece.notes } : {})
       })
@@ -1724,9 +1741,34 @@ function generateProject(params) {
     //   única pieza plana. El resto del pipeline (cinta, cutList, nesting, BOM) es el
     //   mismo, así que el panel entra en la lista de corte y en la cotización sin
     //   duplicar lógica. `generateFurniture` (núcleo protegido) queda intacto.
-    const { pieces, config, internalDimensions } = (cfg.moduleType === 'panel')
-      ? generateLoosePanel(cfg)
-      : generateFurniture(cfg)
+    // ★ ADITIVO 2026-10-29 — `moduleType:'base_regrueso'`: plantilla de taller con
+    //   regrueso espejado. Rama dedicada por la misma razón: no es una carcasa
+    //   genérica y sus reglas (zócalo 50, vano 1520 dividido, puertas cava 45 con
+    //   holguras 3/3/30) no deben relajar las constantes globales.
+    let generated
+    if (cfg.moduleType === 'panel') generated = generateLoosePanel(cfg)
+    else if (cfg.moduleType === 'base_regrueso') {
+      // La plantilla tiene SUS propios defaults (1550×770×530, 15mm, zócalo 50,
+      // 4 puertas). `cfg` ya viene mezclado con DEFAULTS del motor (600×720×580,
+      // zócalo 100, 2 puertas), así que se conservan sólo las llaves que el
+      // cliente envió EXPLÍCITAMENTE; el resto lo resuelve el generador.
+      const raw = (params && typeof params === 'object') ? params : {}
+      const TEMPLATE_KEYS = [
+        'width', 'height', 'depth', 'thickness', 'backThickness', 'materialId',
+        'baseboardHeight', 'baseboardDepth', 'tampoThickness', 'regruesoThickness',
+        'regrueso_side', 'regruesoSide', 'numDoors',
+        'doorGapSide', 'doorGapBottom', 'doorGapTop',
+        'baseRegruesoHeight', 'frontRailHeight', 'topRailHeight', 'centerRailHeight',
+      ]
+      const brCfg = { ...cfg }
+      for (const k of TEMPLATE_KEYS) {
+        if (raw[k] !== undefined && raw[k] !== null && raw[k] !== '') brCfg[k] = raw[k]
+        else delete brCfg[k]
+      }
+      generated = generateBaseRegrueso(brCfg)
+    }
+    else generated = generateFurniture(cfg)
+    const { pieces, config, internalDimensions } = generated
     // ★ 2026-10-17 — el despiece descuenta el espesor de cinta ELEGIDO (no un 1.0 fijo).
     //   Se publica el valor resuelto en `configuration` para que UI, export y regen lo lean.
     const edge = resolveEdgeBandThickness(config)
@@ -1844,8 +1886,11 @@ function generateProjectAutoSplit(params) {
   // ★ ADITIVO F2 2026-10-29 — un panel suelto NUNCA se auto-parte: no es una batería
   //   de módulos. Si excede la chapa, `estimateNesting` emite PIECE_EXCEEDS_PLATE y
   //   el taller decide (decisión de producto F2 #3).
-  if (cfg.moduleType === 'panel') {
-    const single = generateProject(cfg)
+  if (cfg.moduleType === 'panel' || cfg.moduleType === 'base_regrueso') {
+    // ★ base_regrueso: se pasa el params CRUDO, no el cfg mezclado con DEFAULTS,
+    //   para que el generador aplique sus propios defaults de plantilla (zócalo
+    //   50, 4 puertas, 15mm) y no los de la carcasa genérica (100, 2, 18).
+    const single = generateProject(cfg.moduleType === 'base_regrueso' ? params : cfg)
     return { success: single.success, split: false, count: 1, totalWidth, maxModuleWidth: MAX_MODULE_WIDTH, modules: [single] }
   }
 
@@ -1891,7 +1936,9 @@ const PRESETS = {
   vanity:          { moduleType: 'base', width: 800, height: 850, depth: 500, thickness: 18, backThickness: 6, numShelves: 0, numDrawers: 2, numDividers: 0, hasDoors: false, baseboard: true, baseboardHeight: 100, hasCountertop: true, drawerLayout: 'vertical', drawerHeight: 200, handleType: 'push' },
   office_credenza: { moduleType: 'base', width: 1200, height: 750, depth: 450, thickness: 18, backThickness: 6, numShelves: 1, numDrawers: 2, numDividers: 1, hasDoors: true, numDoors: 2, doorType: 'hinged', baseboard: true, baseboardHeight: 100, hasCountertop: true, drawerLayout: 'right', drawerHeight: 180, handleType: 'standard' },
   wall_unit:       { moduleType: 'aereo', width: 800, height: 700, depth: 350, thickness: 18, backThickness: 6, numShelves: 2, numDrawers: 0, numDividers: 0, hasDoors: true, numDoors: 2, doorType: 'hinged', baseboard: false, baseboardHeight: 0, hasCountertop: false, handleType: 'push' },
-  desk:            { moduleType: 'desk', width: 1200, height: 750, depth: 600, thickness: 18, backThickness: 6, pedestalWidth: 400, numDrawers: 3, numShelves: 0, numDividers: 0, hasDoors: false, baseboard: false, baseboardHeight: 0, hasCountertop: false, handleType: 'standard' }
+  desk:            { moduleType: 'desk', width: 1200, height: 750, depth: 600, thickness: 18, backThickness: 6, pedestalWidth: 400, numDrawers: 3, numShelves: 0, numDividers: 0, hasDoors: false, baseboard: false, baseboardHeight: 0, hasCountertop: false, handleType: 'standard' },
+  // ★ ADITIVO 2026-10-29 — plantilla de taller "mueble base con regrueso espejado".
+  base_regrueso:   { moduleType: 'base_regrueso', width: 1550, height: 770, depth: 530, thickness: 15, backThickness: 6, numShelves: 0, numDrawers: 0, numDividers: 1, hasDoors: true, numDoors: 4, doorType: 'hinged', puxadorCava45: true, baseboard: true, baseboardHeight: 50, hasCountertop: false, regrueso_side: 'DERECHO', handleType: 'standard' }
 }
 
 function loadPreset(presetName, overrides = {}) {

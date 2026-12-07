@@ -132,6 +132,9 @@ const MODULE_HARDWARE_PROFILE = {
   // ★ ADITIVO F2 2026-10-29 — panel plano suelto: cero herrajes. Sin esta entrada
   //   caía en DEFAULT y cotizaba 1 puerta + 2 repisas + 1 tirador inexistentes.
   'PANEL':                     { doors: 0, drawers: 0, shelves: 0, handles: 0 },
+  // ★ ADITIVO 2026-10-29 — base con regrueso: 4 puertas cava 45, sin tiradores
+  //   (puxar manual) y sin repisas. Las bisagras sí se cotizan.
+  'BASE_REGRUESO':             { doors: 4, drawers: 0, shelves: 0, handles: 0 },
 }
 
 /**
@@ -176,6 +179,20 @@ function calcPanelAreaM2(cfg) {
 }
 
 /**
+ * Área real de las piezas de una topología que no sigue la fórmula de carcasa
+ * (p. ej. base_regrueso: tampo de 2 capas, regrueso lateral, zócalo, etc.).
+ * Usa el despiece como fuente autoritativa — es lo que se corta.
+ */
+function calcPiecesAreaM2(pieces = []) {
+  if (!Array.isArray(pieces) || pieces.length === 0) return 0
+  return pieces.reduce((sum, p) => {
+    const w = Number(p.width) || 0
+    const h = Number(p.height) || 0
+    return sum + (w * h) / 1e6
+  }, 0)
+}
+
+/**
  * Calcula el área de encimera si el módulo la tiene (m²).
  */
 function calcCountertopAreaM2(cfg) {
@@ -215,8 +232,12 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
     const material   = getMaterialById(materialId)
     const costPerM2  = getMaterialCostPerM2(material)
 
-    // 1. m² de paneles estructurales
-    const panelM2      = calcPanelAreaM2(cfg)
+    // 1. m² de paneles estructurales.
+    // ★ ADITIVO 2026-10-29 — base_regrueso no sigue la fórmula de carcasa:
+    //   se cotiza el área REAL del despiece (tampo 2 capas, regrueso, zócalo…).
+    const panelM2 = (cfg.moduleType === 'base_regrueso' && Array.isArray(mod.pieces) && mod.pieces.length)
+      ? calcPiecesAreaM2(mod.pieces)
+      : calcPanelAreaM2(cfg)
     const panelCost    = panelM2 * costPerM2
 
     // Acumula por material
@@ -239,8 +260,13 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
       'DEFAULT'
     )
     const profile = getHardwareProfile(moduleType)
+    // ★ ADITIVO 2026-10-29 — en base_regrueso el número de hojas es variable
+    //   (1–4); el perfil fijo de 4 mentiría si el usuario cambia numDoors.
+    const doorCount = cfg.moduleType === 'base_regrueso'
+      ? Math.max(1, Math.min(4, Number(cfg.numDoors) || 4))
+      : profile.doors
 
-    totalHinges       += profile.doors * 2        // 2 bisagras por puerta
+    totalHinges       += doorCount * 2            // 2 bisagras por puerta
     totalDrawerSlides += profile.drawers           // 1 par de correderas por cajón
     totalHandles      += profile.handles
     totalShelves      += profile.shelves
@@ -332,4 +358,4 @@ function round2(n) {
 }
 
 // ─── EXPORTS ─────────────────────────────────────────────────────
-export { MARGIN_RATE, OVERHEAD_RATE, MODULE_HARDWARE_PROFILE, HARDWARE_MATRIX }
+export { MARGIN_RATE, OVERHEAD_RATE, MODULE_HARDWARE_PROFILE, HARDWARE_MATRIX, calcPiecesAreaM2 }

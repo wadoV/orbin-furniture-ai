@@ -196,3 +196,38 @@ describe('generateCutList — edge-banding deduction', () => {
     assert.equal(row.cutHeight, 400)
   })
 })
+
+// ─── Orientación del espesor: el canto frontal no siempre descuenta el alto ──
+// En un lateral/divisorio (`orientation:'x'`) el canto frontal recorre el alto:
+// la cinta se pega sobre la profundidad. En base/tampo (`y`) y frente/zócalo
+// (`z`) el canto frontal recorre el ancho y descuenta el fondo/alto.
+describe('generateCutList — canto orientado por eje del espesor', () => {
+  test('lateral x: front descuenta profundidad (width), no alto', () => {
+    const p = piece({ width: 524, height: 770, orientation: 'x', edgeBanding: { front: true } })
+    const [row] = generateCutList([p], 0.5)
+    assert.equal(row.cutWidth, 523.5)
+    assert.equal(row.cutHeight, 770)
+    assert.equal(row.orientation, 'x')
+  })
+
+  test('base y: front descuenta fondo (height), no ancho', () => {
+    const p = piece({ width: 1520, height: 524, orientation: 'y', edgeBanding: { front: true } })
+    const [row] = generateCutList([p], 0.5)
+    assert.equal(row.cutWidth, 1520)
+    assert.equal(row.cutHeight, 523.5)
+  })
+
+  test('frente z: front descuenta alto (height), no ancho', () => {
+    const p = piece({ width: 1505, height: 50, orientation: 'z', edgeBanding: { front: true } })
+    const [row] = generateCutList([p], 0.5)
+    assert.equal(row.cutWidth, 1505)
+    assert.equal(row.cutHeight, 49.5)
+  })
+
+  test('lateral x sin canto: corta a medida nominal', () => {
+    const p = piece({ width: 510, height: 705, orientation: 'x', edgeBanding: {} })
+    const [row] = generateCutList([p], 0.5)
+    assert.equal(row.cutWidth, 510)
+    assert.equal(row.cutHeight, 705)
+  })
+})

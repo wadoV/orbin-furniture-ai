@@ -264,10 +264,13 @@ function extractMountHeight(text) {
 
 // ─── Count Extractor ──────────────────────────────────────────────────────────
 
-function extractCount(text, keywords) {
+const NUM_WORDS = { un: 1, una: 1, uno: 1, um: 1, uma: 1, dos: 2, duas: 2, tres: 3, 'três': 3, cuatro: 4, quatro: 4, cinco: 5 }
+
+function extractCount(text, keywords, opts = {}) {
   // BUG FIX #10: deduplicate keywords before iterating
   const seen = new Set()
   const uniqueKws = keywords.filter(kw => { if (seen.has(kw)) return false; seen.add(kw); return true })
+  const numWordAlt = Object.keys(NUM_WORDS).join('|')
 
   for (const kw of uniqueKws) {
     const patterns = [
@@ -278,6 +281,20 @@ function extractCount(text, keywords) {
     for (const p of patterns) {
       const m = text.match(p)
       if (m) return parseInt(m[1])
+    }
+    // ★ 2026-10-18: número en palabras ("una puerta", "dos gavetas")
+    const wm = text.match(new RegExp('\\b(' + numWordAlt + ')\\s+' + kw, 'i'))
+    if (wm) return NUM_WORDS[wm[1].toLowerCase()]
+  }
+  // ★ 2026-10-18: singular sin número ("gaveta pequeña arriba y puerta grande abajo") = 1,
+  //   salvo negado ("sin gaveta", "sem porta"). Solo si opts.singularDefault.
+  if (opts.singularDefault) {
+    for (const kw of uniqueKws) {
+      const sm = new RegExp('(?:^|[^a-záéíóúãõçñ])' + kw + '(?![a-záéíóúãõçñ])', 'i').exec(text)
+      if (!sm) continue
+      const before = text.slice(Math.max(0, sm.index - 12), sm.index + 1)
+      if (/\b(sin|sem|no|without)\s*$/i.test(before)) return 0
+      return 1
     }
   }
   return 0
@@ -530,7 +547,7 @@ function parseNaturalLanguage(input) {
     result.handleType = 'gola'; notes.push('Gola');
   }
 
-  const drawers = extractCount(text, ['gaveta', 'cajon', 'cajón', 'drawer', 'gavetao'])
+  const drawers = extractCount(text, ['gaveta', 'cajon', 'cajón', 'drawer', 'gavetao'], { singularDefault: true })
 
   // ★ 2026-07-26 — ESCRITORIO SIN GAVETAS = PEDESTAL VACÍO. Un "quiero un escritorio"
   //   a secas daba numDrawers 0, pero el motor igual construye el pedestal → salían
@@ -569,7 +586,7 @@ function parseNaturalLanguage(input) {
   if (shelves > 0) { result.numShelves = shelves; notes.push(shelves + ' prateleira(s)'); confidence += 5 }
 
   // ★ 2026-10-18: "gavetas horizontales/apaisadas" → layout horizontal (antes se perdía y quedaba vertical)
-  if (drawers > 1 && detectFeature(text, ['horizontal', 'apaisad', 'acostad'])) {
+  if (drawers > 1 && detectFeature(text, ['horizont', 'apaisad', 'acostad', 'deitad'])) {
     result.drawerLayout = 'horizontal'; notes.push('Layout: Horizontal')
   }
   // ★ 2026-10-18: si pide gavetas y no menciona estantes, no se agregan estantes (el default del motor es 2)
@@ -587,7 +604,7 @@ function parseNaturalLanguage(input) {
     result.hasDoors = true
     result.doorType = detectFeature(text, ['correr', 'corrediz', 'sliding', 'desliz', 'correderas']) ? 'sliding' : 'hinged'
     // Number of doors
-    const numDoors = extractCount(text, ['porta', 'puerta', 'door'])
+    const numDoors = extractCount(text, ['porta', 'puerta', 'door'], { singularDefault: true })
     if (numDoors > 0) result.numDoors = numDoors
     notes.push('Portas: ' + result.doorType)
     confidence += 5

@@ -274,6 +274,11 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                       {(p.width ?? '—')} × {(p.height ?? '—')} × {(p.depth ?? '—')} <span className="text-muted/50">mm</span>
                     </p>
 
+                    {/* ★ 2026-10-18: detalle uniforme en todas las tarjetas (gavetas · puertas · disposición · rodapié) */}
+                    <p className="text-[10px] font-bold text-muted/80 tracking-tight">
+                      {(p.numDrawers ?? 0)} gav · {(p.hasDoors === false ? 0 : (p.numDoors ?? 0))} puertas · {p.drawerLayout === 'horizontal' ? 'horizontal' : (p.numDrawers ? 'vertical' : '—')} · {p.baseboard ? 'con rodapié' : 'sin rodapié'}
+                    </p>
+
                     <div className="flex items-center gap-2 mt-auto pt-1">
                       <button
                         onClick={() => handleCopy(d)}

@@ -43,6 +43,11 @@ const ADJUSTMENT_TEMPLATES = {
     'Solicitou portas sem indicar quantas. Com {width}mm de largura foram atribuídas {numDoors} folha(s).',
     'Requested doors without specifying how many. With {width}mm width, {numDoors} door leaf/leaves were assigned.'
   ],
+  EDGE_THICKNESS_INVALID: [
+    'Espesor de cinta "{value}" no válido (admitido {min}–{max}mm). Se usó {applied}mm.',
+    'Espessura de fita "{value}" inválida (permitido {min}–{max}mm). Foi usado {applied}mm.',
+    'Edge band thickness "{value}" is not valid (allowed {min}–{max}mm). {applied}mm was used.'
+  ],
   NLP_ENUM_INVALID: [
     'Valor "{value}" no válido para "{field}". Valores admitidos: {allowed}. Se usó el default del motor.',
     'Valor "{value}" inválido para "{field}". Valores permitidos: {allowed}. Foi usado o padrão do motor.',

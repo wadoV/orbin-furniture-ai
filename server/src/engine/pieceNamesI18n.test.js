@@ -48,6 +48,9 @@ const CFGS = [
   { moduleType: 'desk',     width: 1400, height: 750,  depth: 600, numDrawers: 0, hasPedestal: false },
   // ★ ADITIVO F2 2026-10-29 — topología panel: su pieza también debe estar traducida.
   { moduleType: 'panel',    width: 600,  height: 400,  thickness: 18, panelEdgeSides: 0 },
+  // ★ ADITIVO 2026-10-29 — plantilla de taller con regrueso espejado.
+  { moduleType: 'base_regrueso', width: 1550, height: 770, depth: 530, regrueso_side: 'DERECHO' },
+  { moduleType: 'base_regrueso', width: 1550, height: 770, depth: 530, regrueso_side: 'IZQUIERDO' },
 ]
 
 function allCanonicalNames() {

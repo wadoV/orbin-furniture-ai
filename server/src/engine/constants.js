@@ -30,6 +30,13 @@ const EDGE_BANDING = {
   THIN_PVC: 0.45,
   THICK_PVC: 2.0,
   ABS: 2.0,
+  // ★ 2026-10-17 — espesor de cinta PARAMÉTRICO. El despiece descuenta, por cada lado
+  //   canteado, el espesor real de la cinta (la canteadora automática pega y refila a
+  //   ras: el tablero se corta ese tanto más chico). DEFAULT_MM = lo que usa el taller
+  //   de referencia (0,5). Rango aceptado: 0,1–5 mm (cubre 0,45 / 1 / 2 / 3).
+  DEFAULT_MM: 0.5,
+  MIN_MM: 0.1,
+  MAX_MM: 5,
 }
 
 const HARDWARE = {

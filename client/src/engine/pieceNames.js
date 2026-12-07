@@ -35,6 +35,11 @@ const PIECE_NAMES = {
   'fondo':               ['Fondo', 'Fundo', 'Back Panel'],
   // ★ ADITIVO F2 2026-10-29 — panel plano suelto (moduleType:'panel')
   'panel mdf':           ['Panel MDF', 'Painel MDF', 'MDF Panel'],
+  // ★ ADITIVO 2026-10-29 — base con regrueso espejado (plantilla de taller)
+  'regrueso lateral izquierdo': ['Regrueso Lateral Izquierdo', 'Reforço Lateral Esquerdo', 'Left Side Doubler'],
+  'regrueso lateral derecho':   ['Regrueso Lateral Derecho', 'Reforço Lateral Direito', 'Right Side Doubler'],
+  'regrueso base':              ['Regrueso Base', 'Reforço Base', 'Base Edge Doubler'],
+  'tampo':                      ['Tampo', 'Tampo', 'Countertop'],
   'estante':             ['Estante', 'Prateleira', 'Shelf'],
   'puerta':              ['Puerta', 'Porta', 'Door'],
 

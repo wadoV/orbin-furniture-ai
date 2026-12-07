@@ -15,7 +15,7 @@ import {
   Download, FileType, Box, Cpu, Scissors, Loader2, Check,
   AlertCircle, FileSpreadsheet, Lock, Crown, Ruler, Tag as TagIcon
 } from 'lucide-react'
-import { exportDesign, nestPieces, downloadBlob } from '../engine/exportAdapters.js'
+import { exportDesign, nestPieces, downloadBlob, extractPieces } from '../engine/exportAdapters.js'
 import { drawElevation, elevationBox } from '../engine/planRenderer.js'
 import { generateFactoryCutlist } from '../engine/CutlistGenerator.js'
 import { generateModulePlanSVG, generateConjuntoPlanSVG, generateCutlistSheetsSVG, CAJETIN_FIELDS, PLAN_VIEWBOX } from '../engine/planGenerator.js'
@@ -65,53 +65,12 @@ function pieceAbbr(name, t) {
   return name.slice(0, 3).toUpperCase()
 }
 
-// Extract pieces from modules for label generation
-function extractPieces(modules) {
-  const pieces = []
-  modules.forEach((mod, modIdx) => {
-    const cfg = mod.configuration || mod
-    if (!cfg) return
-    const W = cfg.width||600, H = cfg.height||720, D = cfg.depth||580
-    const T = cfg.thickness||18, BT = cfg.backThickness||6
-    const modId = mod.id || `MOD${String(modIdx+1).padStart(2,'0')}`
-    const mat = cfg.materialId || 'MDF'
-    const push = (name, w, h, type) =>
-      pieces.push({ modId, name, w, h, t: T, material: mat, type, L1:'', L2:'', A1:'', A2:'' })
-
-    push('Lateral Esq', D, H, 'structural')
-    push('Lateral Dir', D, H, 'structural')
-    push('Base Interna', W-2*T, D, 'structural')
-    push('Tampo Interno', W-2*T, D, 'structural')
-    push('Fundo', W, H, 'back'); pieces[pieces.length-1].t = BT
-
-    const shelves = cfg.shelfCount || cfg.numShelves || 0
-    for (let s=0; s<shelves; s++) push(`Prateleira ${s+1}`, W-2*T, D-20, 'shelf')
-
-    const drawers = cfg.drawerCount || cfg.numDrawers || 0
-    const dh = cfg.drawerHeight || 150
-    for (let d=0; d<drawers; d++) {
-      push(`Frente Gaveta ${d+1}`, W-2*T-6, dh, 'drawer_front')
-      push(`Caixa Gaveta ${d+1}`, W-2*T-26, D-50, 'drawer_box')
-    }
-
-    if (cfg.hasDoors) {
-      const nd = cfg.numDoors || 2
-      for (let d=0; d<nd; d++) push(`Porta ${d+1}`, (W/nd)-2, H-4, 'door')
-    }
-    if (cfg.baseboard) push('Rodape', W, cfg.baseboardHeight||100, 'baseboard')
-    if (cfg.hasCountertop) push('Tampo', W+40, D+40, 'countertop')
-  })
-
-  // Apply edgebanding rules
-  return pieces.map(p => {
-    let L1='', L2='', A1='', A2=''
-    if (p.type==='door'||p.type==='drawer_front') { L1='1mm'; L2='1mm'; A1='1mm'; A2='1mm' }
-    else if (p.type==='structural'||p.type==='shelf') { L1='1mm' }
-    else if (p.type==='drawer_box') { L1='1mm' }
-    else if (p.type==='baseboard') { L1='1mm'; L2='1mm' }
-    return { ...p, L1, L2, A1, A2 }
-  })
-}
+// ── Piece extraction lives in exportAdapters.js (single source of truth) ───────
+// ★ 2026-10-29: this file used to keep its own copy that ALWAYS built a generic
+//   carcass, ignoring `mod.pieces`. For `base_regrueso` that emitted fake sides,
+//   base, top and doors into the CSV, thermal labels and nesting. The shared
+//   `extractPieces` uses the engine despiece when present and falls back to the
+//   generic carcass for legacy modules only.
 
 // ── PLANO EJECUTIVO 2D ─────────────────────────────────────────────────────────
 async function generatePlanoPDF({ modules, captureWireframe, user, lang, t, companySettings }) {
@@ -400,11 +359,11 @@ function generateEtiquetasPDF({ modules, user, lang, t }) {
     if (idx > 0) doc.addPage([LBL_W, LBL_H], 'landscape')
 
     // Track instance per piece name per module
-    const key = `${p.modId}-${p.name}`
+    const modId = p.moduleId || p.modId || 'MOD'
+    const key = `${modId}-${p.name}`
     instanceCount[key] = (instanceCount[key] || 0) + 1
     const abbr = pieceAbbr(p.name, t)
-    const modNum = p.modId.replace(/\D/g,'').padStart(2,'0') || '01'
-    const labelCode = `${p.modId.toUpperCase()}-${abbr}-${String(instanceCount[key]).padStart(2,'0')}`
+    const labelCode = `${String(modId).toUpperCase()}-${abbr}-${String(instanceCount[key]).padStart(2,'0')}`
 
     // ── Outer border ──────────────────────────────────────────────────────
     doc.setDrawColor(60,60,60); doc.setLineWidth(0.3)
@@ -486,7 +445,7 @@ function generateEtiquetasPDF({ modules, user, lang, t }) {
 
     // Module ID footer
     doc.setFontSize(3.8); doc.setTextColor(120,120,120)
-    doc.text(`${t('etiquetas_module_id')||'Módulo'}: ${p.modId}`, INFO_X, LBL_H-2)
+    doc.text(`${t('etiquetas_module_id')||'Módulo'}: ${modId}`, INFO_X, LBL_H-2)
 
     // Bottom label code (small, for scanning fallback)
     doc.setFontSize(3.5); doc.setFont('helvetica','normal'); doc.setTextColor(140,140,140)
@@ -572,16 +531,12 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
 
   const handleNesting = () => {
     try {
-      const pieces = []
-      modules.forEach(mod=>{
-        const c=mod.configuration; if(!c) return
-        const W=c.width||600,H=c.height||720,D=c.depth||580,T=c.thickness||18,BT=c.backThickness||6
-        pieces.push({name:'Lateral Esq',w:D,h:H,t:T},{name:'Lateral Dir',w:D,h:H,t:T})
-        pieces.push({name:'Base',w:W-2*T,h:D,t:T},{name:'Tampo',w:W-2*T,h:D,t:T})
-        pieces.push({name:'Fundo',w:W,h:H,t:BT})
-        for(let s=0;s<(c.shelfCount||0);s++) pieces.push({name:`Prat ${s+1}`,w:W-2*T,h:D-20,t:T})
-        for(let d=0;d<(c.drawerCount||0);d++) pieces.push({name:`Gaveta ${d+1}`,w:W-2*T-6,h:c.drawerHeight||150,t:T})
-      })
+      // ★ 2026-10-29: misma fuente de piezas que el CSV y las etiquetas. Antes armaba
+      //   una carcasa genérica a mano y, en `base_regrueso`, el nesting mostraba un
+      //   despiece que no existe (laterales/base/tampo inventados).
+      const pieces = extractPieces(modules).map(p => ({
+        name: p.name, w: p.w, h: p.h, t: p.t
+      }))
       if(!pieces.length){setError('No pieces'); return}
       setNestingResult(nestPieces(pieces).stats)
     }catch(e){setError(e.message)}
@@ -700,19 +655,85 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
     finally { setGenEtiquetas(false) }
   }
 
+  const edgeLabel = (eb) => {
+    if (!eb) return '—'
+    const sides = []
+    if (eb.front)  sides.push('F')
+    if (eb.back)   sides.push('V')
+    if (eb.top)    sides.push('T')
+    if (eb.bottom) sides.push('B')
+    if (eb.left)   sides.push('E')
+    if (eb.right)  sides.push('D')
+    if (eb.all)    return 'All'
+    return sides.join('+') || '—'
+  }
+
   const handleCSVCutlist = () => {
     try {
-      // ★ 2026-07-26: el CSV va al taller junto con el plano y las etiquetas. Los tres
-      //   deben nombrar la pieza IGUAL o el operario no puede emparejarlos. Mismo `lang`
-      //   que el plano; el motor sigue guardando el nombre canónico.
-      const pieces = extractPieces(modules).map(p=>({
-        name:localizePieceName(p.name, lang), w:p.w, h:p.h, t:p.t, material:p.material||'MDF',
-        type:p.type, L1:p.L1, L2:p.L2, A1:p.A1, A2:p.A2
-      }))
-      const r = generateFactoryCutlist(pieces, { edgeThickness:1 })
+      // ★ 2026-10-29 — UNA SOLA FUENTE DE VERDAD: el `cutList` que calcula el
+      //   motor y que muestra la tabla. Antes este botón re-generaba el despiece
+      //   en el cliente sin pasar `edgeBanding`/`orientation`; eso agregaba canto
+      //   A1 a los laterales cortos (510×705 → 705×509.5) y perdía el canto All
+      //   del tampo. Con el cutList del motor el CSV coincide exactamente con la
+      //   tabla y conserva un renglón por pieza, con columna de módulo para el par.
+      const moduleLabel = (m, i) => `M${i + 1} · ${m?.name || m?.id || 'Módulo'}`
+      const rows = []
+      ;(modules || []).forEach((m, i) => {
+        const list = Array.isArray(m?.cutList) ? m.cutList : []
+        list.forEach(p => {
+          rows.push([
+            moduleLabel(m, i),
+            p.id,
+            localizePieceName(p.name, lang),
+            p.type,
+            p.cutWidth ?? p.nominalWidth ?? '',
+            p.cutHeight ?? p.nominalHeight ?? '',
+            p.thickness ?? '',
+            p.grainDirection || '',
+            edgeLabel(p.edgeBanding),
+          ])
+        })
+      })
+
+      // Módulos legacy sin cutList: se mantiene el fallback, pero ahora se pasa
+      // el canto y el eje para que el generador aplique la misma deducción.
+      if (!rows.length) {
+        const pieces = extractPieces(modules).map(p => ({
+          name: localizePieceName(p.name, lang), w: p.w, h: p.h, t: p.t,
+          material: p.material || 'MDF', type: p.type,
+          L1: p.L1, L2: p.L2, A1: p.A1, A2: p.A2, edgeT: p.edgeT,
+          edgeBanding: p.edgeBanding, orientation: p.orientation,
+        }))
+        const r = generateFactoryCutlist(pieces, { edgeThickness: 0.5 })
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(r.blob); a.download = r.filename; a.click()
+        setSuccess('csv'); setTimeout(() => setSuccess(null), 2500)
+        return
+      }
+
+      const headers = [
+        isES ? 'Módulo' : isPT ? 'Módulo' : 'Module',
+        'ID',
+        t('piece_name') || (isES ? 'Nombre' : isPT ? 'Nome' : 'Name'),
+        t('cl_type') || (isES ? 'Tipo' : isPT ? 'Tipo' : 'Type'),
+        t('w_mm') || (isES ? 'Ancho (mm)' : isPT ? 'Largura (mm)' : 'Width (mm)'),
+        t('h_mm') || (isES ? 'Alto (mm)' : isPT ? 'Altura (mm)' : 'Height (mm)'),
+        t('cl_thickness') || (isES ? 'Espesor (mm)' : isPT ? 'Espessura (mm)' : 'Thick. (mm)'),
+        t('cl_grain') || (isES ? 'Veta' : isPT ? 'Veio' : 'Grain'),
+        t('cl_edges') || (isES ? 'Cantos' : isPT ? 'Bordos' : 'Edges'),
+      ]
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+      const csv = [headers, ...rows].map(r => r.map(esc).join(',')).join('\n')
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
-      a.href = URL.createObjectURL(r.blob); a.download = r.filename; a.click()
-      setSuccess('csv'); setTimeout(()=>setSuccess(null), 2500)
+      a.href = url
+      a.download = `lista-de-corte-orbin-${Date.now()}.csv`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      setSuccess('csv'); setTimeout(() => setSuccess(null), 2500)
     } catch(e) { setError(e.message) }
   }
 

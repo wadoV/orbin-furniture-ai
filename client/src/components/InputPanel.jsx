@@ -41,7 +41,7 @@ const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step =
   const handleChange = (e) => {
     setDraft(e.target.value)
     if (type === 'number') {
-      const num = parseFloat(e.target.value)
+      const num = parseFloat(String(e.target.value).replace(',', '.'))   // coma decimal (pt-BR/es)
       if (!isNaN(num)) {
         onChange(name, num)
       }
@@ -53,7 +53,7 @@ const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step =
   const handleBlur = () => {
     isFocused.current = false
     if (type === 'number') {
-      const num = parseFloat(draft)
+      const num = parseFloat(String(draft).replace(',', '.'))
       if (isNaN(num)) {
         // Restore last valid value from parent — pero ahora avisando.
         setDraft(String(value ?? ''))
@@ -252,7 +252,7 @@ const DEFAULTS = {
   numDividers: 0,
   drawerLayout: 'vertical',
   hasDoors: true, numDoors: 2, doorType: 'hinged',
-  edgeBandingType: 'thin', baseboard: true, baseboardHeight: 100,
+  edgeBandingType: 'thin', edgeBandThickness: 0.5, baseboard: true, baseboardHeight: 100,
   baseType: 'recessed', legHeight: 100, tamponado: 'none',
   hasCountertop: true,
   // ★ F1 2026-07-19 (PLAN_UI_PARAMS_2026): params nuevos con defaults neutros —
@@ -280,7 +280,21 @@ const DEFAULTS = {
   // ★ 2026-10-11: mountHeight en DEFAULTS con sentinel null (espejo de closetEngine DEFAULTS).
   //   Sin esto, reset() dejaba mountHeight=undefined → el campo del aéreo usaba siempre
   //   AEREO_MOUNT.DEFAULT y no reflejaba el estado real tras un reset del formulario.
-  mountHeight: null
+  mountHeight: null,
+  panelEdgeSides: 0,
+  // ★ ADITIVO 2026-10-29 — plantilla de taller "base con regrueso espejado".
+  //   Se registran en DEFAULTS para que la hidratación de formSeed no los descarte.
+  regrueso_side: 'DERECHO',
+  tampoThickness: 30,
+  regruesoThickness: 30,
+  doorGapSide: 3,
+  doorGapBottom: 3,
+  doorGapTop: 30,
+  baseRegruesoHeight: 40,
+  frontRailHeight: 50,
+  topRailHeight: 70,
+  centerRailHeight: 50,
+  baseboardDepth: 460
 }
 
 // ─── InputPanel ───────────────────────────────────────────────────────────────
@@ -293,6 +307,8 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
   const [params, setParams] = useState({ ...DEFAULTS })
   // ★ PROTECTED: Edit mode toggle — prevents accidental modification of existing modules
   const [editMode, setEditMode] = useState(false)
+  // ★ F3: atajo "Cuadrado" del panel plano (W = H). Estado de UI, no va al motor.
+  const [panelSquare, setPanelSquare] = useState(false)
 
   const selectedMaterial = MATERIALS_DB.find(m => m.id === params.materialId) || MATERIALS_DB[1]
   const thicknessOptions = selectedMaterial.thicknesses
@@ -376,10 +392,48 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
     setParam(k, Math.max(mmValue, minVal))
   }, [m, setParam])
 
+  // ★ F3: dimensiones del panel plano. Sin mínimo de 300mm y con espejo W=H
+  //   cuando el atajo Cuadrado está activo.
+  const setPanelDim = useCallback((k, v) => {
+    const num = parseFloat(v)
+    if (isNaN(num)) return
+    const mmValue = Math.max(Math.round(num * m), 50)
+    const patch = panelSquare ? { width: mmValue, height: mmValue } : { [k]: mmValue }
+    setParams(prev => ({ ...prev, ...patch }))
+    if (editMode && currentConfig && onUpdateConfig) onUpdateConfig(patch)
+  }, [m, panelSquare, editMode, currentConfig, onUpdateConfig])
+
   const isAereo = params.moduleType === 'aereo'
   const isBase  = params.moduleType === 'base'
   // ★ F1 2026-07-19: topología escritorio (vano de piernas + pedestal de gavetas)
   const isDesk  = params.moduleType === 'desk'
+  // ★ F3: topología pieza plana suelta.
+  const isPanel = params.moduleType === 'panel'
+  // ★ ADITIVO 2026-10-29 — plantilla de taller "base con regrueso espejado".
+  //   Al elegirla, el formulario carga las medidas del despiece real y fija el
+  //   espesor en 15mm (el regrueso de 30mm son 2 capas). El usuario sólo elige
+  //   el lado del regrueso y, si quiere, ajusta medidas/puertas.
+  const isRegrueso = params.moduleType === 'base_regrueso'
+  const handleModuleTypeChange = useCallback((name, val) => {
+    if (val === 'base_regrueso') {
+      const patch = {
+        moduleType: val,
+        width: 1550, height: 770, depth: 530,
+        thickness: 15, backThickness: 6,
+        materialId: 'mdf_15',
+        hasDoors: true, numDoors: 4, doorType: 'hinged',
+        puxadorCava45: true,
+        baseboard: true, baseboardHeight: 50, baseType: 'recessed',
+        numShelves: 0, numDrawers: 0, numDividers: 0,
+        hasCountertop: false,
+        regrueso_side: params.regrueso_side || 'DERECHO',
+      }
+      setParams(prev => ({ ...prev, ...patch }))
+      if (editMode && currentConfig && onUpdateConfig) onUpdateConfig(patch)
+      return
+    }
+    setParam(name, val)
+  }, [params.regrueso_side, editMode, currentConfig, onUpdateConfig, setParam])
   // ★ F2 2026-07-23: escritorio simple (sin pedestal) — sin gavetas posibles.
   //   El engine zeroea numDrawers en este estado (DRAWERS_REQUIRE_PEDESTAL);
   //   el UI oculta los controles para que el estado sea inalcanzable.
@@ -434,16 +488,37 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 label={t('module_type')}
                 name="moduleType"
                 value={params.moduleType}
-                onChange={setParam}
+                onChange={handleModuleTypeChange}
                 options={[
                   { value: 'standard', label: t('standard') },
                   { value: 'base',     label: t('base') },
                   { value: 'aereo',    label: t('aereo') },
                   { value: 'desk',     label: t('desk', 'Escritorio') },
+                  { value: 'panel',    label: t('module_panel', 'Pieza suelta') },
+                  { value: 'base_regrueso', label: t('module_base_regrueso', 'Bajo con regrueso') },
                 ]}
               />
               {/* ── PLAN RESTRICTION: thickness locked on free ─────────── */}
-              {isFree ? (
+              {/* ★ ADITIVO 2026-10-29 — la plantilla base_regrueso es de 15mm por
+                  definición (el regrueso/tampo de 30mm son 2 capas de 15mm). Es una
+                  excepción acotada a esta topología de taller, no un cambio de plan. */}
+              {isRegrueso ? (
+                <div>
+                  <label className="label flex justify-between">
+                    {t('material_thickness')}
+                    <span className="text-primary/70 text-[8px] font-black uppercase tracking-tighter">
+                      {t('base_regrueso_thickness', '15mm (plantilla)')}
+                    </span>
+                  </label>
+                  <div className="input-field w-full flex items-center justify-between opacity-80 cursor-default select-none">
+                    <span className="text-sm">15mm (MDF)</span>
+                    <Box size={12} className="text-primary/60" />
+                  </div>
+                  <p className="text-[9px] text-primary/60 mt-1 font-bold">
+                    {t('base_regrueso_side_hint', 'El regrueso de 30mm se hace con 2 capas de 15mm.')}
+                  </p>
+                </div>
+              ) : isFree ? (
                 <div>
                   <label className="label flex justify-between">
                     {t('material_thickness')}
@@ -475,6 +550,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   Cambian MEDIDAS DE CORTE reales, así que el marcenario debe poder
                   elegirlas. 'auto' decide por tipo de módulo (base → sobrepuesto),
                   de modo que quien no sepa qué es no tiene que tocar nada. */}
+{!isPanel && !isRegrueso && (<>
               <SELECT
                 label={t('top_style') || 'Armado de tapa'}
                 name="topStyle"
@@ -497,14 +573,37 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   { value: 'legacy',  label: t('door_legacy')  || 'Sobrepuesta sumando espesor' },
                 ]}
               />
+              </>)}
             </div>
+            {/* ★ ADITIVO 2026-10-29 — plantilla de taller: sólo falta elegir el lado
+                del regrueso. El resto de las medidas se carga automáticamente. */}
+            {isRegrueso && (
+              <div className="space-y-3 p-3 bg-primary/5 rounded-xl border border-primary/10">
+                <SELECT
+                  label={t('regrueso_side', 'Lado del regrueso')}
+                  name="regrueso_side"
+                  value={params.regrueso_side || 'DERECHO'}
+                  onChange={setParam}
+                  options={[
+                    { value: 'DERECHO',   label: t('regrueso_right', 'Derecho') },
+                    { value: 'IZQUIERDO', label: t('regrueso_left', 'Izquierdo') },
+                  ]}
+                />
+                <div className="flex gap-3">
+                  <Info size={16} className="text-primary shrink-0 mt-0.5" />
+                  <p className="text-[10px] text-muted font-medium leading-relaxed">
+                    {t('base_regrueso_tip', 'Plantilla de taller: cuerpo 1550×770×530, tampo 30mm, regrueso lateral 30mm, 4 puertas cava 45° (3/3/30) y fondo 6mm.')}
+                  </p>
+                </div>
+              </div>
+            )}
             {/* ★ v2.6: Material Selector — free plan locked to MDF 18mm */}
             <SELECT
               label={t('material_select') || 'Material'}
               name="materialId"
-              value={isFree ? 'mdf_18' : params.materialId}
+              value={isRegrueso ? 'mdf_15' : isFree ? 'mdf_18' : params.materialId}
               onChange={(name, val) => {
-                if (isFree) return   // locked
+                if (isFree && !isRegrueso) return   // locked
                 setParam(name, val)
                 const mat = MATERIALS_DB.find(m => m.id === val)
                 if (mat) {
@@ -514,9 +613,11 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   }
                 }
               }}
-              options={isFree
-                ? [{ value: 'mdf_18', label: 'MDF 18mm (estándar) · Plan Free' }]
-                : MATERIALS_DB.map(m => ({ value: m.id, label: `${m.fallback} · $${m.costPerM2}/m²` }))
+              options={isRegrueso
+                ? [{ value: 'mdf_15', label: t('base_regrueso_material', 'MDF 15mm (plantilla)') }]
+                : isFree
+                  ? [{ value: 'mdf_18', label: 'MDF 18mm (estándar) · Plan Free' }]
+                  : MATERIALS_DB.map(m => ({ value: m.id, label: `${m.fallback} · $${m.costPerM2}/m²` }))
               }
             />
             {isBase && (
@@ -608,8 +709,13 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
           </fieldset>
 
           {/* Acabamiento y Base (tamponado / mueble independiente) */}
+          {!isPanel && (<>
           <fieldset className="space-y-4">
             <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('finishing_base') || 'Acabamiento y base'}</legend>
+            {/* La plantilla base_regrueso fija zócalo retranqueado y no usa
+                tamponado/patas: se ocultan esos controles para no prometer algo
+                que el motor no consume en esta topología. */}
+            {!isRegrueso && (
             <div className="grid grid-cols-2 gap-4 items-start [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
               <SELECT
                 label={t('tamponado') || 'Tamponado (tapa tornillos)'}
@@ -637,13 +743,25 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 />
               )}
             </div>
-            {params.baseType === 'legs' && !isAereo && (
+            )}
+            {!isRegrueso && params.baseType === 'legs' && !isAereo && (
               <FIELD label={t('leg_height') || 'Altura de patas (mm)'} name="legHeight" value={params.legHeight || 100} onChange={setParam} min={50} max={300} step={5} suffix="mm" />
             )}
+            {/* ★ 2026-10-17 — Espesor de cinta: el despiece descuenta este valor por cada lado canteado. */}
+            <div>
+              <FIELD label={t('edge_band_thickness') || 'Espesor de la cinta de canto (mm)'} name="edgeBandThickness" value={params.edgeBandThickness ?? 0.5} onChange={setParam} min={0.1} max={5} step={0.1} suffix="mm" />
+              <p className="text-[9px] text-zinc-500 mt-1 leading-tight">
+                {t('edge_band_hint') || 'El corte se descuenta este espesor por cada lado con cinta. Comunes: 0,45 · 0,5 · 1 · 2 · 3.'}
+              </p>
+            </div>
           </fieldset>
 
           {/* ★ F1 2026-07-19: Extras (tendencias 2026) — fieldset NUEVO, todo opcional.
-              Con los toggles apagados el payload es idéntico al histórico. */}
+              Con los toggles apagados el payload es idéntico al histórico.
+              ★ 2026-10-29: la plantilla base_regrueso no usa estos extras (sin LED,
+              espejo, cabideiro ni encimera); se ocultan para no agregar herrajes
+              que el motor no consume en esta topología. */}
+          {!isRegrueso && (<>
           <fieldset className="space-y-4">
             <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('extras_2026', 'Extras')}</legend>
             <TOGGLE label={t('has_led', 'Iluminación LED')} name="hasLed" value={!!params.hasLed} onChange={setParam} />
@@ -762,6 +880,8 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               />
             )}
           </fieldset>
+          </>)}
+          </>)}
 
           {/* ── Dimensions ────────────────────────────────────────────────── */}
           <fieldset className="space-y-4">
@@ -774,12 +894,38 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 {t('edit_mode_hint') || 'Estás en «Creando nuevo»: estos valores crearán un módulo nuevo. Para modificar el mueble seleccionado, activá «Editar módulo» más abajo.'}
               </p>
             )}
-            <div className="grid grid-cols-3 gap-3 [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
+            {isPanel ? (
+              <>
+                <div className="grid grid-cols-2 gap-3 [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
+                  <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
+                  <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
+                </div>
+                <TOGGLE
+                  label={t('panel_square', 'Cuadrado (W = H)')}
+                  name="panelSquare"
+                  value={panelSquare}
+                  onChange={(name, v) => setPanelSquare(v)}
+                />
+                <SELECT
+                  label={t('panel_edge_sides', 'Canto')}
+                  name="panelEdgeSides"
+                  value={params.panelEdgeSides ?? 0}
+                  onChange={setParam}
+                  options={[
+                    { value: 0, label: t('panel_edge_0', 'Sin canto (interno)') },
+                    { value: 1, label: t('panel_edge_1', '1 lado visto') },
+                    { value: 4, label: t('panel_edge_4', '4 lados (visto)') },
+                  ]}
+                />
+              </>
+            ) : (
+              <div className="grid grid-cols-3 gap-3 [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
               <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setDimParam} min={convert(300)} max={convert(3000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
               <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setDimParam} min={convert(300)} max={convert(2800)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
               <FIELD label={t('depth')}  name="depth"  value={convert(params.depth)}  onChange={setDimParam} min={convert(150)} max={convert(1000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
             </div>
-            {params.width < params.thickness * 2 + 50 && (
+            )}
+            {!isPanel && params.width < params.thickness * 2 + 50 && (
               <p className="text-[9px] text-error font-bold uppercase animate-pulse">
                 ⚠ {t('width_too_small')}
               </p>
@@ -787,6 +933,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
           </fieldset>
 
           {/* ── Interior & Dividers ───────────────────────────────────────── */}
+          {!isPanel && !isRegrueso && (<>
           <fieldset className="space-y-4">
             <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('interior')}</legend>
             <div className="grid grid-cols-2 gap-4">
@@ -868,12 +1015,18 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
           <fieldset className="space-y-4">
             <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('doors_and_baseboard')}</legend>
             {/* ★ F1 2026-07-19: puertas ocultas en desk (topología sin puertas) */}
-            {!isDesk && <TOGGLE label={t('with_doors')} name="hasDoors" value={params.hasDoors} onChange={setParam} />}
+            {!isDesk && !isRegrueso && <TOGGLE label={t('with_doors')} name="hasDoors" value={params.hasDoors} onChange={setParam} />}
             {params.hasDoors && !isDesk && (
               <div className="space-y-4 animate-in zoom-in-95 duration-200">
                 <div className="grid grid-cols-2 gap-4">
                   <FIELD label={t('num_doors')} name="numDoors" value={params.numDoors} onChange={setParam} type="number" min={1} max={4} />
                 </div>
+                {isRegrueso ? (
+                  <p className="text-[10px] text-primary/80 font-semibold leading-relaxed bg-primary/5 border border-primary/10 rounded-xl px-3 py-2">
+                    {t('base_regrueso_doors_note', 'Puertas cava 45°: 3mm a los lados, 3mm abajo y 30mm arriba para el puxar. Sin tirador.')}
+                  </p>
+                ) : (
+                  <>
                 <SELECT
                   label="Tipo de puerta"
                   name="doorType"
@@ -881,6 +1034,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   onChange={setParam}
                   options={[
                     { value: 'hinged',  label: 'Sobrepuesta (Bisagra)' },
+                    { value: 'lift',    label: 'Elevable (pistón neumático)' },
                     { value: 'sliding', label: 'Correr (Riel doble)' },
                     { value: 'none',    label: 'Sin puerta' },
                   ]}
@@ -917,12 +1071,14 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                     )}
                   </div>
                 )}
+                  </>
+                )}
               </div>
             )}
             {/* ★ F1 2026-07-19 (ux_ui_critic APROBADO como cofundador): handleType fuera del
                 guard hasDoors — un módulo solo-gavetas (desk, cómoda) también lleva tirador.
                 Mismo SELECT existente; solo cambia la condición de visibilidad + opción 'bar'. */}
-            {((params.hasDoors && !isDesk) || (params.numDrawers > 0 && !deskNoPedestal)) && (
+            {!isRegrueso && ((params.hasDoors && !isDesk) || (params.numDrawers > 0 && !deskNoPedestal)) && (
               <SELECT
                 label={t('handle_type')}
                 name="handleType"
@@ -939,7 +1095,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
 
             {!isAereo && (
               <div className="animate-in fade-in duration-300">
-                <TOGGLE label={t('baseboard')} name="baseboard" value={params.baseboard} onChange={setParam} />
+                {!isRegrueso && <TOGGLE label={t('baseboard')} name="baseboard" value={params.baseboard} onChange={setParam} />}
                 {params.baseboard && (
                   <div className="mt-2 pl-4 border-l border-white/5">
                     <FIELD
@@ -956,6 +1112,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               </div>
             )}
           </fieldset>
+          </>)}
         </div>
       ) : (
         <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
