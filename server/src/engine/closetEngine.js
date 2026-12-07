@@ -1055,12 +1055,29 @@ function generateFurniture(params) {
 
       // Agregar operaciones de mecanizado si es cava CNC
       if (cfg.drawerFrontStyle === 'cava_cnc') {
+        // ★ Etapa 0.E 2026-12-06 — Mecanizado v1 (Piece Frame v1 §1.4), ADITIVO: las claves
+        //   históricas (type/width/depth/radius/edge) quedan intactas; se agregan coordenadas
+        //   en el marco LOCAL de la pieza (u ⟂ ancho, v ⟂ alto, origen esquina inf-izq de la
+        //   cara A = exterior). `depth` histórico = cuánto BAJA el rebajo desde el canto superior
+        //   (UI "Profundidad rebajo" 20–50mm sobre tablero de 18 → no es profundidad de fresado).
+        //   La profundidad de fresado NO la define el motor → millingDepth null + NO IMPLEMENTADO.
+        const pw = drawerW - 2*HARDWARE.DRAWER_FRONT_GAP
+        const pocketW = Math.min(cfg.cavaCncWidth, pw)
+        const pocketH = Math.min(cfg.cavaCncDepth, frontH)
         frontPiece.machiningOps = [{
           type: 'ROUTER_POCKET_HANDLE',
           width: cfg.cavaCncWidth,
           depth: cfg.cavaCncDepth,
           radius: 20,
-          edge: 'top_center'
+          edge: 'top_center',
+          op: 'pocket',
+          face: 'A',
+          origin: [Math.round((pw - pocketW) / 2 * 10) / 10, Math.round((frontH - pocketH) * 10) / 10],
+          size: [pocketW, pocketH],
+          cornerRadius: 20,
+          openEdge: 'edge:L2',          // el rebajo abre al canto superior
+          millingDepth: null,           // NO IMPLEMENTADO: no existe parámetro de profundidad de fresado
+          tool: 'router',
         }]
       }
 
