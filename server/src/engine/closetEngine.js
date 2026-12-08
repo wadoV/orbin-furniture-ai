@@ -1103,7 +1103,15 @@ function generateFurniture(params) {
       const boxD = pickSlideDepth(maxAvailableD)
       
       // ★ ADITIVO 2026-10-13 — Altura de caja individual según distribución
-      const individualBoxHeight = boxHeights[i] || Math.max(40, individualHeight - drawerSystem.BOX_HEIGHT_DEDUCTION)
+      // ★ FIX G1-G3 (ETAPA0 §8) — clamp para que la caja no invada la franja TRAV-F [H−tieH, H].
+      //   En cava45 con travesaños superiores (useTieRails), el cajón más alto puede sobrepasar
+      //   la cara inferior del TRAV-F. El clamp calcula el máximo Y alcanzable por la cara superior
+      //   de la caja (yPos + boxH/2 ≤ H − tieH − 1) y reduce boxH si es necesario.
+      //   Sólo aplica cuando useTieRails=true; en clósets sin techo de amarre no hay TRAV-F.
+      const rawBoxHeight = boxHeights[i] || Math.max(40, individualHeight - drawerSystem.BOX_HEIGHT_DEDUCTION)
+      const individualBoxHeight = useTieRails
+        ? Math.min(rawBoxHeight, Math.max(40, 2 * (H - tieH - 1 - yPos)))
+        : rawBoxHeight
       
       // ★ ADITIVO 2026-10-13 — Tipo de fondo según configuración
       const bottomThickness = (cfg.drawerBottomStyle === 'screwed_15mm') ? 15 : 6
