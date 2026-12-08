@@ -238,7 +238,7 @@ function generateBaseRegrueso(params = {}) {
   // despiece manual; no son arbitrarias: el lateral corto va sobre la base y el
   // central se retranquea para la L frontal.
   const sideDepth = D - BT                 // 530 − 6 = 524
-  const shortSideDepth = D - 20            // 510
+  const shortSideDepth = D - BT - T        // 530−6−15=509 — ★ FIX R1: deja BT mm al fondo para no colisionar con BR-013
   const centerDepth = D - 26               // 504
   const backW = W - T                      // 1535
   const backH = H - 20                     // 750
@@ -297,13 +297,17 @@ function generateBaseRegrueso(params = {}) {
     'Base 1520 × 524 × 15. Apoyada sobre el zócalo de 50mm.')
 
   // ── 5. Regrueso de borde de la base (2 capas de 15mm = 30mm) ────────────────
+  // ★ FIX R3/R4/R5: Regrueso Base arranca en y = BH+T (sobre la base), no en PLINTH_REVEAL.
+  //   Antes: y_centro = PLINTH_REVEAL + height/2 = 35+20=55, rango [35,75] → colisionaba con
+  //   Base [50,65] (R3), Zócalo [0,50] (R4) y Puertas que arrancan en 68 (R5).
+  //   Ahora: y_centro = BH+T + height/2 → rango empieza en BH+T=65, puertas en BH+T+gap=68 ✓
   add('Regrueso Base 1', 'regrueso', baseW, baseRegruesoHeight, T, 1,
-    W / 2, BASE_REGRUESO_PLINTH_REVEAL + baseRegruesoHeight / 2, T / 2, 'horizontal', { front: true },
+    W / 2, BH + T + baseRegruesoHeight / 2, T / 2, 'horizontal', { front: true },
     `Efecto regrueso de borde al frente: 40mm de alto, primera capa de 15mm. ` +
-    `Deja ${BASE_REGRUESO_PLINTH_REVEAL}mm de rodapié visible.`)
+    `Arranca sobre la base (y=${BH + T}mm).`)
   add('Regrueso Base 2', 'regrueso', baseW, baseRegruesoHeight, T, 1,
-    W / 2, BASE_REGRUESO_PLINTH_REVEAL + baseRegruesoHeight / 2, 1.5 * T, 'horizontal', { front: true },
-    'Efecto regrueso de borde al frente: 40mm de alto, segunda capa de 15mm (30mm total).')
+    W / 2, BH + T + baseRegruesoHeight / 2, 1.5 * T, 'horizontal', { front: true },
+    'Efecto regrueso de borde al frente: 40mm de alto, segunda capa de 15mm (30mm total). ★ FIX R3/R4/R5')
 
   // ── 6. Zócalo: bloque de 460mm de profundidad + frente de MDF ───────────────
   add('Zócalo Frontal', 'baseboard', baseW, BH, T, 1,
@@ -320,10 +324,14 @@ function generateBaseRegrueso(params = {}) {
     `Retrocedido ${BASE_REGRUESO_FRONT_SETBACK}mm: las puertas corren por delante y la L calza en la muesca.`)
 
   // ── 8. L frontal: 1505 × 50 + 1505 × 70 (parafusar el tampo) ───────────────
+  // ★ FIX R6: Travesaño Frontal (tramo vertical) y Travesaño Superior (tramo horizontal)
+  //   compartían la esquina de 15×15mm (rango Z idéntico, Y solapado en [H-T, H]).
+  //   Solución: bajar el tramo vertical T mm → queda en [H-T-frontRailHeight, H-T],
+  //   dejando la franja [H-T, H] exclusivamente para el tramo horizontal.
   add('Travesaño Frontal', 'tie_strip', railLen, frontRailHeight, T, 1,
-    railCenterX, H - frontRailHeight / 2, BASE_REGRUESO_FRONT_SETBACK + T / 2, 'horizontal', { front: true },
+    railCenterX, H - T - frontRailHeight / 2, BASE_REGRUESO_FRONT_SETBACK + T / 2, 'horizontal', { front: true },
     `L frontal — tramo vertical de ${frontRailHeight}mm, ${BASE_REGRUESO_FRONT_SETBACK}mm hacia dentro, ` +
-    'detrás del plano de puertas.')
+    'detrás del plano de puertas. ★ FIX R6: baja T mm para ceder la esquina al tramo horizontal.')
   add('Travesaño Superior', 'tie_strip', railLen, topRailHeight, T, 1,
     railCenterX, H - T / 2, BASE_REGRUESO_FRONT_SETBACK + topRailHeight / 2, 'horizontal', { front: true },
     `L frontal — tramo horizontal de ${topRailHeight}mm de fondo, a ras del frente de la L y bajo el tampo.`)

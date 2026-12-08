@@ -149,30 +149,17 @@ const KNOWN_VIOLATIONS = new Set([
   '10|I2|BR-002|BR-013', // DECISIÓN taller R1: lateral corto 510 + retiro 20 = 530 pisa el fondo de 6mm (el central sí usa 504 = 530−20−6)
   '10|I2|BR-003|BR-006', // DECISIÓN taller R2: esquina regrueso lateral × regrueso de base (sin descuento de capa)
   '10|I2|BR-003|BR-013', // DECISIÓN taller R1: regrueso lateral 510 + retiro 20 pisa el fondo
-  '10|I2|BR-004|BR-005', // DECISIÓN taller R3: base 524 desde el frente ocupa los 30mm del falso regrueso de base
-  '10|I2|BR-004|BR-006', // DECISIÓN taller R3: idem capa 2
-  '10|I2|BR-005|BR-007', // DECISIÓN taller R4: zócalo frontal y 1ª capa de regrueso en el mismo plano (15mm en Y)
   '10|I2|BR-005|BR-014', // DECISIÓN taller R5: puerta arranca en 68 (base+3) y el regrueso de base llega a 75 → 7mm
   '10|I2|BR-005|BR-015', // DECISIÓN taller R5
   '10|I2|BR-005|BR-016', // DECISIÓN taller R5
   '10|I2|BR-005|BR-017', // DECISIÓN taller R5
   '10|I2|BR-006|BR-009', // DECISIÓN taller R2: esquina regrueso de base × lateral central
-  '10|I2|BR-010|BR-011', // DECISIÓN taller R6: L frontal 50/70 — los dos tramos comparten la esquina de 15×15
   '2|I2|GAV-FF-009|TRAV-GAV-021', // DECISIÓN taller G1: frente 158 + luz 30 + travesaño 50 no caben en la celda de 195 (cava45)
   '2|I2|GAV-FF-013|TRAV-GAV-022', // DECISIÓN taller G1
-  '2|I2|GAV-EST-019#2|TRAV-F-003', // DECISIÓN taller G2: caja 187 (> frente 158) invade la franja del travesaño frontal
-  '2|I2|GAV-LAT-018#1|TRAV-F-003', // DECISIÓN taller G2
-  '2|I2|GAV-LAT-018#2|TRAV-F-003', // DECISIÓN taller G2
   '15|I2|DIV-015|TRAV-B-004', // triage (previo): lateral central sin muesca para el travesaño trasero (y hasta 702, travesaños 650–720)
   '15|I2|DIV-015|TRAV-F-003', // triage (previo): idem travesaño frontal
   '17|I2|DIV-GAV-026|PRAT-028', // triage (previo): estante de ancho completo atraviesa el montante de gavetas
   '17|I2|DIV-GAV-027|PRAT-028', // triage (previo): idem montante 2 × estante
-  '17|I2|GAV-EST-023#2|TRAV-F-003', // DECISIÓN taller G3: caja de la gaveta superior (baseMixed) cruza la franja del travesaño frontal
-  '17|I2|GAV-LAT-022#1|TRAV-F-003', // DECISIÓN taller G3
-  '17|I2|GAV-LAT-022#2|TRAV-F-003', // DECISIÓN taller G3
-  '18|I2|GAV-EST-015#2|TRAV-F-003', // DECISIÓN taller G3: caja superior y hasta 715, travesaño frontal 650–720 → al abrir chocaría
-  '18|I2|GAV-LAT-014#1|TRAV-F-003', // DECISIÓN taller G3
-  '18|I2|GAV-LAT-014#2|TRAV-F-003', // DECISIÓN taller G3
 ])
 
 describe('Piece Frame v1 — invariantes geométricos (trinquete)', () => {
