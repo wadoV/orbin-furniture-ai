@@ -123,7 +123,9 @@ function probeLive() {
   return new Promise(resolve => {
     const req = http.get({ host: '127.0.0.1', port: PORT, path: '/api/health?live=1', timeout: WATCHDOG_TIMEOUT_MS }, res => {
       res.resume()
-      resolve(res.statusCode === 200)
+      // Cualquier respuesta HTTP (incluso 429/500) prueba que el event loop atiende: no es
+      // un cuelgue. Matar por un 429 fue el bug del 2026-12-21 (reinicio cada ~309 s).
+      resolve(true)
     })
     req.on('timeout', () => { req.destroy(); resolve(false) })
     req.on('error', () => resolve(false))

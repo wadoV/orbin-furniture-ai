@@ -49,6 +49,11 @@ const apiLimiter = rateLimit({
   message: { success: false, error: 'Demasiadas solicitudes desde esta IP, intente de nuevo en 15 minutos.' },
   standardHeaders: true,
   legacyHeaders: false,
+  // ★ 2026-12-21 (QA Windows): el health NO consume cupo. Antes el sondeo de la UI (5 s) y el
+  //   watchdog del supervisor (10 s) agotaban los 200/15 min en ~5 min → 429 en TODO (también
+  //   generar) y el watchdog mataba la API cada ~309 s. El health no toca DB ni IA y sus sondas
+  //   externas están cacheadas en serviceHealth.js.
+  skip: (req) => req.path === '/api/health' || req.path === '/health',
 })
 
 const aiLimiter = rateLimit({
