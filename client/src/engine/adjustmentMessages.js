@@ -167,6 +167,11 @@ const ADJUSTMENT_TEMPLATES = {
     'As gavetas ocupam toda a frente: {requested} prateleira(s) e o separador foram omitidos (não há vão).',
     'Drawers fill the whole front: {requested} shelf(ves) and the separator were omitted (no bay available).'
   ],
+  DRAWER_BOX_CLAMPED_TIE_RAIL: [
+    'Gaveta {drawer}: la caja se redujo de {requested} a {applied} mm para no chocar con el travesaño de {tieH} mm.',
+    'Gaveta {drawer}: a caixa foi reduzida de {requested} para {applied} mm para não bater na travessa de {tieH} mm.',
+    'Drawer {drawer}: box height reduced from {requested} to {applied} mm to clear the {tieH} mm tie rail.'
+  ],
   DRAWER_COLUMNS_FROM_DIVIDERS: [
     'Con {dividers} divisor(es) las gavetas se distribuyen en {cols} columnas (una por vano).',
     'Com {dividers} divisor(es) as gavetas são distribuídas em {cols} colunas (uma por vão).',

@@ -18,7 +18,7 @@ const FurnitureMath = require('../ai/furnitureMathSpecs')
 //   Generador y validador leen el MISMO MATERIAL y el MISMO HARDWARE para evitar
 //   que el motor genere piezas que su propio validador rechaza (P0 resuelto 2026-07-19).
 const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING, resolvePlate,
-  ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE } = require('./constants')
+  ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE, DRAWER_SYSTEM } = require('./constants')
 // ★ ADITIVO F2 2026-10-29 — topología 'panel': pieza plana suelta, sin carcasa.
 const { generateLoosePanel } = require('./loosePanel')
 const { generateBaseRegrueso } = require('./baseRegrueso')
@@ -1032,7 +1032,7 @@ function generateFurniture(params) {
     const xPos = isHorizontal ? (T + (colIdx * (drawerW + T)) + drawerW/2) : W/2
     
     // 6. Calcular posición Y acumulativa usando alturas individuales
-    const individualHeight = frontHeights[i] || drawerSystem.MIN_FRONT_HEIGHT
+    const individualHeight = frontHeights[i] || DRAWER_SYSTEM.MIN_FRONT_HEIGHT
     let yPos = drawerYStart
     for (let j = 0; j < rowIdx; j++) {
       yPos += frontHeights[j] + 3 // gap de 3mm entre frentes
@@ -1107,31 +1107,57 @@ function generateFurniture(params) {
       const boxD = pickSlideDepth(maxAvailableD)
       
       // ★ ADITIVO 2026-10-13 — Altura de caja individual según distribución
-      // ★ FIX G1-G3 (ETAPA0 §8) — clamp para que la caja no invada la franja TRAV-F [H−tieH, H].
-      //   En cava45 con travesaños superiores (useTieRails), el cajón más alto puede sobrepasar
-      //   la cara inferior del TRAV-F. El clamp calcula el máximo Y alcanzable por la cara superior
-      //   de la caja (yPos + boxH/2 ≤ H − tieH − 1) y reduce boxH si es necesario.
-      //   Sólo aplica cuando useTieRails=true; en clósets sin techo de amarre no hay TRAV-F.
-      const rawBoxHeight = boxHeights[i] || Math.max(40, individualHeight - drawerSystem.BOX_HEIGHT_DEDUCTION)
-      const individualBoxHeight = useTieRails
-        ? Math.min(rawBoxHeight, Math.max(40, 2 * (H - tieH - 1 - yPos)))
-        : rawBoxHeight
-      
+      const rawBoxHeight = boxHeights[i] || Math.max(40, individualHeight - DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION)
+
       // ★ ADITIVO 2026-10-13 — Tipo de fondo según configuración
       const bottomThickness = (cfg.drawerBottomStyle === 'screwed_15mm') ? 15 : 6
       const boxZ = D/2 + BT/2
 
+      // ★ FIX 2026-12-21 (QA en vivo: "el último cajón pierde 131 mm") — reemplaza el clamp
+      //   G1-G3 de 4535674. Aquel clamp (1) se aplicaba a TODO useTieRails, también en
+      //   base+tampo con gavetas a ras (drawerTopFlush), donde NO hay TRAV-F y el TRAV-B queda
+      //   detrás de la caja; y (2) recortaba conservando el CENTRO de la caja, así que cada mm
+      //   de invasión costaba 2 mm de caja: 2·(tieH + 1 − FLUSH_GAP) − 5 = 2·68 − 5 = 131 mm
+      //   en el último cajón, con cualquier H. Ahora:
+      //   · sólo hay techo de caja si un travesaño REAL se cruza con la caja en Z
+      //     (TRAV-F existe ⇔ useTieRails && !drawerTopFlush; TRAV-B sólo si la caja llega a él);
+      //   · la caja queda APOYADA en su cara inferior (misma corredera) y se recorta por arriba;
+      //   · todo recorte se registra en specAdjustments (DRAWER_BOX_CLAMPED_TIE_RAIL).
+      //   Sigue siendo necesario en cava45 y en topTieRails/base mixto con TRAV-F (G1-G3).
+      const boxBottomY = yPos - rawBoxHeight/2
+      const boxBackZ = boxZ - boxD/2, boxFrontZ = boxZ + boxD/2
+      const tieZRanges = []
+      if (useTieRails && !drawerTopFlush) {
+        const zc = tieFrontFace - T/2 - cavaSlotSetback
+        tieZRanges.push([zc - T/2, zc + T/2])               // TRAV-F
+      }
+      if (useTieRails) tieZRanges.push([fondoFrontFace, fondoFrontFace + T])   // TRAV-B
+      const tieHit = tieZRanges.some(([z0, z1]) => boxFrontZ > z0 && boxBackZ < z1)
+      const boxCeilingY = tieHit ? H - tieH - 1 : Infinity
+      const individualBoxHeight = Math.max(40, Math.min(rawBoxHeight, Math.floor(boxCeilingY - boxBottomY)))
+      const boxY = boxBottomY + individualBoxHeight/2
+      if (individualBoxHeight < rawBoxHeight) {
+        const belowMin = individualBoxHeight < DRAWER_SYSTEM.MIN_FRONT_HEIGHT
+        cfg.specAdjustments = [...(cfg.specAdjustments || []), {
+          code: 'DRAWER_BOX_CLAMPED_TIE_RAIL', severity: belowMin ? 'warning' : 'info', field: 'numDrawers',
+          requested: rawBoxHeight, applied: individualBoxHeight,
+          params: { drawer: i + 1, requested: rawBoxHeight, applied: individualBoxHeight, tieH },
+          message: `Gaveta ${i + 1}: la caja se redujo de ${rawBoxHeight} a ${individualBoxHeight} mm para no chocar con el travesaño de ${tieH} mm.`
+            + (belowMin ? ` Queda por debajo del mínimo útil de ${DRAWER_SYSTEM.MIN_FRONT_HEIGHT} mm: revisar la distribución.` : '')
+        }]
+      }
+
       // BUG FIX #2: skip drawer box if it's physically impossible (too narrow)
       if (boxOuterW > 2 * T && boxInnerW > 10 && boxD > 50 && individualBoxHeight > 20) {
         pieces.push({
-          ...makePiece(nextId('GAV-LAT'), `Lateral Cajón ${i+1}`, 'drawer_box', boxD, individualBoxHeight, T, 2, xPos, yPos, boxZ, 'horizontal', { top: true } /* ★ canto SUPERIOR del lateral de cajón: descuenta alto */), orientation: 'x',
-          instances: drawerSideInstances(xPos, yPos, boxZ, boxOuterW, T),
+          ...makePiece(nextId('GAV-LAT'), `Lateral Cajón ${i+1}`, 'drawer_box', boxD, individualBoxHeight, T, 2, xPos, boxY, boxZ, 'horizontal', { top: true } /* ★ canto SUPERIOR del lateral de cajón: descuenta alto */), orientation: 'x',
+          instances: drawerSideInstances(xPos, boxY, boxZ, boxOuterW, T),
           drawerGroupId: drawerId
         })
 
         pieces.push({
-          ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajón ${i+1}`, 'drawer_box', boxInnerW, individualBoxHeight, T, 2, xPos, yPos, boxZ, 'horizontal', { front: true }), orientation: 'z',
-          instances: drawerEndInstances(xPos, yPos, boxZ, boxD, T),
+          ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajón ${i+1}`, 'drawer_box', boxInnerW, individualBoxHeight, T, 2, xPos, boxY, boxZ, 'horizontal', { front: true }), orientation: 'z',
+          instances: drawerEndInstances(xPos, boxY, boxZ, boxD, T),
           drawerGroupId: drawerId
         })
 
@@ -1140,7 +1166,7 @@ function generateFurniture(params) {
           : 'Fondo ranurado 6mm (estándar)'
 
         pieces.push({
-          ...makePiece(nextId('GAV-FUNDO'), `Fondo Cajón ${i+1}`, 'drawer_bottom', boxOuterW, boxD, bottomThickness, 1, xPos, yPos - individualBoxHeight/2 + 3, boxZ, 'horizontal', { none: true }),
+          ...makePiece(nextId('GAV-FUNDO'), `Fondo Cajón ${i+1}`, 'drawer_bottom', boxOuterW, boxD, bottomThickness, 1, xPos, boxBottomY + 3, boxZ, 'horizontal', { none: true }),
           drawerGroupId: drawerId,
           notes: bottomNotes
         })
