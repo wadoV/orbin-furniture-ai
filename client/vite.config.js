@@ -22,6 +22,8 @@ export default defineConfig({
   },
   server: {
     port: 5174,
+    // 2026-12-21: si 5174 está ocupado, fallar explícito (start-orbin.bat espera ese puerto)
+    strictPort: true,
     proxy: {
       '/api': {
         target: 'http://localhost:3003',

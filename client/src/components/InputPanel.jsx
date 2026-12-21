@@ -299,7 +299,7 @@ const DEFAULTS = {
 
 // ─── InputPanel ───────────────────────────────────────────────────────────────
 
-export default function InputPanel({ onGenerate, loading, currentConfig, onUpdateConfig, formSeed = null, moduleId = undefined }) {
+export default function InputPanel({ onGenerate, loading, currentConfig, onUpdateConfig, formSeed = null, moduleId = undefined, disabledReason = null }) {
   const { t, unit, convert } = usePreferences()
   const { isFree, allowedThicknesses } = useUser()
   const [mode,   setMode]   = useState('manual')
@@ -1162,7 +1162,8 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
         </button>
         <button
           onClick={handleSubmit}
-          disabled={loading || (mode === 'nl' && !nlText.trim()) || editMode}
+          disabled={loading || !!disabledReason || (mode === 'nl' && !nlText.trim()) || editMode}
+          title={disabledReason || undefined}
           className="btn-primary flex-1 flex items-center justify-center gap-3 text-xs font-black uppercase tracking-[0.2em] h-14 shadow-2xl shadow-primary/20 hover:shadow-primary/40 transition-all active:scale-[0.98]"
           aria-busy={loading}
         >
@@ -1172,6 +1173,10 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
           }
         </button>
       </div>
+      {/* ★ 2026-12-21: motivo visible cuando generar está bloqueado por conexión */}
+      {disabledReason && (
+        <p data-testid="generate-disabled-reason" className="mt-2 text-[11px] font-bold text-danger text-center" role="status">{disabledReason}</p>
+      )}
     </div>
   )
 }

@@ -20,6 +20,8 @@ import ImageToParametricPanel from './components/ImageToParametricPanel.jsx'
 import { UpgradePrompt } from './components/UpgradePrompt.jsx'
 import { api } from './api/client.js'
 import { parseNaturalLanguage, buildOfflineReply } from './engine/offlineParser.js'
+import { useConnectionStatus } from './hooks/useConnectionStatus.js'
+import ConnectionBanner from './components/ConnectionBanner.jsx'
 import { initCollaboration, getSocket, disconnectCollaboration } from './engine/collaboration.js'
 import { planAlertFrom } from './engine/apiErrors.js'
 import {
@@ -211,8 +213,12 @@ export default function App() {
   const [error,     setError]     = useState(null)
   const [show3D,    setShow3D]    = useState(true)
   // ★ Server health tracking — enables offline fallback in handleSendMessage
-  const [serverOnline, setServerOnline] = useState(true)
-  const [healthTick, setHealthTick] = useState(0)
+  // ★ 2026-12-21: ÚNICO estado de conexión (API / Supabase / Gemini) — ver hooks/useConnectionStatus.
+  //   serverOnline queda como alias derivado (API arriba) para no tocar la lógica que lo consume.
+  const connection = useConnectionStatus()
+  const serverOnline = connection.engineOnline
+  const healthTick = connection.tick
+  const setServerOnline = connection.report
   const [mobileView, setMobileView] = useState('panel')
   const [galleryOpen, setGalleryOpen] = useState(false)
   const [pasteToast, setPasteToast] = useState(null) // { type:'ok'|'error', msg }
@@ -324,24 +330,7 @@ export default function App() {
     { id: 'export', label: t('tab_export'),    icon: Box },
   ]
 
-  // ★ Server health check — ping every 15s, enable offline fallback if unreachable
-  useEffect(() => {
-    let mounted = true
-    const ping = async () => {
-      try {
-        const res = await fetch('/api/health', { method: 'GET', signal: AbortSignal.timeout(3000) })
-        if (mounted) setServerOnline(res.ok)
-        // ★ 2026-10-09: un reinicio corto del backend (< 15 s) nunca pone serverOnline en
-        //   false; el tick garantiza que los despieces pendientes se reintenten igual.
-        if (mounted && res.ok) setHealthTick(n => n + 1)
-      } catch {
-        if (mounted) setServerOnline(false)
-      }
-    }
-    ping()
-    const interval = setInterval(ping, 15000)
-    return () => { mounted = false; clearInterval(interval) }
-  }, [])
+  // ★ 2026-12-21: el ping a /api/health vive en useConnectionStatus (estado único).
 
   // ★ 2026-10-09 (piloto): re-hidrata el módulo base contra el motor vivo.
   //   Solo si sigue siendo el snapshot intacto (nunca pisa trabajo del usuario) y en
@@ -406,6 +395,12 @@ export default function App() {
         message:     t('plan_module_limit')     || 'Límite de módulos alcanzado',
         description: t('plan_module_limit_desc') || 'El plan Gratuito permite hasta 3 módulos. Haz upgrade para crear proyectos ilimitados.',
       })
+      return
+    }
+    // ★ 2026-12-21: sin API no hay motor — no simular una generación que va a fallar.
+    if (!serverOnline) {
+      setError(t('conn_generate_blocked', 'Generar deshabilitado: API sin conexión'))
+      connection.retry()
       return
     }
     setLoading(true)
@@ -1190,6 +1185,7 @@ export default function App() {
         <Header
           modules={modules}
           serverOnline={serverOnline}
+          connection={connection}
           onOpenGallery={() => setGalleryOpen(true)}
           onPasteModule={m => {
             saveHistory([...modules, m], 'Módulo pegado');
@@ -1301,15 +1297,11 @@ export default function App() {
                     {/* ★ FIX [presets-silenciosos] 2026-07-19: con el server caído, el clic en un
                         preset moría en un banner renderizado DEBAJO del formulario (fuera de
                         pantalla) → "los presets no funcionan". Aviso visible ARRIBA, aditivo. */}
-                    {!serverOnline && (
-                      <div className="mb-4 bg-warning/10 border border-warning/30 rounded-xl px-4 py-3 text-sm text-warning" role="alert">
-                        <p className="font-bold uppercase text-[10px] tracking-widest mb-1">{t('server_offline_title', 'Servidor sin conexión')}</p>
-                        <p className="text-[11px] opacity-80">{t('server_offline_desc', 'El generador necesita el servidor. Verifica que esté encendido e inténtalo de nuevo.')}</p>
-                      </div>
-                    )}
+                    <ConnectionBanner connection={connection} className="mb-4" />
                     <InputPanel
                       onGenerate={handleGenerate}
                       loading={loading}
+                      disabledReason={serverOnline ? null : t('conn_generate_blocked', 'Generar deshabilitado: API sin conexión')}
                       currentConfig={currentResult && currentResult.configuration}
                       formSeed={formSeed}
                       moduleId={selectedModuleId ?? null}
@@ -1328,6 +1320,7 @@ export default function App() {
                     onSendMessage={handleSendMessage}
                     loading={chatLoading}
                     aiStatus={aiStatus}
+                    connection={connection}
                     lastPrompt={lastPrompt}
                     currentDesign={currentResult}
                     planLocked={!canUseChat}
@@ -1437,7 +1430,7 @@ export default function App() {
                   {shownResult?._cutListStale && (
                     <div role="status" className="mb-3 flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[11px] font-black uppercase tracking-widest">
                       <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                      {serverOnline ? 'Recalculando despiece…' : 'Despiece desactualizado — motor offline, se recalcula al reconectar'}
+                      {serverOnline ? t('conn_cutlist_recalc', 'Recalculando despiece…') : t('conn_cutlist_stale_down', 'API sin conexión — despiece desactualizado, se recalcula al reconectar')}
                     </div>
                   )}
                   <ResultPanel

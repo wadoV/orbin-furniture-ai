@@ -165,13 +165,29 @@ if (stressTestRouter) {
 }
 
 // ★ 2026-10-15: alias /health (sondas de Railway/uptime sin prefijo /api)
-app.get(['/api/health', '/health'], (_req, res) => {
-  res.json({
-    status:    'ok',
+// ★ 2026-12-21: health por servicio (API / Supabase / Gemini). Siempre 200 si el proceso
+//   atiende; el detalle de cada dependencia va en `services`. Ver health/serviceHealth.js.
+//   ?force=1 salta la cache (lo usa el botón "Reintentar" del cliente).
+const { createHealthChecker } = require('./health/serviceHealth')
+const healthChecker = createHealthChecker()
+const BOOTED_AT = Date.now()
+app.get(['/api/health', '/health'], async (req, res) => {
+  const base = {
     service:   'orbin-api',
     version:   '3.0.0',
-    timestamp: new Date().toISOString()
-  })
+    timestamp: new Date().toISOString(),
+    uptimeSec: Math.round((Date.now() - BOOTED_AT) / 1000),
+    nodeEnv:   process.env.NODE_ENV || 'development',
+  }
+  res.set('Cache-Control', 'no-store')
+  // ?live=1 → solo "el proceso atiende" (watchdog del supervisor; sin sondas externas)
+  if (req.query.live === '1') return res.json({ status: 'alive', ...base })
+  try {
+    const { status, services } = await healthChecker.check({ force: req.query.force === '1' })
+    res.json({ status, ...base, services })
+  } catch (err) {
+    res.json({ status: 'degraded', ...base, services: { api: { ok: true } }, error: err.message })
+  }
 })
 
 // ─── Client Error Reporting ──────────────────────────────────────────────────
@@ -223,6 +239,13 @@ app.use(apiErrorHandler)
 //   el proceso en plena demo. Se loguea y el servidor sigue atendiendo.
 process.on('unhandledRejection', (reason) => {
   console.error('[Orbin] unhandledRejection (proceso sigue vivo):', reason?.message || reason)
+})
+// ★ 2026-12-21: una excepción no capturada SÍ termina el proceso (estado inconsistente),
+//   pero antes deja la causa con marca de hora en stderr. scripts/supervise-api.js la
+//   captura en logs/api-supervisor.log y relanza la API.
+process.on('uncaughtException', (err) => {
+  console.error(`[Orbin] FATAL uncaughtException ${new Date().toISOString()}:`, err?.stack || err)
+  process.exit(1)
 })
 
 

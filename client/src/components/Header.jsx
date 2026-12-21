@@ -11,6 +11,7 @@ import PricingDisplay from './PricingDisplay.jsx'
 import { api } from '../api/client.js'
 import OrbinLogo from './OrbinLogo.jsx'
 import { DEMO_MODE } from '../config/demoMode.js'
+import { issueLabel } from './ConnectionBanner.jsx'
 
 function UpgradeModal({ onClose }) {
   const { upgradePlan, applyPromoCode, plan } = useUser()
@@ -401,8 +402,9 @@ function SettingsModal({ onClose }) {
   )
 }
 
-export default function Header({ modules, serverOnline = true, onPasteModule, onOpenGallery }) {
+export default function Header({ modules, serverOnline = true, connection = null, onPasteModule, onOpenGallery }) {
   const { unit, setUnit, t, clipboardModule } = usePreferences()
+  const connIssues = connection?.issues || []
   const { user, plan, logout, isLoading } = useUser()
   const navigate = useNavigate()
   const location = useLocation()
@@ -471,16 +473,17 @@ export default function Header({ modules, serverOnline = true, onPasteModule, on
 
             {/* ★ Server status badge — switches between online/offline mode */}
             <div
-              title={serverOnline ? 'Backend conectado — IA completa ativa' : 'Backend offline — modo paramétrico local ativo'}
+              title={connIssues.length ? connIssues.map(i => issueLabel(t, i)).join(' · ') : 'Backend conectado — IA completa ativa'}
               className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full border transition-colors duration-500 ${
-                serverOnline
+                serverOnline && !connIssues.length
                   ? 'bg-primary/6 border-primary/18'
                   : 'bg-amber-500/10 border-amber-500/30'
               }`}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${serverOnline ? 'bg-primary animate-pulse' : 'bg-amber-400'}`} />
-              <span className={`text-[9px] font-black uppercase tracking-widest ${serverOnline ? 'text-primary' : 'text-amber-400'}`}>
-                {serverOnline ? 'NUBE ULTRA PRO' : 'MODO OFFLINE'}
+              <span className={`w-1.5 h-1.5 rounded-full ${serverOnline && !connIssues.length ? 'bg-primary animate-pulse' : 'bg-amber-400'}`} />
+              <span className={`text-[9px] font-black uppercase tracking-widest ${serverOnline && !connIssues.length ? 'text-primary' : 'text-amber-400'}`}>
+                {/* ★ 2026-12-21: nombra el servicio que falta (estado único) */}
+                {connIssues.length ? issueLabel(t, connIssues[0]) : (serverOnline ? 'NUBE ULTRA PRO' : 'MODO OFFLINE')}
               </span>
             </div>
           </div>
