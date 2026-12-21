@@ -64,6 +64,8 @@ REM --- 4. Puertos ocupados (Orbin ya abierto / instancia vieja) ---------------
 REM  QA Windows 2026-12-21: un segundo doble clic dejaba Vite fallando por strictPort
 REM  y un supervisor nuevo reintentando sin fin. Ahora se detecta y se explica.
 set "API_BUSY=0"
+set "SKIP_API=0"
+set "SKIP_APP=0"
 set "APP_BUSY=0"
 netstat -ano | findstr /r /c:":%API_PORT% .*LISTENING" >nul 2>&1
 if not errorlevel 1 set "API_BUSY=1"
@@ -71,6 +73,22 @@ netstat -ano | findstr /r /c:":%APP_PORT% .*LISTENING" >nul 2>&1
 if not errorlevel 1 set "APP_BUSY=1"
 if "%API_ONLY%"=="1" set "APP_BUSY=0"
 if "%API_BUSY%%APP_BUSY%"=="00" goto ports_ok
+REM  Solo una pieza en pie (QA 2026-12-21: API viva + cliente caido dejaba la app sin
+REM  arrancar): se arranca SOLO lo que falta, sin tocar lo que ya funciona.
+if "%API_ONLY%"=="1" goto both_busy
+if "%API_BUSY%%APP_BUSY%"=="10" (
+  echo [INFO] La API ya esta corriendo en :%API_PORT%. Arranco solo el cliente.
+  echo.
+  set "SKIP_API=1"
+  goto ports_ok
+)
+if "%API_BUSY%%APP_BUSY%"=="01" (
+  echo [INFO] El cliente ya esta corriendo en :%APP_PORT%. Arranco solo la API.
+  echo.
+  set "SKIP_APP=1"
+  goto ports_ok
+)
+:both_busy
 echo ============================================================
 echo   ORBIN YA ESTA ABIERTO ^(o quedo una ventana vieja^)
 if "%API_BUSY%"=="1" echo   - El puerto %API_PORT% ^(API^) ya esta en uso.
@@ -86,10 +104,10 @@ exit /b 2
 :ports_ok
 
 REM --- 5. API supervisada -------------------------------------------------------
-start "Orbin API (supervisada) - no cerrar" cmd /k "cd /d "%~dp0" && node scripts\supervise-api.cjs"
+if "%SKIP_API%"=="0" start "Orbin API (supervisada) - no cerrar" cmd /k "cd /d "%~dp0" && node scripts\supervise-api.cjs"
 
 REM --- 6. Cliente --------------------------------------------------------------
-if "%API_ONLY%"=="0" (
+if "%API_ONLY%"=="0" if "%SKIP_APP%"=="0" (
   start "Orbin CLIENT - no cerrar" cmd /k "cd /d "%~dp0client" && npm run dev"
 )
 
