@@ -11,14 +11,16 @@
  *       bloquea generar: sin API no hay motor de despiece.
  *   supabase / gemini: { ok, configured, error } | null (null = desconocido: API caída)
  *
- * Sondeo: cada 15 s con todo arriba, cada 5 s mientras algo falte (recuperación rápida),
+ * Sondeo: cada 5 s (con todo arriba y mientras algo falte),
  * y al volver el foco a la pestaña. Un fallo de red en una petición real (report(false))
  * marca la API caída al instante y fuerza un re-chequeo; un éxito (report(true)) solo
  * dispara re-chequeo — nunca afirma por su cuenta que Supabase/Gemini estén bien.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-const POLL_OK_MS   = 10_000
+// 2026-12-21 (QA Windows): 10 s daba 7,4 s de detección medida; 5 s cumple el criterio ~6 s.
+//   Barato: el server cachea las sondas externas (Supabase 20 s, Gemini 60 s).
+const POLL_OK_MS   = 5_000
 const POLL_DOWN_MS = 5_000
 // El server puede tardar hasta ~3.5 s en una sonda externa sin cache: margen holgado
 // para no confundir "Gemini lento" con "API caída".

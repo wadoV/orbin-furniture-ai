@@ -63,8 +63,11 @@ function log(line) {
   }
 }
 
-function causeFromTail(tail) {
+function causeFromTail(tail, code) {
   const text = tail.join('\n')
+  // Windows: TerminateProcess desde fuera (Administrador de tareas, taskkill /F, Stop-Process)
+  // deja code=1 o 0xFFFFFFFF sin nada en stderr.
+  if ((code === 4294967295 || code === -1) && !/FATAL|Error:/.test(text)) return 'terminado a la fuerza desde fuera (Administrador de tareas / taskkill / cierre de la ventana)'
   if (/EADDRINUSE/.test(text)) return `puerto ${PORT} ocupado por otro proceso (¿otra API abierta?)`
   if (/JWT_SECRET/.test(text) && /FATAL/.test(text)) return 'JWT_SECRET inválido o ausente en server/.env'
   if (/Cannot find module/.test(text)) {
@@ -106,7 +109,7 @@ function start() {
     if (stopping) { log(`API detenida por el usuario (uptime ${uptimeSec}s)`); return }
     const cause = killedByWatchdog
       ? `watchdog: /api/health sin respuesta ${WATCHDOG_MAX_MISSES} veces seguidas (proceso colgado)`
-      : causeFromTail(stderrTail)
+      : causeFromTail(stderrTail, code)
     if (Date.now() - startedAt > STABLE_AFTER_MS) backoff = BACKOFF_MIN_MS
     const wait = /EADDRINUSE/.test(stderrTail.join('\n')) ? Math.max(backoff, 10_000) : backoff
     log(`CAÍDA de la API — code=${code} signal=${signal || '-'} uptime=${uptimeSec}s — causa: ${cause}. Relanzando en ${Math.round(wait / 1000)}s`)
