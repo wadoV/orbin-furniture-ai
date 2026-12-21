@@ -60,14 +60,30 @@ if "%API_ONLY%"=="0" if not exist "client\node_modules\vite" (
   if errorlevel 1 ( echo [ERROR] npm install del cliente fallo. & pause & exit /b 1 )
 )
 
-REM --- 4. Puertos ocupados (instancia anterior) --------------------------------
+REM --- 4. Puertos ocupados (Orbin ya abierto / instancia vieja) -----------------
+REM  QA Windows 2026-12-21: un segundo doble clic dejaba Vite fallando por strictPort
+REM  y un supervisor nuevo reintentando sin fin. Ahora se detecta y se explica.
+set "API_BUSY=0"
+set "APP_BUSY=0"
 netstat -ano | findstr /r /c:":%API_PORT% .*LISTENING" >nul 2>&1
-if not errorlevel 1 (
-  echo [AVISO] El puerto %API_PORT% ya esta en uso. Si es una API vieja, cierra su ventana
-  echo         ^(o ejecuta: netstat -ano ^| findstr :%API_PORT%  y  taskkill /PID ^<pid^> /F^).
-  echo         El supervisor reintentara cada 10 s hasta que se libere.
-  echo.
-)
+if not errorlevel 1 set "API_BUSY=1"
+netstat -ano | findstr /r /c:":%APP_PORT% .*LISTENING" >nul 2>&1
+if not errorlevel 1 set "APP_BUSY=1"
+if "%API_ONLY%"=="1" set "APP_BUSY=0"
+if "%API_BUSY%%APP_BUSY%"=="00" goto ports_ok
+echo ============================================================
+echo   ORBIN YA ESTA ABIERTO ^(o quedo una ventana vieja^)
+if "%API_BUSY%"=="1" echo   - El puerto %API_PORT% ^(API^) ya esta en uso.
+if "%APP_BUSY%"=="1" echo   - El puerto %APP_PORT% ^(app^) ya esta en uso.
+echo.
+echo   Si Orbin ya funciona: usa la app en http://localhost:%APP_PORT%
+echo   Si queres reiniciarlo: cierra las ventanas "Orbin API" y "Orbin CLIENT"
+echo   ^(o reinicia la PC^) y vuelve a abrir start-orbin.bat.
+echo ============================================================
+if "%APP_BUSY%"=="1" start "" "http://localhost:%APP_PORT%"
+pause
+exit /b 2
+:ports_ok
 
 REM --- 5. API supervisada -------------------------------------------------------
 start "Orbin API (supervisada) - no cerrar" cmd /k "cd /d "%~dp0" && node scripts\supervise-api.cjs"
