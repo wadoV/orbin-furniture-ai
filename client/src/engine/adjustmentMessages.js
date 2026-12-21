@@ -172,6 +172,12 @@ const ADJUSTMENT_TEMPLATES = {
     'Gaveta {drawer}: a caixa foi reduzida de {requested} para {applied} mm para não bater na travessa de {tieH} mm.',
     'Drawer {drawer}: box height reduced from {requested} to {applied} mm to clear the {tieH} mm tie rail.'
   ],
+  // ★ 2026-12-21 — mismo recorte, pero la caja quedó bajo el mínimo útil (belowMin).
+  DRAWER_BOX_CLAMPED_TIE_RAIL_LOW: [
+    'Gaveta {drawer}: la caja se redujo de {requested} a {applied} mm para no chocar con el travesaño de {tieH} mm. Queda por debajo del mínimo útil de {minFront} mm: revisar la distribución.',
+    'Gaveta {drawer}: a caixa foi reduzida de {requested} para {applied} mm para não bater na travessa de {tieH} mm. Fica abaixo do mínimo útil de {minFront} mm: revisar a distribuição.',
+    'Drawer {drawer}: box height reduced from {requested} to {applied} mm to clear the {tieH} mm tie rail. It is below the {minFront} mm usable minimum: review the layout.'
+  ],
   DRAWER_COLUMNS_FROM_DIVIDERS: [
     'Con {dividers} divisor(es) las gavetas se distribuyen en {cols} columnas (una por vano).',
     'Com {dividers} divisor(es) as gavetas são distribuídas em {cols} colunas (uma por vão).',
@@ -210,6 +216,8 @@ export function localizeAdjustment(adj, lang) {
     templateKey = 'ASSUMED_DEFAULT_DOORS'
   } else if (code === 'DRAWER_COUNT_REDUCED' && p.drawerZone !== undefined) {
     templateKey = 'DRAWER_COUNT_REDUCED_DESK'
+  } else if (code === 'DRAWER_BOX_CLAMPED_TIE_RAIL' && p.belowMin === true) {
+    templateKey = 'DRAWER_BOX_CLAMPED_TIE_RAIL_LOW'
   }
 
   const templates = ADJUSTMENT_TEMPLATES[templateKey]

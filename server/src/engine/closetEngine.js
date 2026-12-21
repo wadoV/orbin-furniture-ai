@@ -1139,9 +1139,16 @@ function generateFurniture(params) {
       if (individualBoxHeight < rawBoxHeight) {
         const belowMin = individualBoxHeight < DRAWER_SYSTEM.MIN_FRONT_HEIGHT
         cfg.specAdjustments = [...(cfg.specAdjustments || []), {
-          code: 'DRAWER_BOX_CLAMPED_TIE_RAIL', severity: belowMin ? 'warning' : 'info', field: 'numDrawers',
+          // ★ 2026-12-21 (visibilidad): TODO recorte es 'warning' (tarjeta ámbar «Aviso de
+          //   fabricación» en el resumen y primero en las OBSERVACIONES del plano). Antes sólo
+          //   era 'warning' bajo 80 mm; con 'info' (celeste, última en el plano) el recorte de
+          //   66 mm de una caja de 152 mm pasaba desapercibido. 'critical' queda descartado a
+          //   propósito: bloquearía «Guardar» (viabilityGate) por una decisión de reparto que
+          //   aún no está tomada. El umbral de 80 mm sólo agrega la frase de «bajo el mínimo».
+          code: 'DRAWER_BOX_CLAMPED_TIE_RAIL', severity: 'warning', field: 'numDrawers',
           requested: rawBoxHeight, applied: individualBoxHeight,
-          params: { drawer: i + 1, requested: rawBoxHeight, applied: individualBoxHeight, tieH },
+          params: { drawer: i + 1, requested: rawBoxHeight, applied: individualBoxHeight, tieH,
+                    belowMin, minFront: DRAWER_SYSTEM.MIN_FRONT_HEIGHT },
           message: `Gaveta ${i + 1}: la caja se redujo de ${rawBoxHeight} a ${individualBoxHeight} mm para no chocar con el travesaño de ${tieH} mm.`
             + (belowMin ? ` Queda por debajo del mínimo útil de ${DRAWER_SYSTEM.MIN_FRONT_HEIGHT} mm: revisar la distribución.` : '')
         }]
