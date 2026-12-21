@@ -20,10 +20,26 @@ const MATERIAL = {
   BACK_AEREO_STRUCTURAL: 15,
   BACK_GROOVED_MIN: 3,
   BACK_GROOVED_MAX: 6,
-  PLATE_WIDTH: 2750,   // regla dura CLAUDE.md (chapa MDF/MDP)
-  PLATE_HEIGHT: 1840,  // regla dura CLAUDE.md
-  SAW_KERF: 3.2,       // kerf de sierra fina (unificado con el motor de nesting)
-  NESTING_MARGIN: 50,  // margen de aprovechamiento por lado (preserva umbral de split del motor)
+  // ★ AUDIT-FIX 2026-12-21 (SSOT §2). Placa DEFAULT: solo se usa si el material no
+  //   declara su propio `sheetSize` (ver resolvePlate). 1840 = regla dura CLAUDE.md.
+  //   NO se subió a 1850: los catálogos cargados no son uniformes (Duratex 1840,
+  //   Arauco 1830, Guararapes/Berneck/Eucatex 1850) y 1850 dejaría pasar piezas
+  //   que no se cortan en placa Duratex/Arauco.
+  PLATE_WIDTH: 2750,   // CAMPO: confirmar placa del proveedor real de Palhoça
+  PLATE_HEIGHT: 1840,  // CAMPO: confirmar placa del proveedor real de Palhoça
+  SAW_KERF: 4,         // CAMPO: kerf de la hoja real del taller (rules §4: 4mm por pasada)
+  NESTING_MARGIN: 10,  // refilado por lado (rules §4: 10mm en el perímetro)
+}
+
+// ★ AUDIT-FIX 2026-12-21 — placa efectiva para nesting/validación.
+//   Acepta el `sheetSize` de catálogo ({ width: corto, height: largo }) en cualquier
+//   orientación; sin él (o inválido) cae al default de la SSOT.
+function resolvePlate(sheetSize) {
+  const w = Number(sheetSize && sheetSize.width), h = Number(sheetSize && sheetSize.height)
+  if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+    return { width: Math.max(w, h), height: Math.min(w, h), source: 'material' }
+  }
+  return { width: MATERIAL.PLATE_WIDTH, height: MATERIAL.PLATE_HEIGHT, source: 'default' }
 }
 
 const EDGE_BANDING = {
@@ -76,6 +92,9 @@ const HARDWARE = {
 
 const STRUCTURAL_LIMITS = {
   MAX_SHELF_SPAN: 900,
+  // ★ AUDIT-FIX 2026-12-21: mínimo estructural de ancho interno, ÚNICO para motor y validador
+  //   (el motor rechazaba en 50 y el validador en 100).
+  MIN_INTERNAL_WIDTH: 100,
   MAX_MODULE_HEIGHT: 2600,
   BASEBOARD_MIN_HEIGHT: 60,
   BASEBOARD_MAX_HEIGHT: 150,
@@ -267,5 +286,5 @@ const ORIENTATION_BY_TYPE = Object.freeze({
   // drawer_box es ambiguo (lateral 'x' / frente-trasera 'z'): lo declara cada llamada.
 })
 
-module.exports = { MATERIAL, EDGE_BANDING, HARDWARE, STRUCTURAL_LIMITS, BASEBOARD, PANEL_VISTA, DEFAULTS, AEREO, DRAWER_SYSTEM, DRAWER_STACK_ALIGNMENT,
+module.exports = { resolvePlate, MATERIAL, EDGE_BANDING, HARDWARE, STRUCTURAL_LIMITS, BASEBOARD, PANEL_VISTA, DEFAULTS, AEREO, DRAWER_SYSTEM, DRAWER_STACK_ALIGNMENT,
   ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE }

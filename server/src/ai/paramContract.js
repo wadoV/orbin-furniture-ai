@@ -17,6 +17,9 @@
  *   4. PARAM_CONTRACT_PROMPT → el mismo contrato en texto, inyectado al system prompt.
  */
 
+// ★ AUDIT-FIX 2026-12-21: set cerrado de espesores desde la SSOT (sin dependencias → sin ciclos).
+const { MATERIAL, AEREO } = require('../engine/constants')
+
 // ─── 1. Whitelist: llaves REALMENTE leídas por closetEngine.js ────────────────
 const ENGINE_PARAM_KEYS = [
   'moduleType', 'width', 'height', 'depth', 'thickness', 'backThickness',
@@ -141,7 +144,9 @@ const RANGES = {
   width:  [100, 6000],
   height: [200, 3500],
   depth:  [100, 1000],
-  thickness: [6, 30],
+  // ★ AUDIT-FIX 2026-12-21: el rango solo acota el parseo; el valor final se ajusta al
+  //   SET CERRADO MATERIAL.THICKNESS_ALLOWED en 2.d-bis (con aviso, nunca en silencio).
+  thickness: [15, 25],
   backThickness: [3, 18],
   numShelves: [0, 20],
   numDrawers: [0, 12],
@@ -306,6 +311,35 @@ function coerceEngineParams(raw, opts = {}) {
     }
   }
   if (out.thickness === undefined) out.thickness = 18
+  // ★ AUDIT-FIX 2026-12-21: un aéreo se cuelga — su altura de instalación explícita va en
+  //   [AEREO.MIN_MOUNT_HEIGHT, AEREO.MAX_MOUNT_HEIGHT]. El piso 0 de RANGES solo vale para
+  //   módulos apoyados. null/undefined se respeta (el motor resuelve el default 1450).
+  if (out.moduleType === 'aereo' && typeof out.mountHeight === 'number') {
+    const mhClamped = Math.min(AEREO.MAX_MOUNT_HEIGHT, Math.max(AEREO.MIN_MOUNT_HEIGHT, out.mountHeight))
+    if (mhClamped !== out.mountHeight) {
+      specAdjustments.push({
+        code: 'NLP_VALUE_CLAMPED', severity: 'warning', field: 'mountHeight',
+        message: `"mountHeight" de un aéreo solicitado en ${out.mountHeight}mm está fuera del rango ` +
+                 `(${AEREO.MIN_MOUNT_HEIGHT}–${AEREO.MAX_MOUNT_HEIGHT}mm). Se ajustó a ${mhClamped}mm.`,
+      })
+      out.mountHeight = mhClamped
+    }
+  }
+  // 2.d-bis — ★ AUDIT-FIX 2026-12-21: espesor de carcasa = SET CERRADO {15, 18, 25}.
+  //   Un 20 entre 15 y 25 pasaba el rango numérico y el motor lo rechazaba más tarde
+  //   con un error crudo. Se ajusta al comercial más cercano y queda registrado.
+  if (!MATERIAL.THICKNESS_ALLOWED.includes(out.thickness)) {
+    let nearest = MATERIAL.THICKNESS_ALLOWED[0]
+    for (const t of MATERIAL.THICKNESS_ALLOWED) {
+      if (Math.abs(t - out.thickness) < Math.abs(nearest - out.thickness)) nearest = t
+    }
+    specAdjustments.push({
+      code: 'NLP_VALUE_CLAMPED', severity: 'warning', field: 'thickness',
+      message: `Espesor de ${out.thickness}mm no es comercial (${MATERIAL.THICKNESS_ALLOWED.join(', ')}mm). ` +
+               `Se ajustó a ${nearest}mm.`,
+    })
+    out.thickness = nearest
+  }
   if (out.backThickness === undefined) out.backThickness = 6
 
   // 2.e — booleanos
@@ -355,7 +389,7 @@ function coerceEngineParams(raw, opts = {}) {
   //   por acá (normalizeDesignParams hace spread de `raw`).
   //
   //   NO se agregan a RANGES/DIMENSION_KEYS a propósito: son milímetros CHICOS
-  //   (grooveDepth 8, cavaCncDepth 35). La inferencia "2.4" → 2400mm de
+  //   (grooveDepth 6, cavaCncDepth 35). La inferencia "2.4" → 2400mm de
   //   toNumberMM los convertiría en 8000 / 35000. Por eso se coaccionan con
   //   `isDimension=false` salvo cuando la unidad está EXPLÍCITA ("15cm").
   //
@@ -377,7 +411,7 @@ function coerceEngineParams(raw, opts = {}) {
     cavaCncWidth:       [40, 400],   // rebajo CNC del frente (UI 80–250, default 140)
     cavaCncDepth:       [5, 100],    // profundidad del rebajo (UI 20–50, default 35)
     legHeight:          [50, 300],   // patas regulables (UI 50–300, default 100)
-    grooveDepth:        [3, 20],     // ranura del fondo (default 8)
+    grooveDepth:        [3, 20],     // ranura del fondo (default 6 = HARDWARE.BACK_GROOVE_DEPTH)
     pedestalWidth:      [200, 1200], // gavetero de escritorio (default 400; motor acota a W)
     tamponadoThickness: [3, 30],     // espesor del tapatornillos (default T)
     // ★ ADITIVO 2026-10-29 — plantilla base_regrueso. Son mm CHICOS: no deben

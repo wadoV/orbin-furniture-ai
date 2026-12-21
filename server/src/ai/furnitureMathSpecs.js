@@ -31,14 +31,13 @@ module.exports = {
   // Back panel calculations
   backPanels: {
     // Grooved back width
-    // ⚠ NO usar HARDWARE.BACK_GROOVE_DEPTH (=6) como default aquí: son magnitudes
-    //   distintas. Ese 6 es la profundidad de la ranura en el canto; el 8 es el
-    //   default histórico del motor (`cfg.grooveDepth || 8`). Cambiarlo alteraría
-    //   el ancho del fondo ranurado en silencio.
-    groovedWidth: (internalSpan, grooveDepth = 8) => internalSpan + (2 * grooveDepth),
+    // ★ AUDIT-FIX 2026-12-21: default = HARDWARE.BACK_GROOVE_DEPTH (6, rules §2).
+    //   El 8 histórico no tenía fuente; el fondo de un vano de 764 mide 764 + 12 = 776.
+    groovedWidth: (internalSpan, grooveDepth = HARDWARE.BACK_GROOVE_DEPTH) => internalSpan + (2 * grooveDepth),
 
-    // Groove position from back
-    groovePosition: (thickness) => thickness + 5,
+    // ★ AUDIT-FIX 2026-12-21: `groovePosition` (thickness + 5) eliminado — ningún módulo
+    //   lo usaba y contradecía rules §2. La distancia al borde vive en
+    //   HARDWARE.BACK_GROOVE_FROM_EDGE (20).
 
     // Nailed back width
     nailedWidth: (totalWidth) => totalWidth - 2
@@ -93,7 +92,8 @@ module.exports = {
     totalHeight - baseThickness - topThickness - baseboardHeight,
 
   // Standard thickness values
-  thicknessOptions: [15, 18],
+  // ★ AUDIT-FIX 2026-12-21: set cerrado {15,18,25} leído de la SSOT (antes [15, 18]).
+  thicknessOptions: [...MATERIAL.THICKNESS_ALLOWED],
 
   // Standard edge thickness values
   edgeThicknessOptions: [0.4, 1, 2],

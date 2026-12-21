@@ -465,7 +465,7 @@ Fuentes: [Guia da Marcenaria — rodapés, alturas padrão](https://www.guiadama
   definía `MATERIAL` local (2800×2070, kerf 3.2) mientras `validator.js` usaba el de `constants.js`
   (2750×1840, kerf 4). El generador producía diseños que su propio validador rechazaba y violaba la
   regla dura (chapa 2750×1840).
-- **Fix:** `constants.js` es FUENTE ÚNICA — `PLATE 2750×1840`, `SAW_KERF 3.2`, `NESTING_MARGIN 50`,
+- **Fix:** `constants.js` es FUENTE ÚNICA — `PLATE 2750×1840`, `SAW_KERF 3.2`, `NESTING_MARGIN 50` *(→ 2026-12-21: kerf **4**, margen **10**, ver entrada AUDIT-FIX)*,
   y un único objeto `HARDWARE` con todas las claves (motor: `SLIDE_CLEARANCE 13`, `DRAWER_FRONT_GAP 2`,
   `DOOR_GAP_W 2.5` [por hoja ≠ `DOOR_GAP_W_TOTAL 5`], `DOOR_GAP_H 4`; validador: `DRAWER_SLIDE_TOTAL 26`).
   `closetEngine.js` → `const { MATERIAL, HARDWARE } = require('./constants')`, sin objetos locales.
@@ -693,7 +693,7 @@ Fuentes: [Guia da Marcenaria — rodapés, alturas padrão](https://www.guiadama
 | `engine/closetEngine.js` | **CORE** — motor paramétrico. Cut list completa + validación geométrica. Reglas DNA V1: laterales piso-a-techo, tapas internas `W-2T`, holgura 13mm por lado para correderas, veta vertical en rodapiés. Soporta MDF 15/18/25mm |
 | `engine/validator.js` | Validación estructural → `VALIDADO` / `RECHAZADO` + warnings |
 | `engine/nlParser.js` | Parser NL regex ES/PT/EN. Normaliza unidades (cm→mm, pulgadas→mm). Piso de la cascada de IA |
-| `engine/constants.js` | Estándares MDF/MDP BR: chapa, kerf, márgenes |
+| `engine/constants.js` | SSOT física: chapa 2750×1840 (default; el material puede traer `sheetSize`), kerf 4, margen 10. Espejo cliente: `client/src/engine/constants.js` (paridad verificada por `scripts/verify-integrity.cjs`) |
 | `engine/clientBundle.helper.js` | Carga código del cliente desde tests del server. **Obligatorio**: nunca `try/catch + return` (dos candados reportaron *pass* sin correr) |
 | `engine/_videoPrompts.probe.js` | Sonda reproducible de los 14 prompts del guion de video |
 | **AI** | |
@@ -879,3 +879,15 @@ cd client && npm run dev
 
 **Supabase Dashboard:** https://supabase.com/dashboard/project/fqbqdsmwnulvbysqukam  
 **Project URL:** https://fqbqdsmwnulvbysqukam.supabase.co
+
+### 2026-12-21 — AUDIT-FIX: SSOT de parámetros + caso dorado (sin commitear)
+- Kerf 3,2 → **4** y margen 50 → **10** (rules §4). `MAX_MODULE_WIDTH` derivado: 2730.
+- Placa **se mantiene 2750×1840** (catálogos no uniformes: Duratex 1840, Arauco 1830, resto 1850).
+  `estimateNesting(cutList, sheetSize)` usa la placa del material si viene.
+- Cliente: `client/src/engine/constants.js` espejo; fuera la hoja imperial 2440×1830 de
+  `exportAdapters`, `designAnalyzer` y `ChatPanel`. `verify-integrity.cjs` falla si divergen.
+- Espesor = set cerrado {15,18,25} en specs y paramContract · ranura de fondo 6 (SSOT) ·
+  ancho interno mín. 100 en motor · validación de aéreos (montaje, profundidad ≤450, fondo, tarugos) ·
+  BOM: 1 par de correderas por gaveta, bisagras por hoja real, confirmat por fórmula.
+- Caso dorado: `server/src/engine/GOLDEN_CASE.md` + `golden.test.js`. Informe: `AUDIT_FIX_REPORT.md`.
+

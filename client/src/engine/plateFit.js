@@ -7,8 +7,11 @@
  *     lado largo ≤ 2750  Y  lado corto ≤ 1840.
  *   Nunca bloquea el render 3D: solo clasifica para el aviso en tabla.
  */
-export const PLATE_LONG_MM = 2750
-export const PLATE_SHORT_MM = 1840
+import { MATERIAL } from './constants.js'
+
+// ★ AUDIT-FIX 2026-12-21: valores leídos de la SSOT del cliente.
+export const PLATE_LONG_MM = MATERIAL.PLATE_WIDTH
+export const PLATE_SHORT_MM = MATERIAL.PLATE_HEIGHT
 
 /** @returns {null | 'LONG' | 'SHORT'} motivo por el que la pieza no entra en la placa */
 export function plateOverflow(w, h) {

@@ -87,7 +87,7 @@ export default function DisenoParametricoMuebles() {
                 ['Laterales al piso','Las laterales del armario van del piso al techo, definiendo la altura total del modulo.'],
                 ['Base y tapa interna = W - 2T','La base interna se calcula descontando el espesor (T) de cada lateral. Para MDF 18mm: W - 36mm.'],
                 ['Caja tecnica 13mm','Recuo automatico de 13mm por lado en modulos con correderas telescopicas.'],
-                ['Kerf 3.2mm incluido','Cada corte consume 3.2mm de material. El plano de corte ya lo considera.'],
+                ['Kerf 4mm incluido','Cada corte consume unos 4mm de material. El plano de corte ya lo considera.'],
                 ['Veio vertical en zocalos','Los zocalos y paneles frontales tienen el veio en direccion vertical por defecto.'],
               ].map(([t,d],i) => (
                 <div key={i} className="flex gap-4 p-4 bg-white/3 border border-white/5 rounded-xl">

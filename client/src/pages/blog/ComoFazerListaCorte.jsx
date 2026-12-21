@@ -71,10 +71,10 @@ export default function ComoFazerListaCorte() {
             <h2 className="text-xl font-black text-white">Os 5 Erros Mais Comuns ao Fazer Lista de Corte</h2>
             <div className="space-y-3">
               {[
-                ['Esquecer o kerf da lama', 'Cada corte consome 3.2mm de material (kerf). Ignorar isso em chapas de 2750x1840mm gera erros acumulados que invalidam a lista.'],
+                ['Esquecer o kerf da lama', 'Cada corte consome cerca de 4mm de material (kerf). Ignorar isso em chapas de 2750x1840mm gera erros acumulados que invalidam a lista.'],
                 ['Ignorar a caixa tecnica 13mm', 'Modulos com corredicas telescopicas precisam de 13mm de recuo de cada lado. Sem isso, a gaveta nao fecha.'],
                 ['Laterais que nao vao ao chao', 'A regra DNA V1 da marcenaria brasileira determina que as laterais do armario vao do chao ao topo, e as bases/tampos internas sao descontadas da espessura.'],
-                ['Nao incluir a margem de chapa', 'As normas brasileiras reservam 50mm de margem na chapa. Desconsiderar isso gera pecas que nao cabem no plano de corte.'],
+                ['Nao incluir a margem de chapa', 'E preciso reservar cerca de 10mm de refilo em cada borda da chapa. Desconsiderar isso gera pecas que nao cabem no plano de corte.'],
                 ['Calcular na mao em planilha', 'Erros aritmeticos custam caro. Software especializado elimina esse risco completamente.'],
               ].map(([title, desc], i) => (
                 <div key={i} className="flex gap-3 p-4 bg-white/3 border border-white/5 rounded-xl">
@@ -98,7 +98,7 @@ export default function ComoFazerListaCorte() {
                 'Laterais ao chao (regra DNA V1)',
                 'Base e tampo interno com W-2T (descontando espessura das laterais)',
                 'Caixa tecnica 13mm automatica para corredicas',
-                'Kerf 3.2mm e margem 50mm ja incluidos',
+                'Kerf 4mm e refilo de 10mm ja incluidos',
                 'Suporte a MDF 15mm, 18mm e 25mm',
               ].map((item, i) => (
                 <li key={i} className="flex items-start gap-2 text-[14px]">
@@ -118,7 +118,7 @@ export default function ComoFazerListaCorte() {
 
           <section className="space-y-4">
             <h2 className="text-xl font-black text-white">Normas Brasileiras MDF/MDP 2026</h2>
-            <p>As chapas de MDF e MDP padrao brasileiro medem <strong className="text-white">2750 x 1840mm</strong> (ou 2800 x 2070mm no formato maior). O Orbin AI usa os seguintes parametros por padrao:</p>
+            <p>As chapas de MDF e MDP padrao brasileiro medem <strong className="text-white">2750 x 1840mm</strong>. O Orbin AI usa os seguintes parametros por padrao:</p>
             <div className="overflow-x-auto">
               <table className="w-full text-[13px] border-collapse">
                 <thead>
@@ -130,8 +130,8 @@ export default function ComoFazerListaCorte() {
                 <tbody className="divide-y divide-white/5">
                   {[
                     ['Tamanho da chapa','2750 x 1840mm'],
-                    ['Kerf (espessura da lama)','3.2mm'],
-                    ['Margem de borda','50mm'],
+                    ['Kerf (espessura da lama)','4mm'],
+                    ['Margem de refilo','10mm por borda'],
                     ['Caixa tecnica (corredicas)','13mm por lado'],
                     ['Espessuras suportadas','15mm, 18mm, 25mm'],
                   ].map(([k,v]) => (

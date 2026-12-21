@@ -1,0 +1,94 @@
+# Caso dorado — Módulo base de cocina 800 × 720 × 580
+
+> Creado 2026-12-21 (AUDIT-FIX). Test permanente: `server/src/engine/golden.test.js`.
+> Regla: si el motor deja de reproducir este cálculo, **se corrige el motor, no el papel**.
+> Excepción: un error demostrado en el papel, que se corrige dejando escrito el porqué.
+
+## Entrada
+
+```js
+{ moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18, backThickness: 6,
+  numDrawers: 3, numShelves: 1, hasDoors: false, numDoors: 0, hasCountertop: true,
+  baseboard: true, baseboardHeight: 100 }
+```
+
+Símbolos: `W=800 · H=720 · D=580 · T=18 · Tb=6 · BH=100 · Vw = W − 2T = 764`.
+
+Valores de la SSOT (`server/src/engine/constants.js`) que usa el cálculo:
+
+| Constante | Valor | Estado |
+|---|---|---|
+| Placa | 2750 × 1840 | `CAMPO:` confirmar con el proveedor |
+| Kerf | 4 | `CAMPO:` confirmar con la sierra del taller |
+| Margen de refilado | 10 por lado | rules §4 |
+| Holgura de corredera | 13 por lado (26) | rules §2 |
+| Holgura de frente | 2 por lado (`DRAWER_FRONT_GAP`) | — |
+| Junta entre frentes | 3 (`FLUSH_GAP` / gap de pila) | motor |
+| Retranqueo de zócalo | 100 (`BASEBOARD.INSET`) | **conflicto T6** (el prompt pedía 50) |
+| Canto por defecto | 0,5 con descuento (`EDGE_BANDING.DEFAULT_MM`) | **conflicto T4** |
+| Despeje trasero de gaveta | `T + Tb (+ ranura) + 10` | `DRAWER_REAR_CLEARANCE` |
+
+## Despiece a mano (19 piezas)
+
+| # | Pieza | Fórmula | Bruto (mm) |
+|---|---|---|---|
+| 1–2 | Lateral Izq./Der. | DNA V1, laterales al suelo: `D × H` (el zócalo va ENTRE laterales, no debajo) | 580 × 720 |
+| 3 | Travesaño Trasero | base con tampo → sin techo; travesaño `Vw × 70` | 764 × 70 |
+| 4 | Base Inferior | `Vw × D`, apoyada sobre el zócalo (`y = BH + T/2 = 109`) | 764 × 580 |
+| 5 | Fondo (clavado, embutido) | ancho `Vw`; alto `H − BH − T − 70 = 532` | 764 × 532 |
+| 6–7 | Zócalo Frontal/Trasero | `Vw × BH`; retranqueo `min(100, ⌊(D − T − 50)/2⌋ = 256) = 100` | 764 × 100 |
+| 8, 12, 16 | Frente Gaveta 1–3 | zona `H − BH − T − 3 − 2×3 = 593`; paso `⌊593/3⌋ = 197`; frente `197 − 2×2` | 760 × 193 |
+| 9, 13, 17 | Lateral Cajón ×2 | largo = corredera; alto = `197 − 5` | 500 × 192 (*) |
+| 10, 14, 18 | Frente/Trasera Cajón ×2 | `(Vw − 26) − 2T = 738 − 36` | 702 × 192 (*) |
+| 11, 15, 19 | Fondo Cajón | `(Vw − 26) × corredera` | 738 × 500 |
+
+Ancho de frente: `Vw − 2×2 = 760`.
+
+Corredera y profundidad de caja: despeje `T + Tb + 10 = 34`, así que el fondo útil es `580 − 34 = 546`. El mayor largo comercial ≤ 546 en `HARDWARE.SLIDE_LENGTHS` es **500**, y la caja mide lo mismo que su corredera: 500.
+
+> **Corrección al prompt maestro (error demostrado):** el prompt fijaba la caja en `D − 50 = 530`.
+> Una caja más larga que su corredera no existe en el catálogo: la caja ES el largo de la
+> corredera (500). Además, el motor ya no usa `D − 50` sino el despeje preciso de 2026-07-22,
+> que no deja que la caja pise el frente.
+
+(*) **Cajón 3 — REVISAR.** El motor emite su caja en **500 × 61**, no 192. El clamp G1-G3
+(commit `4535674`) limita la cara superior de la caja a `H − 70 − 1 = 649` **conservando el
+centro** de la caja (`y = 618,5`), así que la altura queda en `2 × (649 − 618,5) = 61`.
+Si en cambio se baja la caja hasta el borde inferior de su frente (≈ 522), entra una de ≈ 126.
+El clamp se escribió para cava 45° y también se aplica a este base liso. El test lo marca
+como `todo`: queda visible sin romper el build.
+
+### Medidas netas de corte (canto descontado)
+
+| Pieza | Canto | Default 0,5 | ABS 2,0 (`edgeBandingType: 'thick'`) |
+|---|---|---|---|
+| Frente de gaveta | 4 bordes | 759 × 192 | **756 × 189** |
+| Lateral | frontal | 579,5 × 720 | 578 × 720 |
+
+El valor 756 del prompt se reproduce con ABS 2 mm. El "PVC fino 0,45 sin descuento" (760) **no
+existe** en el motor actual: el 2026-10-17 se decidió por taller descontar siempre el espesor
+real de la cinta (conflicto T4, pendiente de decisión).
+
+## Herrajes (BOM)
+
+| Ítem | Fórmula | Cantidad |
+|---|---|---|
+| Correderas 500 mm | 1 par por frente de gaveta generado | **3 pares** |
+| Bisagras | hojas abatibles reales | **0** |
+| Confirmat | 4 × piezas de carcasa fija (2 laterales + base + travesaño), mín. 12 | **16** |
+
+## Nesting (placa 2750 × 1840, kerf 4, margen 10)
+
+| Espesor | Placas |
+|---|---|
+| 18 mm | 1 |
+| 6 mm | 1 |
+
+## Recuento de piezas
+
+El motor genera **19 piezas** (25 filas de corte, porque laterales y testeras de cajón van ×2).
+El README afirmaba 14: ese número no corresponde a este módulo y se corrige.
+
+## Variante ranurada (T3)
+
+Con `backStyle: 'grooved'`, el fondo mide `Vw + 2 × 6 = 776` de ancho.

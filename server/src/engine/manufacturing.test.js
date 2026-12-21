@@ -14,7 +14,7 @@ const assert = require('node:assert/strict')
 const { generateProject, estimateNesting } = require('./closetEngine')
 const { MATERIAL } = require('./constants')
 
-const PW = MATERIAL.PLATE_WIDTH - MATERIAL.NESTING_MARGIN * 2   // 2650 aprovechable
+const PW = MATERIAL.PLATE_WIDTH - MATERIAL.NESTING_MARGIN * 2   // 2730 aprovechable (2750 − 2×10)
 const PH = MATERIAL.PLATE_HEIGHT - MATERIAL.NESTING_MARGIN * 2  // 1740 aprovechable
 const PLATE_AREA = PW * PH
 
@@ -224,7 +224,7 @@ describe('Nesting: casos deterministas de conteo', () => {
   it('4 piezas pequeñas idénticas → 1 sola chapa', () => {
     const list = [cut('A', 600, 400), cut('B', 600, 400), cut('C', 600, 400), cut('D', 600, 400)]
     const [g] = estimateNesting(list)
-    assert.strictEqual(g.plateCount, 1, 'cuatro piezas de 600×400 caben de sobra en 2650×1740')
+    assert.strictEqual(g.plateCount, 1, 'cuatro piezas de 600×400 caben de sobra en 2730×1820')
     assert.strictEqual(g.placedPieces, 4)
     assert.strictEqual(g.oversizedPieces.length, 0)
   })
@@ -241,7 +241,7 @@ describe('Nesting: casos deterministas de conteo', () => {
   })
 
   it('pieza alta se acuesta sobre el largo de la chapa (orientación normalizada)', () => {
-    // 600×2400: no cabe vertical (2400 > 1740 útil) pero sí acostada (2400 < 2650).
+    // 600×2400: no cabe vertical (2400 > 1820 útil) pero sí acostada (2400 < 2730).
     const [g] = estimateNesting([cut('LAT', 600, 2400)])
     assert.strictEqual(g.oversizedPieces.length, 0, 'un lateral de 600×2400 SÍ cabe acostado')
     assert.strictEqual(g.plateCount, 1)

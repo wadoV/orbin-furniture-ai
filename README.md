@@ -69,10 +69,11 @@ Server: http://localhost:3003
 ### Mock Enterprise Test — Marcenaria Palhoça
 - **User:** Eduardo Ventura · plan: enterprise · company: Marcenaria Palhoça
 - **Module:** Base de cozinha 800×720×580mm | MDF 18mm | 3 gavetas | 1 prateleira | tampo
-- **Engine output:** 14 piezas | 13mm slide clearance applied | Frente Gaveta = 758mm neto
-- **CSV:** 14 rows, medidas líquidas com descontos de tapacanto ✅
+- **Engine output (re-verificado 2026-12-21, caso dorado `server/src/engine/golden.test.js`):** 19 piezas (25 filas de corte: laterales y testeras de cajón ×2) | 13mm slide clearance applied | Frente Gaveta = 760mm bruto → **759mm neto** con cinta default 0,5mm · **756mm neto** con ABS 2mm (`edgeBandingType: 'thick'`). El "14 piezas / 758" anterior no correspondía a este módulo.
+- **Corte:** placa 2750×1840 · kerf 4mm · margem de refilo 10mm/lado (SSOT `server/src/engine/constants.js`)
+- **CSV:** 25 rows, medidas líquidas com descontos de tapacanto ✅
 - **Plano Ejecutivo PDF:** A4 landscape, carátula técnica, crop marks ✅
-- **Etiquetas Térmicas:** 14 páginas 60×40mm, QR placeholder, white-label header ✅
+- **Etiquetas Térmicas:** 1 por fila de corte (25) 60×40mm, QR placeholder, white-label header ✅
 - **Plan matrix:** canExportBOM=true, canExportCNC=true, canExportPDF=true, canUseChat=true ✅
 
 ### Test Artifacts

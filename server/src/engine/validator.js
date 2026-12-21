@@ -4,7 +4,7 @@
  * Rules: rules/parametric_constraints.md
  */
 
-const { STRUCTURAL_LIMITS, MATERIAL, HARDWARE, BASEBOARD } = require('./constants')
+const { STRUCTURAL_LIMITS, MATERIAL, HARDWARE, BASEBOARD, AEREO } = require('./constants')
 const { checkLiftModule } = require('./liftDoorRules')
 
 // ★ ADITIVO F2 2026-10-29 — PANEL PLANO SUELTO.
@@ -200,6 +200,35 @@ function validateDesign(design) {
         MATERIAL.BACK_AEREO_STRUCTURAL + 'mm. El fondo atornillado transmite la carga al riel — ' +
         'riesgo de arrancamiento.')
     }
+    // ★ AUDIT-FIX 2026-12-21 — constantes AEREO que antes eran decorativas, ahora se hacen cumplir.
+    //   Altura de instalación (piso → borde inferior). null = no especificado (el motor
+    //   resuelve 1450); solo se valida un valor numérico explícito.
+    if (cfg.mountHeight !== null && cfg.mountHeight !== undefined && Number.isFinite(Number(cfg.mountHeight))) {
+      const mh = Number(cfg.mountHeight)
+      if (mh < AEREO.MIN_MOUNT_HEIGHT || mh > AEREO.MAX_MOUNT_HEIGHT) {
+        errors.push('Altura de instalación del aéreo (' + mh + 'mm) fuera de rango [' +
+          AEREO.MIN_MOUNT_HEIGHT + '–' + AEREO.MAX_MOUNT_HEIGHT + ']mm.')
+      }
+    }
+    // Profundidad: ninguna tipología de aéreo (cocina ≤400, living ≤450, baño ≤180) admite más
+    //   de AEREO.LIVING_DEPTH_MAX. REVISAR: el diseño no declara ambiente (cocina/baño/living),
+    //   así que el rango de cocina [250, 400] y el despeje ≥450 sobre mesada NO son verificables.
+    if (cfg.depth > AEREO.LIVING_DEPTH_MAX) {
+      errors.push('Profundidad de aéreo (' + cfg.depth + 'mm) supera el máximo de ' +
+        AEREO.LIVING_DEPTH_MAX + 'mm para mueble colgado (riesgo de arrancamiento y choque de cabeza).')
+    }
+    // Fondo obligatorio (AEREO.BACK_PANEL_REQUIRED): transmite la carga a la pared.
+    if (AEREO.BACK_PANEL_REQUIRED && !pieces.some(p => p.type === 'fondo')) {
+      errors.push('Aéreo sin fondo: el fondo estructural es obligatorio (transmite la carga al riel).')
+    }
+    // Anclaje a pared: mínimo AEREO.WALL_PLUG_MIN tarugos. REVISAR: la separación ≤600mm no es
+    //   verificable — el BOM da cantidad, no posiciones de los tarugos.
+    if (Array.isArray(design.hardware)) {
+      const plugs = design.hardware.filter(h => /Taco/i.test(h.type || '')).reduce((a, h) => a + (h.quantity || 0), 0)
+      if (plugs < AEREO.WALL_PLUG_MIN) {
+        errors.push('Aéreo con ' + plugs + ' tarugo(s) de anclaje: mínimo ' + AEREO.WALL_PLUG_MIN + '.')
+      }
+    }
   } else if (cfg.backThickness && cfg.backThickness < 15 && (cfg.backThickness < MATERIAL.BACK_GROOVED_MIN || cfg.backThickness > MATERIAL.BACK_GROOVED_MAX)) {
     warnings.push('Fondo de ' + cfg.backThickness + 'mm fuera del rango ranurado típico (' +
       MATERIAL.BACK_GROOVED_MIN + '-' + MATERIAL.BACK_GROOVED_MAX + 'mm).')
@@ -256,8 +285,8 @@ function validateDesign(design) {
   const internalWidth = cfg.width - 2 * cfg.thickness
   if (internalWidth <= 0) {
     errors.push('Ancho interno (' + internalWidth + 'mm) negativo o cero. Espesor mayor que la mitad del ancho — geometría imposible.')
-  } else if (internalWidth < 100) {
-    errors.push('Ancho interno (' + internalWidth + 'mm) insuficiente. Mínimo estructural: 100mm (ancho actual ' + cfg.width + 'mm con espesor ' + cfg.thickness + 'mm).')
+  } else if (internalWidth < STRUCTURAL_LIMITS.MIN_INTERNAL_WIDTH) {
+    errors.push('Ancho interno (' + internalWidth + 'mm) insuficiente. Mínimo estructural: ' + STRUCTURAL_LIMITS.MIN_INTERNAL_WIDTH + 'mm (ancho actual ' + cfg.width + 'mm con espesor ' + cfg.thickness + 'mm).')
   } else {
     // ADITIVO 2026-07-19: el vao efectivo descuenta los divisores (cada montante
     // central divide la luz). Antes un modulo de 1600mm con 2 divisores (vaos
@@ -278,6 +307,9 @@ function validateDesign(design) {
       : internalWidth)
     if (dCols > 1) effectiveSpan = Math.min(effectiveSpan, Math.round((internalWidth - (dCols - 1) * cfg.thickness) / dCols))
     if (effectiveSpan > STRUCTURAL_LIMITS.MAX_SHELF_SPAN) {
+      // REVISAR: rules §3 / CLAUDE.md piden RECHAZO con estantes (>900 sin apoyo). Escalarlo
+      //   rompe 8 tests de producto (ropero 1800, pia 1200 del PDF de taller 12/10, fallback IA).
+      //   Pendiente de decisión de producto — ver AUDIT_FIX_REPORT.md (T7).
       warnings.push(
         'Vano interno (' + effectiveSpan + 'mm' + (nDivs > 0 ? ' por compartimento' : '') + ') supera ' +
         STRUCTURAL_LIMITS.MAX_SHELF_SPAN + 'mm. Agregue un montante central divisorio.'

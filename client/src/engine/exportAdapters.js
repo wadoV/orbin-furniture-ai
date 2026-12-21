@@ -6,8 +6,10 @@
  */
 import { generateFactoryCutlist } from './CutlistGenerator.js'
 import { AEREO_MOUNT } from './domainConstants.js'
+import { MATERIAL } from './constants.js'
 
-const SHEET_WIDTH=2440, SHEET_HEIGHT=1830, SAW_KERF=4, EDGE_MARGIN=10
+// ★ AUDIT-FIX 2026-12-21: antes 2440×1830 (hoja imperial 8×4 pies, no es la placa BR).
+const SHEET_WIDTH=MATERIAL.PLATE_WIDTH, SHEET_HEIGHT=MATERIAL.PLATE_HEIGHT, SAW_KERF=MATERIAL.SAW_KERF, EDGE_MARGIN=MATERIAL.NESTING_MARGIN
 
 // ── Mapeo tipo→caja-mundo (dx,dy,dz centrados en x,y,z) ──
 const VERTICAL=new Set(['lateral','divider','divisor','drawer_box','tamponado'])

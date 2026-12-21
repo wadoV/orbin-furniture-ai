@@ -17,7 +17,7 @@ const FurnitureMath = require('../ai/furnitureMathSpecs')
 // ★ Ley física (chapa + herrajes): FUENTE ÚNICA en ./constants.
 //   Generador y validador leen el MISMO MATERIAL y el MISMO HARDWARE para evitar
 //   que el motor genere piezas que su propio validador rechaza (P0 resuelto 2026-07-19).
-const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING,
+const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING, resolvePlate,
   ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE } = require('./constants')
 // ★ ADITIVO F2 2026-10-29 — topología 'panel': pieza plana suelta, sin carcasa.
 const { generateLoosePanel } = require('./loosePanel')
@@ -293,7 +293,7 @@ function calculateSlidingDoors(cfg, D, CD, T, BT, internalWidth, internalDepth, 
 }
 
 function drawerDepthClearance(T, Tb, backStyle, grooveDepth) {
-  const fondoEfectivo = Tb + (backStyle === 'grooved' ? (grooveDepth || 8) : 0)
+  const fondoEfectivo = Tb + (backStyle === 'grooved' ? (grooveDepth || HARDWARE.BACK_GROOVE_DEPTH) : 0)
   return T + fondoEfectivo + HARDWARE.DRAWER_REAR_CLEARANCE
 }
 
@@ -788,8 +788,8 @@ function generateFurniture(params) {
     const err = new Error(`INSUFFICIENT_SPACE: internalWidth=${internalWidth}mm (width=${W} - 2×thickness=${T}). Largura insuficiente para acomodar as laterais.`)
     err.statusCode = 400; throw err;
   }
-  if (internalWidth < 50) {
-    const err = new Error(`INSUFFICIENT_SPACE: internalWidth=${internalWidth}mm é menor que 50mm mínimo. Aumente a largura ou reduza o espessura.`)
+  if (internalWidth < STRUCTURAL_LIMITS.MIN_INTERNAL_WIDTH) {
+    const err = new Error(`INSUFFICIENT_SPACE: internalWidth=${internalWidth}mm. Ancho interno insuficiente. Mínimo estructural: ${STRUCTURAL_LIMITS.MIN_INTERNAL_WIDTH}mm (ancho actual ${W}mm con espesor ${T}mm).`)
     err.statusCode = 400; throw err;
   }
   if (structuralHeight <= 0) {
@@ -870,7 +870,7 @@ function generateFurniture(params) {
   //   · trasero: contra la cara delantera REAL del fondo según backStyle (ranurado está
   //     retranqueado grooveDepth; con BT + T/2 fijo chocaba con el fondo ranurado).
   const tieFrontFace = Math.min(D - 20, CD)
-  const fondoFrontFace = (cfg.backStyle === 'grooved') ? (cfg.grooveDepth || 8) + BT
+  const fondoFrontFace = (cfg.backStyle === 'grooved') ? (cfg.grooveDepth || HARDWARE.BACK_GROOVE_DEPTH) + BT
     : (cfg.backStyle === 'nailed') ? 0
     : BT
   if (useTieRails) {
@@ -889,7 +889,11 @@ function generateFurniture(params) {
   // BUG FIX #5 & VULN-05: base+countertop has traversaños (70mm) at top, not a techo (T).
   const topDeduction = useTieRails ? tieH : T
   const baseBackH = H - BH3 - T - topDeduction
-  const grooveDepth = cfg.grooveDepth || 8
+  // ★ AUDIT-FIX 2026-12-21: fallback = SSOT (6, rules §2). Antes 8 sin fuente.
+  // REVISAR: el motor usa grooveDepth TAMBIÉN como retranqueo del fondo desde el canto
+  //   trasero (fondoZ más abajo). rules §2 sitúa la ranura a 20mm del borde posterior
+  //   (HARDWARE.BACK_GROOVE_FROM_EDGE). Corregirlo mueve el fondo y el despeje de gavetas.
+  const grooveDepth = cfg.grooveDepth || HARDWARE.BACK_GROOVE_DEPTH
   const backH = (cfg.backStyle === 'grooved') ? baseBackH + (2 * grooveDepth) : baseBackH
   // ── Fondo: ancho según método (manifiesto = SSOT).
   const backWidth = (cfg.backStyle === 'grooved')
@@ -1548,9 +1552,11 @@ function generateFurniture(params) {
   return { pieces, config: cfg, internalDimensions: { width: internalWidth, height: structuralHeight, depth: internalDepth } }
 }
 
-function estimateNesting(cutList) {
-  const PW   = MATERIAL.PLATE_WIDTH  - MATERIAL.NESTING_MARGIN * 2
-  const PH   = MATERIAL.PLATE_HEIGHT - MATERIAL.NESTING_MARGIN * 2
+function estimateNesting(cutList, sheetSize) {
+  // ★ AUDIT-FIX 2026-12-21: placa del MATERIAL elegido si viene; fallback SSOT.
+  const sheet = resolvePlate(sheetSize)
+  const PW   = sheet.width  - MATERIAL.NESTING_MARGIN * 2
+  const PH   = sheet.height - MATERIAL.NESTING_MARGIN * 2
   const KERF = MATERIAL.SAW_KERF
 
   const groups = {}
@@ -1576,20 +1582,20 @@ function estimateNesting(cutList) {
     const SPLITTABLE = new Set(['fondo'])
     const expand = (p) => {
       const long = Math.max(p.w, p.h), short = Math.min(p.w, p.h)
-      const fits = long <= MATERIAL.PLATE_WIDTH && short <= MATERIAL.PLATE_HEIGHT
+      const fits = long <= sheet.width && short <= sheet.height
       if (fits) return [{ ...p, long, short, rotated: long !== p.w }]
       if (!SPLITTABLE.has(p.type)) return [{ ...p, long, short, impossible: true }]
 
       // Se parte por el eje que viola la chapa. Las partes llevan sus dimensiones
       // REALES en w/h: si conservaran las del panel entero, el visor, el DXF y la
       // lista de compra leerían medidas que no existen.
-      const halveShort = short > MATERIAL.PLATE_HEIGHT
+      const halveShort = short > sheet.height
       let nw = p.w, nh = p.h
       if (halveShort) { if (p.w === short) nw = p.w / 2; else nh = p.h / 2 }
       else            { if (p.w === long)  nw = p.w / 2; else nh = p.h / 2 }
 
       const nl = Math.max(nw, nh), ns = Math.min(nw, nh)
-      if (nl > MATERIAL.PLATE_WIDTH || ns > MATERIAL.PLATE_HEIGHT) {
+      if (nl > sheet.width || ns > sheet.height) {
         return [{ ...p, long, short, impossible: true }]
       }
       return [1, 2].map(i => ({
@@ -1689,8 +1695,13 @@ function generateHardwareBOM(cfg, pieces = []) {
     // ★ SSOT 2026-07-22: el BOM calculaba su propia corredera (cap 500, paso 50)
     //   divergiendo del despiece. Ahora usa EXACTAMENTE el mismo despeje + catálogo.
     const slideLen = pickSlideDepth(depth - drawerDepthClearance(cfg.thickness || 18, cfg.backThickness || 6, cfg.backStyle, cfg.grooveDepth))
-    if (slideLen > 0) {
-      bom.push({ type: 'Corredica Telescopica', description: 'Par de corredicas ' + slideLen + 'mm', quantity: numDrawers * 2, unit: 'par' })
+    // ★ AUDIT-FIX 2026-12-21: 1 PAR por gaveta (antes numDrawers × 2 con unidad 'par' =
+    //   doble conteo). Se cuentan los frentes REALMENTE generados (el auto-fit puede
+    //   reducir gavetas); sin piezas, fallback al pedido.
+    const realFronts = (pieces || []).filter(p => p.type === 'drawer_front').length
+    const nSlidePairs = (pieces && pieces.length) ? realFronts : numDrawers
+    if (slideLen > 0 && nSlidePairs > 0) {
+      bom.push({ type: 'Corredica Telescopica', description: 'Par de corredicas ' + slideLen + 'mm', quantity: nSlidePairs, unit: 'par' })
     }
   }
 
@@ -1712,12 +1723,22 @@ function generateHardwareBOM(cfg, pieces = []) {
     // (ceil(width/600) daba 2 dobradiças para 2 puertas). Regla de taller:
     // puerta ≤900mm → 2 bisagras · ≤1600 → 3 · >1600 → 4. Fallback al cálculo
     // histórico si numDoors no viene.
-    const nDoors = (cfg.numDoors && cfg.numDoors > 0) ? cfg.numDoors : Math.ceil(cfg.width / 600)
-    const doorH = (cfg.height || 720)
-      - ((cfg.baseboard && cfg.moduleType !== 'aereo') ? (cfg.baseboardHeight || BASEBOARD.DEFAULT_HEIGHT) : 0)
-      - ((cfg.numDrawers || 0) > 0 ? (cfg.numDrawers * (cfg.drawerHeight || 180)) : 0)
-    const perDoor = doorH > 1600 ? 4 : doorH > 900 ? 3 : 2
-    bom.push({ type: 'Dobradica', description: 'Dobradica clip 35mm 110°', quantity: nDoors * perDoor, unit: 'un' })
+    // ★ AUDIT-FIX 2026-12-21: bisagras desde las HOJAS ABATIBLES REALES (antes numDoors o
+    //   ceil(width/600) → podía pedir herrajes de puertas que el motor no generó). Cada hoja
+    //   usa su PROPIA altura. Sin piezas, fallback al cálculo histórico.
+    const perDoorFor = (h) => h > 1600 ? 4 : h > 900 ? 3 : 2
+    const leaves = (pieces || []).filter(p => p.type === 'standard_door' && !String(p.name || '').startsWith('Puerta elevable'))
+    let hinges
+    if (pieces && pieces.length) {
+      hinges = leaves.reduce((acc, p) => acc + perDoorFor(Math.max(p.width, p.height)), 0)
+    } else {
+      const nDoors = (cfg.numDoors && cfg.numDoors > 0) ? cfg.numDoors : Math.ceil(cfg.width / 600)
+      const doorH = (cfg.height || 720)
+        - ((cfg.baseboard && cfg.moduleType !== 'aereo') ? (cfg.baseboardHeight || BASEBOARD.DEFAULT_HEIGHT) : 0)
+        - ((cfg.numDrawers || 0) > 0 ? (cfg.numDrawers * (cfg.drawerHeight || 180)) : 0)
+      hinges = nDoors * perDoorFor(doorH)
+    }
+    if (hinges > 0) bom.push({ type: 'Dobradica', description: 'Dobradica clip 35mm 110°', quantity: hinges, unit: 'un' })
   }
 
   if (hasDoors && doorType === 'sliding') {
@@ -1753,7 +1774,15 @@ function generateHardwareBOM(cfg, pieces = []) {
     const nCavaDoors = cfg.numDoors || 1
     bom.push({ type: 'Usinagem CNC', description: 'Mecanizado Cava 45° (bisel + labio 3mm) — ' + nCavaDoors + ' hoja(s)', quantity: nCavaDoors, unit: 'un' })
   }
-  bom.push({ type: 'Parafuso Confirmat', description: 'Confirmat o7x50mm fixacao estrutural', quantity: 24, unit: 'un' })
+  // ★ AUDIT-FIX 2026-12-21: antes 24 fijo para cualquier mueble. Fórmula documentada:
+  //   4 confirmat por pieza de CARCASA FIJA, mínimo 12. Carcasa fija = laterales, techo,
+  //   base, divisores, repisa separadora fija ('shelf') y travesaños ('tie_strip').
+  //   Excluye frentes, fondos, piezas de cajón y estantes REGULABLES ('repisa', van sobre
+  //   pinos — ver 'Pino para Prateleira'). Sin piezas, fallback histórico 24.
+  const CONFIRMAT_TYPES = new Set(['lateral', 'techo', 'piso', 'base', 'divider', 'divisor', 'shelf', 'tie_strip'])
+  const structural = (pieces || []).filter(p => CONFIRMAT_TYPES.has(p.type)).length
+  const confirmatQty = (pieces && pieces.length) ? Math.max(12, structural * 4) : 24
+  bom.push({ type: 'Parafuso Confirmat', description: 'Confirmat o7x50mm fixacao estrutural', quantity: confirmatQty, unit: 'un' })
 
   // Defensa en profundidad: aéreo NUNCA lleva patas, aunque baseType llegara 'legs'.
   if (cfg.baseType === 'legs' && cfg.moduleType !== 'aereo') {
@@ -1864,7 +1893,8 @@ function generateProject(params) {
     const edge = resolveEdgeBandThickness(config)
     config.edgeBandThickness = edge.value
     const cutList = generateCutList(pieces, edge.value)
-    const nesting = estimateNesting(cutList)
+    const nesting = estimateNesting(cutList, config.sheetSize)
+    const sheet = resolvePlate(config.sheetSize)
     const hardware = generateHardwareBOM(config, pieces)
 
     // ── Transparencia de fabricación ─────────────────────────────────────────
@@ -1883,12 +1913,12 @@ function generateProject(params) {
           params: {
             count: group.oversizedPieces.length,
             thickness: group.thickness,
-            plateW: MATERIAL.PLATE_WIDTH,
-            plateH: MATERIAL.PLATE_HEIGHT,
+            plateW: sheet.width,
+            plateH: sheet.height,
             pieceList: group.oversizedPieces.map(p => p.id).join(', '),
           },
           message: `${group.oversizedPieces.length} pieza(s) de ${group.thickness}mm no caben en la ` +
-                   `chapa ${MATERIAL.PLATE_WIDTH}×${MATERIAL.PLATE_HEIGHT}mm y quedaron FUERA del ` +
+                   `chapa ${sheet.width}×${sheet.height}mm y quedaron FUERA del ` +
                    `plan de corte: ${group.oversizedPieces.map(p => p.id).join(', ')}. Divida el módulo.`,
           pieces: group.oversizedPieces
         })
@@ -1901,11 +1931,11 @@ function generateProject(params) {
           // ★ 2026-07-26: params para i18n en presentación (message intacto, es el fallback).
           params: {
             pieceList: group.splitPieces.join(', '),
-            plateW: MATERIAL.PLATE_WIDTH,
-            plateH: MATERIAL.PLATE_HEIGHT,
+            plateW: sheet.width,
+            plateH: sheet.height,
           },
           message: `El fondo (${group.splitPieces.join(', ')}) no cabe entero en la chapa ` +
-                   `${MATERIAL.PLATE_WIDTH}×${MATERIAL.PLATE_HEIGHT}mm: se cortará en 2 partes ` +
+                   `${sheet.width}×${sheet.height}mm: se cortará en 2 partes ` +
                    `para unir con regla de MDF. El material ya está contabilizado.`,
           pieces: group.splitPieces
         })
@@ -1966,7 +1996,7 @@ function generateProject(params) {
 // La pieza horizontal más ancha (techo/piso/fondo/zócalo ≈ ancho del módulo) debe caber
 // en la chapa. Si el ancho total supera el aprovechable, se parte en N módulos iguales
 // fabricables. Distribuye cajones/divisores; estantes y puertas por módulo según su ancho.
-const MAX_MODULE_WIDTH = MATERIAL.PLATE_WIDTH - 2 * MATERIAL.NESTING_MARGIN  // 2750 - 100 = 2650mm
+const MAX_MODULE_WIDTH = MATERIAL.PLATE_WIDTH - 2 * MATERIAL.NESTING_MARGIN  // derivado de la SSOT: 2750 − 2×10 = 2730mm
 
 function distributeCount(total, n, i) {
   const q = Math.floor(total / n), r = total % n

@@ -9,6 +9,8 @@
  *    se devuelve adj.message TAL CUAL para que una observación NUNCA desaparezca del plano.
  *  - La plantilla en ES replica exactamente el texto original en español.
  */
+import { MATERIAL } from './constants.js'
+
 
 const LANG_IDX = { ES: 0, PT: 1, EN: 2 }
 
@@ -195,8 +197,8 @@ export function localizeAdjustment(adj, lang) {
   if (!p.count && Array.isArray(p.pieces)) {
     p.count = p.pieces.length
   }
-  if (!p.plateW) p.plateW = 2750
-  if (!p.plateH) p.plateH = 1840
+  if (!p.plateW) p.plateW = MATERIAL.PLATE_WIDTH
+  if (!p.plateH) p.plateH = MATERIAL.PLATE_HEIGHT
 
   let templateKey = code
   if (code === 'ASSUMED_DEFAULT' && p.field === 'numDoors') {
