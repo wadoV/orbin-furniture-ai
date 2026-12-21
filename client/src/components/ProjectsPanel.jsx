@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react'
 import { Save, FolderOpen, Trash2, Check, AlertCircle } from 'lucide-react'
 import { api } from '../api/client.js'
 import { usePreferences } from '../context/PreferencesContext.jsx'
+import { buildProjectSavePayload, modulesFromLoadedProject } from '../utils/projectPayload.js'
 
 export default function ProjectsPanel({ modules, onLoadDesign }) {
   const { t } = usePreferences()
@@ -33,8 +34,8 @@ export default function ProjectsPanel({ modules, onLoadDesign }) {
     setError(null)
     try {
       const designLabel = label.trim() || `Proyecto Modular ${new Date().toLocaleDateString()}`
-      // Send the entire modules array
-      await api.saveProject({ modules }, designLabel)
+      // El server exige design.id: payload único con id + modules (utils/projectPayload.js)
+      await api.saveProject(buildProjectSavePayload(modules), designLabel)
       setSaved(true)
       setLabel('')
       setTimeout(() => setSaved(false), 2000)
@@ -58,7 +59,9 @@ export default function ProjectsPanel({ modules, onLoadDesign }) {
   const load = async (id) => {
     try {
       const res = await api.getProject(id)
-      if (res.design) onLoadDesign({ design: res.design })
+      const loaded = modulesFromLoadedProject(res)
+      if (loaded) onLoadDesign({ modules: loaded })
+      else setError(res?.error || 'No se pudo abrir el proyecto.')
     } catch (err) {
       setError(err.message)
     }
