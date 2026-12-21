@@ -51,12 +51,15 @@ Corredera y profundidad de caja: despeje `T + Tb + 10 = 34`, así que el fondo �
 > corredera (500). Además, el motor ya no usa `D − 50` sino el despeje preciso de 2026-07-22,
 > que no deja que la caja pise el frente.
 
-(*) **Cajón 3 — REVISAR.** El motor emite su caja en **500 × 61**, no 192. El clamp G1-G3
-(commit `4535674`) limita la cara superior de la caja a `H − 70 − 1 = 649` **conservando el
-centro** de la caja (`y = 618,5`), así que la altura queda en `2 × (649 − 618,5) = 61`.
-Si en cambio se baja la caja hasta el borde inferior de su frente (≈ 522), entra una de ≈ 126.
-El clamp se escribió para cava 45° y también se aplica a este base liso. El test lo marca
-como `todo`: queda visible sin romper el build.
+(*) **Cajón 3 — RESUELTO 2026-12-21.** Antes el motor emitía su caja en **500 × 61**. El clamp
+G1-G3 (commit `4535674`) limitaba la cara superior de la caja a `H − 70 − 1 = 649` **conservando
+el centro** (`y = 618,5`): `2 × (649 − 618,5) = 61`. En general el recorte era
+`2·(tieH + 1 − FLUSH_GAP) − 5 = 2·68 − 5 = 131 mm`, independiente de H (2700 → 853/853/722).
+Era un falso positivo: con gavetas a ras del tampo (`drawerTopFlush`) **no hay TRAV-F**, y el
+TRAV-B (z ∈ [6, 24]) queda detrás de la caja (z ∈ [43, 543]). Ahora el techo de caja sólo existe
+si un travesaño real se cruza en Z con la caja, la caja queda apoyada en su cara inferior y el
+recorte se registra (`DRAWER_BOX_CLAMPED_TIE_RAIL`). Caja 3 = **500 × 192**.
+Invariante: `server/src/engine/drawerBoxInvariant.test.js`.
 
 ### Medidas netas de corte (canto descontado)
 

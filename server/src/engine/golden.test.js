@@ -75,8 +75,20 @@ describe('CASO DORADO — base 800×720×580 · 3 gavetas', () => {
     for (const i of [1, 2]) assert.equal(one(`Lateral Cajón ${i}`).height, 192)
   })
 
-  it('cajón 3: caja ≥ 100 bajo frente de 193 (hoy 61 por el clamp G1-G3 — REVISAR)', { todo: 'clamp G1-G3 conserva el centro de la caja; ver GOLDEN_CASE.md' }, () => {
-    assert.ok(one('Lateral Cajón 3').height >= 100)
+  it('cajón 3: caja 192 bajo frente de 193, igual que 1 y 2 (antes 61 por el clamp G1-G3 — fix 2026-12-21)', () => {
+    for (const i of [1, 2, 3]) {
+      assert.equal(one(`Lateral Cajón ${i}`).height, 192)
+      assert.equal(one(`Frente/Trasera Cajón ${i}`).height, 192)
+      assert.equal(one(`Fondo Cajón ${i}`).thickness, 6)
+    }
+    // sin TRAV-F (gavetas a ras del tampo) no hay recorte que registrar
+    assert.equal((d.specAdjustments || []).filter(a => a.code === 'DRAWER_BOX_CLAMPED_TIE_RAIL').length, 0)
+  })
+
+  it('medidas validadas: interno 764, fondo del mueble 764×532 de 6', () => {
+    assert.equal(Vw, 764)
+    const f = one('Fondo')
+    assert.deepEqual([f.width, f.height, f.thickness], [764, 532, 6])
   })
 
   it('neto de corte: default 0,5 → 759×192; ABS 2,0 → 756×189', () => {
