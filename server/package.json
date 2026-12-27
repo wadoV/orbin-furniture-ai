@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "test": "node --test src/engine/*.test.js src/ai/*.test.js src/routes/*.test.js src/health/*.test.js"
+    "test": "node --test src/engine/*.test.js src/ai/*.test.js src/routes/*.test.js src/health/*.test.js",
+    "test:ci": "node scripts/test-gate.cjs"
   },
   "dependencies": {
     "@google-cloud/vertexai": "^1.12.0",
