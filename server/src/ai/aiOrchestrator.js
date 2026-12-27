@@ -78,6 +78,9 @@ async function aiOrchestrator(prompt, agentRole = 'chat', context = {}) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const { coerceEngineParams, validateOrchestratorResponse, enforceThicknessSet } = require('./paramContract');
+// ★ 2026-12-27 (Tarea 6 · A): paridad formulario ↔ IA — los campos estructurales que el LLM inventa
+//   (no pedidos por el usuario) se descartan y se completan con el estándar del formulario, declarados.
+const { gateUnrequestedStructural } = require('../engine/specCompletion');
 
 // Orden de intento: Tier 1: Gemini (rápido con prompt completo), Tier 2: OpenRouter (DeepSeek), Tier 3: regex local.
 // Ollama retirado (2026-10-18): sin servicio local, cada intento fallaba al instante.
@@ -199,8 +202,11 @@ async function parseDesignIntent(text) {
     }
 
     const seed = Array.isArray(raw?.specAdjustments) ? raw.specAdjustments : [];
-    const { params, specAdjustments, dropped } = coerceEngineParams(raw, { specAdjustments: seed });
+    const coerced = coerceEngineParams(raw, { specAdjustments: seed });
+    const { specAdjustments, dropped } = coerced;
     if (dropped.length) console.warn('[aiOrchestrator] llaves fuera de contrato descartadas:', dropped.join(', '));
+    // ★ Tarea 6 · A: sólo la salida del LLM inventa campos; el parser local no.
+    const params = fromAI ? gateUnrequestedStructural(coerced.params, [text], specAdjustments) : coerced.params;
 
     return {
         params,
@@ -321,8 +327,10 @@ async function chatDesign(history = [], userMessage = '', options = {}) {
     if (out.params && typeof out.params === 'object') {
         const seed = Array.isArray(out.specAdjustments) ? out.specAdjustments : [];
         const c = coerceEngineParams(out.params, { specAdjustments: seed });
-        params = c.params;
         specAdjustments = c.specAdjustments;
+        // ★ Tarea 6 · A: el usuario «pidió» sólo lo que escribió (mensaje actual + sus turnos previos).
+        const userTexts = [userMessage, ...(Array.isArray(history) ? history.filter(h => h && h.role === 'user').map(h => h.content) : [])];
+        params = gateUnrequestedStructural(c.params, userTexts, specAdjustments);
         if (c.dropped.length) console.warn('[aiOrchestrator] chat: llaves descartadas:', c.dropped.join(', '));
     } else if (!params && typeof userMessage === 'string' && /\d{2,4}/.test(userMessage)) {
         try {

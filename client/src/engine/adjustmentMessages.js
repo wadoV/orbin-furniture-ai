@@ -40,6 +40,17 @@ const ADJUSTMENT_TEMPLATES = {
     'Não especificou {fieldLabel}. Aplicou-se o padrão comercial de marcenaria: {assumed}mm. Pode alterar a qualquer momento.',
     'You didn\'t specify {fieldLabel}. Commercial woodwork default was applied: {assumed}mm. You can change it anytime.'
   ],
+  // ★ 2026-12-27 (Tarea 6 · A): paridad formulario ↔ IA (server/src/engine/specCompletion.js).
+  SPEC_FIELD_NOT_REQUESTED: [
+    'No pediste {fieldLabel}: la IA lo había puesto en «{aiValueLabel}». Se aplicó el estándar del formulario: «{appliedLabel}».',
+    'Você não pediu {fieldLabel}: a IA tinha colocado «{aiValueLabel}». Foi aplicado o padrão do formulário: «{appliedLabel}».',
+    'You did not ask for {fieldLabel}: the AI had set «{aiValueLabel}». The form default was applied: «{appliedLabel}».'
+  ],
+  SPEC_FIELD_COMPLETED: [
+    'No indicaste {fieldLabel}: se completó con el estándar del formulario («{appliedLabel}»).',
+    'Você não indicou {fieldLabel}: foi completado com o padrão do formulário («{appliedLabel}»).',
+    '{fieldLabel} was not specified: completed with the form default («{appliedLabel}»).'
+  ],
   ASSUMED_DEFAULT_DOORS: [
     'Pediste puertas sin indicar cuántas. Con {width}mm de ancho se asignaron {numDoors} hoja(s).',
     'Solicitou portas sem indicar quantas. Com {width}mm de largura foram atribuídas {numDoors} folha(s).',
@@ -241,6 +252,22 @@ export function localizeAdjustment(adj, lang) {
       depth:  { ES: 'la profundidad',  PT: 'a profundidade',  EN: 'depth' }
     }
     p.fieldLabel = labels[p.field]?.[L] || p.field
+  }
+
+  // ★ Tarea 6 · A: etiquetas legibles para los avisos de completado de especificación.
+  if (code === 'SPEC_FIELD_NOT_REQUESTED' || code === 'SPEC_FIELD_COMPLETED') {
+    const labels = {
+      hasCountertop:      { ES: 'la encimera (travesaños en vez de techo)', PT: 'o tampo (travessas em vez de teto)', EN: 'the countertop (tie rails instead of a top panel)' },
+      topTieRails:        { ES: 'travesaños de amarre', PT: 'travessas de amarração', EN: 'top tie rails' },
+      tieRailHeight:      { ES: 'el alto de los travesaños', PT: 'a altura das travessas', EN: 'the tie rail height' },
+      drawerPrivacyPanel: { ES: 'el travesaño de privacidad', PT: 'a travessa de privacidade', EN: 'the privacy rail' },
+      drawerRailHeight:   { ES: 'el alto del travesaño de privacidad', PT: 'a altura da travessa de privacidade', EN: 'the privacy rail height' },
+    }
+    const yesNo = { ES: ['sí', 'no'], PT: ['sim', 'não'], EN: ['yes', 'no'] }[L]
+    const show = (v) => (v === true ? yesNo[0] : v === false ? yesNo[1] : (v === undefined || v === null ? v : String(v)))
+    if (!p.fieldLabel) p.fieldLabel = labels[p.field]?.[L] || p.field
+    if (p.aiValueLabel === undefined) p.aiValueLabel = show(p.aiValue)
+    if (p.appliedLabel === undefined) p.appliedLabel = show(p.applied)
   }
 
   let missingParam = false

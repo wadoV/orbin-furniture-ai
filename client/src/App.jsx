@@ -448,7 +448,7 @@ export default function App() {
               hasDoors:       false,
               baseboard:      true,
               baseboardHeight: 100,
-              hasCountertop:  false,
+              hasCountertop:  FORM_DEFAULTS.hasCountertop,   // ★ Tarea 6 · A: paridad con el formulario
               materialBody:   'oak_light',
               materialFront:  'white',
             }
@@ -596,7 +596,8 @@ export default function App() {
           numDoors:     design.numDoors     ?? 2,
           baseboard:    design.baseboard    ?? true,
           baseboardHeight: design.baseboardHeight || 100,
-          hasCountertop:  design.hasCountertop ?? false,
+          // ★ Tarea 6 · A: mismo default que el formulario (antes false → otra topología en un base).
+          hasCountertop:  design.hasCountertop ?? FORM_DEFAULTS.hasCountertop,
           materialBody:  design.materialBody  || 'oak_light',
           materialFront: design.materialFront || 'white',
         }

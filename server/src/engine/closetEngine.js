@@ -2133,5 +2133,8 @@ module.exports = {
   estimateNesting,
   generateHardwareBOM,
   loadPreset,
-  PRESETS
+  PRESETS,
+  // ★ 2026-12-27 (Tarea 6 · A): DEFAULTS expuestos SÓLO para que specCompletion complete la
+  //   especificación desde la misma fuente que usa generateProject (lectura; no cambia reglas).
+  ENGINE_DEFAULTS: DEFAULTS,
 }

@@ -7,6 +7,7 @@
 const express = require('express')
 const router  = express.Router()
 const { generateProject } = require('../engine/closetEngine')
+const { completeSpec } = require('../engine/specCompletion')
 const { preflightShelves } = require('../engine/shelfPreflight')
 const { parseDesignIntent, chatDesign } = require('../ai/aiOrchestrator')
 const { parseNaturalLanguage } = require('../engine/nlParser')
@@ -150,7 +151,9 @@ router.post('/generate', requireAuth, checkPlanLimit('design.generate', { when: 
     }
 
     // Generate design
-    const result = generateProject(finalParams)
+    // ★ 2026-12-27 (Tarea 6 · A): misma función de completado que el chat (formulario, NL e IA parten
+    //   de los DEFAULTS del motor). generateProject hace el mismo merge: el despiece no cambia.
+    const result = generateProject(completeSpec(finalParams))
 
     if (!result.success) {
       const status = result.statusCode || (result.code === 'STRUCTURAL_FAIL_BAD_INPUT' ? 400 : 500)

@@ -9,6 +9,7 @@ const router  = express.Router()
 const { parseDesignIntent, chatDesign } = require('../ai/aiOrchestrator')
 const { buildOrbinChatPrompt } = require('../ai/systemPrompts')
 const { generateProject } = require('../engine/closetEngine')
+const { completeSpec } = require('../engine/specCompletion')
 const { validateDesign } = require('../engine/validator')
 const { detectConfirmation, buildPreviewMessage } = require('./hitlPreview')
 const { reconcileReplyWithDesign, reconcileThicknessInReply } = require('../ai/replyReconciler')
@@ -77,7 +78,9 @@ function normalizeDesignParams(raw) {
     p.baseboardHeight = Math.min(100, Math.floor(p.height / 4))
   }
 
-  return p
+  // ★ 2026-12-27 (Tarea 6 · A): especificación COMPLETA y explícita, desde la misma función que usa
+  //   /api/design/generate. proposedParams/params viajan al cliente con todo lo que el motor usa.
+  return completeSpec(p)
 }
 
 // In-memory session store (replace with Redis/Supabase for production).

@@ -51,6 +51,8 @@ const ADJUSTMENT_SOURCES = [
   'ai/paramContract.js',
   // ★ Etapa 0.F: sus specAdjustments (JOINERY_*) viajan al plano vía generateProject.
   'engine/joineryExtensions.js',
+  // ★ Tarea 6 · A: avisos de completado de especificación (paridad formulario ↔ IA).
+  'engine/specCompletion.js',
 ]
 
 /** Rutas HTTP cuyo `code` viaja al cliente dentro de una respuesta de error. */
