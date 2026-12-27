@@ -145,7 +145,7 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
       {/* ── Desglose expandible en formato Dropdown absoluto ───────────────────────────── */}
       {expanded && quote && (
         <div
-          className="absolute right-0 top-full mt-2 w-64 bg-zinc-950/95 backdrop-blur-md border border-zinc-800 rounded-xl shadow-2xl p-3 space-y-2 text-white z-[200] animate-in zoom-in-95 duration-200"
+          className="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-zinc-950/95 backdrop-blur-md border border-zinc-800 rounded-xl shadow-2xl p-3 space-y-2 text-white z-[200] animate-in zoom-in-95 duration-200"
         >
           {/* Materiales */}
           <div>
