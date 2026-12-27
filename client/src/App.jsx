@@ -76,7 +76,7 @@ class ErrorBoundary extends Component {
       return (
         <div className="min-h-screen bg-[#0D0D0D] flex items-center justify-center p-6 text-center">
           <div className="max-w-md space-y-6 card border-danger/20">
-            <div className="w-16 h-16 bg-danger/10 text-danger rounded-full flex items-center justify-center mx-auto">
+            <div className="w-16 h-16 bg-danger/10 text-danger-fg rounded-full flex items-center justify-center mx-auto">
               <Box size={32} />
             </div>
             <div className="space-y-2">
@@ -1252,7 +1252,7 @@ export default function App() {
               {mobileView === 'panel' ? <><PanelLeft size={13} className="text-primary" /> Panel</> : <><Eye size={13} className="text-primary" /> Visor 3D</>}
             </span>
             <button onClick={() => setMobileView(v => v === 'panel' ? 'viewer' : 'panel')}
-              className="flex items-center gap-2 px-4 py-2 bg-primary/10 border border-primary/25 rounded-xl text-[10px] font-black text-primary uppercase tracking-widest hover:bg-primary/20 transition-all active:scale-95">
+              className="btn-secondary flex items-center gap-2 px-4 py-2 min-h-[44px] text-[10px] font-black text-white uppercase tracking-widest active:scale-95">
               {mobileView === 'panel' ? <><Eye size={11} /> Ver 3D</> : <><PanelLeft size={11} /> Panel</>}
             </button>
           </div>
@@ -1344,7 +1344,7 @@ export default function App() {
                       onUpdateConfig={(newConfig) => handleUpdateModule(selectedModuleId, newConfig)}
                     />
                     {error && (
-                      <div id="generate-error" className="mt-4 bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 text-sm text-danger" role="alert">
+                      <div id="generate-error" className="mt-4 bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 text-sm text-danger-fg" role="alert">
                         {error}
                       </div>
                     )}
@@ -1527,7 +1527,7 @@ export default function App() {
           <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 border px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-bottom-4 duration-300 z-[360] ${
             pasteToast.type === 'ok' ? 'bg-emerald-500/10 border-emerald-400/30' : 'bg-danger/10 border-danger/30'
           }`}>
-            <span className={`text-sm font-bold ${pasteToast.type === 'ok' ? 'text-emerald-300' : 'text-danger'}`}>{pasteToast.msg}</span>
+            <span className={`text-sm font-bold ${pasteToast.type === 'ok' ? 'text-emerald-300' : 'text-danger-fg'}`}>{pasteToast.msg}</span>
           </div>
         )}
 

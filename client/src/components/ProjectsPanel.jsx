@@ -96,7 +96,7 @@ export default function ProjectsPanel({ modules, onLoadDesign }) {
       )}
 
       {error && (
-        <div className="flex items-center gap-2 text-xs text-danger bg-danger/10 border border-danger/20 rounded-lg px-3 py-2">
+        <div className="flex items-center gap-2 text-xs text-danger-fg bg-danger/10 border border-danger/20 rounded-lg px-3 py-2">
           <AlertCircle size={11} /> {error}
         </div>
       )}
@@ -122,7 +122,7 @@ export default function ProjectsPanel({ modules, onLoadDesign }) {
                 </button>
                 <button
                   onClick={() => del(p.id)}
-                  className="p-1.5 rounded hover:bg-danger/20 hover:text-danger transition-colors"
+                  className="p-1.5 rounded hover:bg-danger/20 hover:text-danger-fg transition-colors"
                   title={t('delete')}
                 >
                   <Trash2 size={12} />

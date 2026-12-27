@@ -166,21 +166,21 @@ function PreviewComponent({ type }) {
     return (
       <div className="bg-[#141414] border border-white/5 rounded-2xl p-4 w-full h-[150px] flex flex-col justify-between text-[10px] select-none font-mono">
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-zinc-500 font-bold uppercase tracking-wider text-[8px]">
+          <div className="flex items-center justify-between text-muted font-bold uppercase tracking-wider text-[8px]">
             <span>Dimensões</span>
             <span className="text-primary font-black">Manual</span>
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-zinc-900 border border-white/5 p-1 rounded-lg text-center">
-              <span className="block text-[8px] text-zinc-600">Largura</span>
+              <span className="block text-[8px] text-muted">Largura</span>
               <span className="text-white font-bold">1200 mm</span>
             </div>
             <div className="bg-zinc-900 border border-white/5 p-1 rounded-lg text-center">
-              <span className="block text-[8px] text-zinc-600">Altura</span>
+              <span className="block text-[8px] text-muted">Altura</span>
               <span className="text-white font-bold">2200 mm</span>
             </div>
             <div className="bg-zinc-900 border border-white/5 p-1 rounded-lg text-center">
-              <span className="block text-[8px] text-zinc-600">Prof.</span>
+              <span className="block text-[8px] text-muted">Prof.</span>
               <span className="text-white font-bold">580 mm</span>
             </div>
           </div>
@@ -208,7 +208,7 @@ function PreviewComponent({ type }) {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 text-zinc-600 font-bold text-[8px] uppercase tracking-wider">
+        <div className="flex items-center gap-1.5 text-muted font-bold text-[8px] uppercase tracking-wider">
           <Sparkles size={10} className="text-primary animate-pulse" />
           <span>Orbin AI Orchestrator</span>
         </div>
@@ -225,7 +225,7 @@ function PreviewComponent({ type }) {
           <div className="border border-primary bg-primary/10 px-2 py-1 rounded-md text-[8px] font-mono text-primary font-black uppercase tracking-widest animate-pulse">
             3D Box Bounding
           </div>
-          <span className="text-[8px] text-zinc-500 font-mono mt-1">x: 0, y: 1.2m, z: -0.5m</span>
+          <span className="text-[8px] text-muted font-mono mt-1">x: 0, y: 1.2m, z: -0.5m</span>
         </div>
         <div className="absolute bottom-2 right-2 bg-black/60 border border-white/10 px-2 py-0.5 rounded text-[8px] font-bold text-zinc-400">
           AI Vision
@@ -300,7 +300,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
           </div>
           <button 
             onClick={onSkip}
-            className="text-[10px] font-black text-muted hover:text-white uppercase tracking-widest transition-colors flex items-center gap-1.5 focus:outline-none"
+            className="text-[10px] font-black text-muted hover:text-white uppercase tracking-widest transition-colors flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {t('onboard_skip') || 'Pular introdução'}
             <X size={12} />
@@ -309,7 +309,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
 
         {/* Step Indicator & Progress Bar */}
         <div className="mt-4 space-y-2">
-          <div className="flex justify-between items-center text-[10px] font-black text-zinc-500 uppercase tracking-widest">
+          <div className="flex justify-between items-center text-[10px] font-black text-muted uppercase tracking-widest">
             <span>Passo {step} de 4</span>
             <span className="text-primary">{Math.round((step / 4) * 100)}% Concluído</span>
           </div>
@@ -341,7 +341,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
                   <button
                     key={type.id}
                     onClick={() => selectType(type)}
-                    className={`flex flex-col items-center justify-between p-5 rounded-2xl border text-center transition-all duration-300 active:scale-[0.98] focus:outline-none select-none group min-h-[140px] ${
+                    className={`flex flex-col items-center justify-between p-5 rounded-2xl border text-center transition-all duration-300 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary select-none group min-h-[140px] ${
                       selectedType.id === type.id
                         ? 'bg-primary/10 border-primary shadow-[0_0_24px_rgba(245,166,35,0.15)] text-primary'
                         : 'bg-zinc-900/40 border-white/5 hover:border-white/15 text-zinc-400 hover:text-white'
@@ -376,7 +376,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <button
                   onClick={() => setUseCustomSize(false)}
-                  className={`p-4 rounded-2xl border text-left transition-all duration-300 active:scale-[0.98] focus:outline-none select-none ${
+                  className={`p-4 rounded-2xl border text-left transition-all duration-300 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary select-none ${
                     !useCustomSize
                       ? 'bg-primary/10 border-primary shadow-[0_0_15px_rgba(245,166,35,0.10)] text-primary'
                       : 'bg-zinc-900/40 border-white/5 hover:border-white/15 text-zinc-400 hover:text-white'
@@ -391,7 +391,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
                 </button>
                 <button
                   onClick={() => setUseCustomSize(true)}
-                  className={`p-4 rounded-2xl border text-left transition-all duration-300 active:scale-[0.98] focus:outline-none select-none ${
+                  className={`p-4 rounded-2xl border text-left transition-all duration-300 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary select-none ${
                     useCustomSize
                       ? 'bg-primary/10 border-primary shadow-[0_0_15px_rgba(245,166,35,0.10)] text-primary'
                       : 'bg-zinc-900/40 border-white/5 hover:border-white/15 text-zinc-400 hover:text-white'
@@ -448,7 +448,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
                     <button
                       key={method.id}
                       onClick={() => setSelectedMethod(method)}
-                      className={`flex items-start gap-4 p-4 w-full rounded-2xl border text-left transition-all duration-300 active:scale-[0.98] focus:outline-none select-none ${
+                      className={`flex items-start gap-4 p-4 w-full rounded-2xl border text-left transition-all duration-300 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary select-none ${
                         selectedMethod.id === method.id
                           ? 'bg-primary/10 border-primary shadow-[0_0_15px_rgba(245,166,35,0.10)]'
                           : 'bg-zinc-900/40 border-white/5 hover:border-white/15'
@@ -473,7 +473,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
 
                 {/* Previews based on selection */}
                 <div className="hidden sm:flex flex-col items-center justify-center p-4 bg-zinc-950/60 border border-white/5 rounded-3xl min-h-[200px]">
-                  <span className="text-[8px] font-black text-zinc-500 uppercase tracking-widest mb-3">
+                  <span className="text-[8px] font-black text-muted uppercase tracking-widest mb-3">
                     Preview do Painel
                   </span>
                   <PreviewComponent type={selectedMethod.previewType} />
@@ -542,7 +542,7 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
                   )}
                 </div>
 
-                <div className="mt-4 text-center font-mono text-[9px] text-zinc-500 font-bold uppercase tracking-wider space-y-0.5">
+                <div className="mt-4 text-center font-mono text-[9px] text-muted font-bold uppercase tracking-wider space-y-0.5">
                   <p>{t(selectedType.titleKey)} · {finalParams.width}x{finalParams.height}x{finalParams.depth} mm</p>
                   <p className="text-[8px] text-[#00FF99]">100% Validado por Orbin Guard</p>
                 </div>

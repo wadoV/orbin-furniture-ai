@@ -243,7 +243,7 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
 
           {/* Badge de precios actualizados */}
           {updateDate && (
-            <div className="text-[9px] text-zinc-500 text-center pt-2 border-t border-zinc-800/55 mt-2 select-none">
+            <div className="text-[9px] text-muted text-center pt-2 border-t border-zinc-800/55 mt-2 select-none">
               Preços atualizados: {updateDate}
             </div>
           )}

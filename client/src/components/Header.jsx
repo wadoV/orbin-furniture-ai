@@ -455,7 +455,7 @@ export default function Header({ modules, designTotals = null, serverOnline = tr
             <label className="flex items-center gap-2 bg-surface-3/60 px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/5 group hover:border-primary/25 transition-all cursor-pointer">
               <Ruler size={13} className="text-muted group-hover:text-primary transition-colors shrink-0" />
               <select value={unit} onChange={e => setUnit(e.target.value)}
-                className="bg-transparent text-white text-[10px] font-black uppercase tracking-widest outline-none cursor-pointer">
+                className="bg-transparent text-white text-[10px] font-black uppercase tracking-widest outline-none focus-visible:ring-2 focus-visible:ring-primary rounded cursor-pointer">
                 <option value="mm">MM</option>
                 <option value="cm">CM</option>
               </select>

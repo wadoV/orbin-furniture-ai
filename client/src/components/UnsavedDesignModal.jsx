@@ -71,7 +71,7 @@ export default function UnsavedDesignModal({
             <button
               onClick={onDiscard}
               disabled={saving}
-              className="w-full flex items-center justify-center gap-2 bg-danger/10 hover:bg-danger/20 disabled:opacity-60 text-danger font-bold py-3 px-4 rounded-xl transition-all border border-danger/20"
+              className="w-full flex items-center justify-center gap-2 bg-danger/10 hover:bg-danger/20 disabled:opacity-60 text-danger-fg font-bold py-3 px-4 rounded-xl transition-all border border-danger/20"
             >
               <Trash2 className="w-4 h-4" />
               Descartar y empezar de nuevo

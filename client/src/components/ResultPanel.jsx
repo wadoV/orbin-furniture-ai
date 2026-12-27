@@ -56,7 +56,7 @@ function SaveViableButton({ design, t }) {
           <select
             value={category}
             onChange={e => setCategory(e.target.value)}
-            className="flex-1 bg-transparent text-white text-[11px] font-bold outline-none cursor-pointer"
+            className="flex-1 bg-transparent text-white text-[11px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-primary rounded cursor-pointer"
           >
             <option value="" className="bg-[#151518]">{t('gallery_uncategorized') || 'Sin clasificar'}</option>
             {GALLERY_CATEGORIES.map(c => (
@@ -74,7 +74,7 @@ function SaveViableButton({ design, t }) {
         className={`w-full h-14 flex items-center justify-center gap-3 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] border transition-all
           ${viable
             ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/25 hover:border-emerald-400/70 shadow-xl shadow-emerald-500/10 hover:shadow-emerald-500/25 active:scale-[0.98]'
-            : 'bg-surface-3/30 text-muted/50 border-white/5 cursor-not-allowed'}`}
+            : 'bg-surface-3/30 text-muted border-white/5 cursor-not-allowed'}`}
       >
         {saving
           ? <span className="w-5 h-5 border-3 border-emerald-300/30 border-t-emerald-300 rounded-full animate-spin" aria-hidden="true" />
@@ -86,7 +86,7 @@ function SaveViableButton({ design, t }) {
       </button>
 
       {!viable && blockedMsg && (
-        <p className="text-[10px] text-muted/70 font-medium text-center leading-snug px-2">{blockedMsg}</p>
+        <p className="text-[10px] text-muted font-medium text-center leading-snug px-2">{blockedMsg}</p>
       )}
 
       {status && (
@@ -355,7 +355,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                 </div>
                 <div>
                   <p className="text-[10px] font-black text-muted uppercase tracking-widest leading-none mb-1">{t('validation_unavailable') || 'Validation unavailable'}</p>
-                  <p className="text-[10px] text-muted/60 font-medium">{t('validation_unavailable_desc') || 'No structural validation data for this design.'}</p>
+                  <p className="text-[10px] text-muted font-medium">{t('validation_unavailable_desc') || 'No structural validation data for this design.'}</p>
                 </div>
               </div>
             )
@@ -410,7 +410,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                             p.type === 'lateral' ? 'bg-primary' :
                             p.type === 'drawer_front' ? 'bg-[#00BFFF]' :
                             p.type === 'standard_door' ? 'bg-[#FFA500]' :
-                            'bg-muted/30'
+                            'bg-subtle/30'
                           }`} />
                           <span className={`text-[11px] font-black tracking-tight uppercase transition-colors ${isSelected ? 'text-primary' : 'text-white group-hover:text-primary'}`}>{p.name}</span>
                           {exceedsMdf && (

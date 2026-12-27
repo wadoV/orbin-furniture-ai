@@ -131,7 +131,7 @@ export default function ImageToParametricPanel({ onApplyDesign, onPlanLimit }) {
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="Ej: Quiero un mueble de TV que ocupe toda la pared"
-                className="w-full bg-surface-2 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-indigo-500 transition-colors"
+                className="w-full bg-surface-2 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-white/50 focus:outline-none focus:border-indigo-500 transition-colors"
                 disabled={loading}
               />
             </div>

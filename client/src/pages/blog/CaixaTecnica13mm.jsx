@@ -42,7 +42,7 @@ export default function CaixaTecnica13mm() {
           <p className="text-base text-muted leading-relaxed">
             Entenda por que o recuo de 13mm e obrigatorio em modulos com corredicas telescopicas, como calcular corretamente e como o Orbin AI aplica isso automaticamente.
           </p>
-          <div className="flex items-center gap-4 text-[11px] text-muted/60">
+          <div className="flex items-center gap-4 text-[11px] text-muted">
             <span>Orbin Technologies</span><span>•</span><span>Maio 2026</span><span>•</span><span>6 min leitura</span>
           </div>
         </header>

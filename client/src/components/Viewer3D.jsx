@@ -2753,8 +2753,8 @@ export default function Viewer3D({
       {isEmpty && isReady && (
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
           <Box size={64} className="text-white/10 mb-4" />
-          <p className="text-white/30 text-sm font-bold uppercase tracking-widest">{t('empty_viewer') || 'Configure y genere su mueble'}</p>
-          <p className="text-white/15 text-xs mt-2 uppercase tracking-wider">{t('empty_viewer_hint') || 'Use el panel izquierdo para definir parametros'}</p>
+          <p className="text-white/60 text-sm font-bold uppercase tracking-widest">{t('empty_viewer') || 'Configure y genere su mueble'}</p>
+          <p className="text-white/60 text-xs mt-2 uppercase tracking-wider">{t('empty_viewer_hint') || 'Use el panel izquierdo para definir parametros'}</p>
         </div>
       )}
 
@@ -2762,7 +2762,7 @@ export default function Viewer3D({
       {hoveredInfo && (
         <div className="absolute top-4 left-4 bg-surface/90 backdrop-blur-xl border border-border/50 p-4 rounded-2xl pointer-events-none shadow-2xl z-10">
           <div className="flex items-center gap-2 mb-1">
-            <div className={`w-2 h-2 rounded-full ${pieceSet.size > 0 ? 'bg-primary animate-pulse' : 'bg-muted'}`} />
+            <div className={`w-2 h-2 rounded-full ${pieceSet.size > 0 ? 'bg-primary animate-pulse' : 'bg-subtle'}`} />
             <span className="text-[10px] font-bold text-muted uppercase tracking-wider">
               {pieceSet.size > 1 ? `${pieceSet.size} ${t('pieces', 'piezas')}` : (hoveredInfo?.type || 'info')}
             </span>
@@ -2853,7 +2853,7 @@ export default function Viewer3D({
               openSaveModal();
             }}
             className={`p-2.5 rounded-xl transition-all duration-200 group/btn relative
-                       ${viability.viable ? 'hover:bg-primary/20 text-primary' : 'text-white/35 hover:bg-white/5'}`}
+                       ${viability.viable ? 'hover:bg-primary/20 text-primary' : 'text-white/60 hover:bg-white/5'}`}
             aria-label={lang === 'ES' ? 'Guardar Diseño' : lang === 'PT' ? 'Salvar Design' : 'Save Design'}
             aria-disabled={!viability.viable}
             title={!viability.viable ? (blockedMsg || '') : undefined}
@@ -2983,7 +2983,7 @@ export default function Viewer3D({
           disabled={!selectedModuleId || typeof onRotateModule !== 'function'}
           aria-label={lang === 'PT' ? 'Girar móvel 90°' : lang === 'EN' ? 'Rotate module 90°' : 'Girar mueble 90°'}
           className={`p-2.5 rounded-xl transition-all duration-200 group/btn relative ${
-            selectedModuleId ? 'hover:bg-white/10 text-white/80 hover:text-white' : 'text-white/25 cursor-not-allowed'
+            selectedModuleId ? 'hover:bg-white/10 text-white/80 hover:text-white' : 'text-white/60 cursor-not-allowed'
           }`}
         >
           <RotateCw size={18} />
@@ -3048,7 +3048,7 @@ export default function Viewer3D({
         {selectedModuleId && (
           <button
             onClick={() => onDeleteModule(selectedModuleId)}
-            className="p-2.5 rounded-full hover:bg-danger bg-danger/10 text-danger hover:text-white transition-all flex items-center justify-center"
+            className="p-2.5 rounded-full hover:bg-danger bg-danger/10 text-danger-fg hover:text-white transition-all flex items-center justify-center"
             title={lang === 'ES' ? 'Eliminar Módulo' : lang === 'PT' ? 'Excluir Módulo' : 'Delete Module'}
           >
             <Trash2 size={18} />

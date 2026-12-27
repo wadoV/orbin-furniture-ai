@@ -479,7 +479,7 @@ function LockedBtn({ label, tier = 'Pro', reason }) {
               <Crown size={8} /> {tier}
             </span>
           </div>
-          {reason && <p className="text-[10px] text-muted/50 mt-1">{reason}</p>}
+          {reason && <p className="text-[10px] text-muted mt-1">{reason}</p>}
         </div>
       </div>
     </button>
@@ -752,8 +752,8 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
     <div className="bg-zinc-900/60 backdrop-blur-lg border-r border-zinc-800/50 rounded-2xl p-4 space-y-4 shadow-xl">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3 className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 flex items-center gap-2">
-          <Download size={16} className="text-zinc-500 animate-pulse" />
+        <h3 className="text-[10px] tracking-widest uppercase font-semibold text-muted flex items-center gap-2">
+          <Download size={16} className="text-muted animate-pulse" />
           {t('export_panel_title') || 'Exportação Industrial'}
         </h3>
         <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-primary/10 text-primary rounded-full border border-primary/20">PRO CAD</span>
@@ -783,15 +783,15 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
       <div className="border-t border-zinc-800/30 pt-3">
         <button
           onClick={() => setShowCompanyForm(v => !v)}
-          className="w-full flex items-center justify-between text-left text-[10px] tracking-widest uppercase font-semibold text-zinc-500 hover:text-white transition-colors"
+          className="w-full flex items-center justify-between text-left text-[10px] tracking-widest uppercase font-semibold text-muted hover:text-white transition-colors"
         >
           <span>{t('exp_company_section') || '📋 Datos de Emisión'}</span>
-          <span className="text-zinc-600">{showCompanyForm ? '▲' : '▼'}</span>
+          <span className="text-muted">{showCompanyForm ? '▲' : '▼'}</span>
         </button>
         {showCompanyForm && (
           <div className="mt-3 space-y-3 p-4 border border-zinc-800/40 rounded-lg bg-zinc-950/20">
             <div className="space-y-1">
-              <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{t('hdr_company_name') || 'Nombre de Empresa'}</label>
+              <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('hdr_company_name') || 'Nombre de Empresa'}</label>
               <input
                 type="text"
                 value={companySettings?.name || ''}
@@ -802,7 +802,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{t('hdr_phone') || 'Teléfono'}</label>
+                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('hdr_phone') || 'Teléfono'}</label>
                 <input
                   type="text"
                   value={companySettings?.phone || ''}
@@ -812,7 +812,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{t('hdr_address') || 'Dirección'}</label>
+                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('hdr_address') || 'Dirección'}</label>
                 <input
                   type="text"
                   value={companySettings?.address || ''}
@@ -824,7 +824,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{isPT?'Desenhista':isES?'Diseñador':'Designer'}</label>
+                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{isPT?'Desenhista':isES?'Diseñador':'Designer'}</label>
                 <input
                   type="text"
                   value={companySettings?.desenhista || ''}
@@ -834,7 +834,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{isPT?'Setor':'Sector'}</label>
+                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{isPT?'Setor':'Sector'}</label>
                 <input
                   type="text"
                   value={companySettings?.setor || ''}
@@ -845,7 +845,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{t('material') || 'Material'}</label>
+              <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('material') || 'Material'}</label>
               <input
                 type="text"
                 value={companySettings?.material || ''}
@@ -861,7 +861,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                 onChange={handleCheckboxChange}
                 className="rounded border-zinc-800 bg-zinc-950/40 text-[#F5A623] focus:ring-0"
               />
-              <span className="text-[10px] text-zinc-500 uppercase tracking-wider">{t('hdr_save_default') || 'Guardar como predeterminado'}</span>
+              <span className="text-[10px] text-muted uppercase tracking-wider">{t('hdr_save_default') || 'Guardar como predeterminado'}</span>
             </label>
           </div>
         )}
@@ -1010,7 +1010,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
 
       {/* ── 5. CNC + NESTING — Enterprise ─────────────────────────────────── */}
       <div className="space-y-2">
-        <p className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 px-1">
+        <p className="text-[10px] tracking-widest uppercase font-semibold text-muted px-1">
           {isES?'Fabricación Avanzada':isPT?'Fabricação Avançada':'Advanced Manufacturing'}
         </p>
         <div className="grid grid-cols-2 gap-2">
@@ -1038,20 +1038,20 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
 
       {nestingResult && (
         <div className="bg-surface-3/50 border border-white/5 rounded-xl p-3 space-y-2">
-          <p className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500">{t('nesting_result')}</p>
+          <p className="text-[10px] tracking-widest uppercase font-semibold text-muted">{t('nesting_result')}</p>
           <div className="grid grid-cols-2 gap-2 text-center">
             <div className="bg-surface-2/40 rounded-lg p-2 border border-white/5">
               <p className="text-xl font-extrabold text-white tabular-nums">{nestingResult.sheetCount}</p>
-              <p className="text-[9px] text-white/40 uppercase font-semibold mt-0.5">{t('sheets_used')}</p>
+              <p className="text-[9px] text-white/60 uppercase font-semibold mt-0.5">{t('sheets_used')}</p>
             </div>
             <div className="bg-surface-2/40 rounded-lg p-2 border border-white/5">
               <p className={"text-xl font-extrabold tabular-nums "+(parseFloat(nestingResult.utilization)>=70?'text-emerald-400':'text-amber-400')}>
                 {nestingResult.utilization}%
               </p>
-              <p className="text-[9px] text-white/40 uppercase font-semibold mt-0.5">{t('utilization')}</p>
+              <p className="text-[9px] text-white/60 uppercase font-semibold mt-0.5">{t('utilization')}</p>
             </div>
           </div>
-          <div className="flex justify-between text-[10px] text-white/40 px-1">
+          <div className="flex justify-between text-[10px] text-white/60 px-1">
             <span>{nestingResult.totalPieces} pcs</span>
             <span>{nestingResult.wastePercent}% {isES?'desperdício':isPT?'desperdício':'waste'}</span>
           </div>

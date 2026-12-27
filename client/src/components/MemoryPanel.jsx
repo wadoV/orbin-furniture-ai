@@ -126,10 +126,10 @@ export default function MemoryPanel({
       <div className="pt-2 border-t border-white/5">
         {confirmClear ? (
           <div className="flex items-center gap-2">
-            <span className="text-[10px] text-danger flex-1">{t('confirm_clear')}</span>
+            <span className="text-[10px] text-danger-fg flex-1">{t('confirm_clear')}</span>
             <button
               onClick={() => { onClearMemory?.(); setConfirmClear(false) }}
-              className="text-[10px] text-danger font-bold px-2 py-1 rounded hover:bg-danger/10"
+              className="text-[10px] text-danger-fg font-bold px-2 py-1 rounded hover:bg-danger/10"
             >
               OK
             </button>
@@ -143,7 +143,7 @@ export default function MemoryPanel({
         ) : (
           <button
             onClick={() => setConfirmClear(true)}
-            className="flex items-center gap-1.5 text-[10px] text-muted hover:text-danger transition-colors uppercase tracking-widest"
+            className="flex items-center gap-1.5 text-[10px] text-muted hover:text-danger-fg transition-colors uppercase tracking-widest"
           >
             <Trash2 size={10} /> {t('clear_memory')}
           </button>
@@ -156,7 +156,7 @@ export default function MemoryPanel({
 function StatCard({ label, value, warn = false }) {
   return (
     <div className="bg-surface-3 rounded-lg px-2.5 py-2 text-center">
-      <p className={`text-sm font-bold tabular-nums ${warn ? 'text-danger' : 'text-white'}`}>{value}</p>
+      <p className={`text-sm font-bold tabular-nums ${warn ? 'text-danger-fg' : 'text-white'}`}>{value}</p>
       <p className="text-[9px] text-muted uppercase tracking-widest mt-0.5">{label}</p>
     </div>
   )

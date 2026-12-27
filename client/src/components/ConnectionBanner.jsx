@@ -29,7 +29,7 @@ export default function ConnectionBanner({ connection, className = '' }) {
             key={issue}
             role="alert"
             data-testid={`conn-banner-${issue}`}
-            className={`rounded-xl px-4 py-3 text-sm border ${danger ? 'bg-danger/10 border-danger/30 text-danger' : 'bg-warning/10 border-warning/30 text-warning'}`}
+            className={`rounded-xl px-4 py-3 text-sm border ${danger ? 'bg-danger/10 border-danger/30 text-danger-fg' : 'bg-warning/10 border-warning/30 text-warning'}`}
           >
             <div className="flex items-start justify-between gap-3">
               <div>

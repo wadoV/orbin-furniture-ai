@@ -333,7 +333,7 @@ export function RegisterPage() {
           className="btn-primary w-full h-12 flex items-center justify-center gap-2 text-[11px] font-black uppercase tracking-widest">
           {loading ? <Loader2 size={14} className="animate-spin" /> : <><ArrowRight size={14} />{t('btn')}</>}
         </button>
-        <p className="text-[10px] text-muted/60 text-center leading-relaxed">
+        <p className="text-[10px] text-muted text-center leading-relaxed">
           Al registrarte aceptas los <Link to="/terms" className="text-primary hover:underline">Términos de Uso</Link> y la <Link to="/privacy" className="text-primary hover:underline">Política de Privacidad (LGPD)</Link> de Orbin AI.
         </p>
         <div className="text-center text-[11px] text-muted">

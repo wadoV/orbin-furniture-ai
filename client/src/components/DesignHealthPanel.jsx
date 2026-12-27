@@ -102,7 +102,7 @@ export default function DesignHealthPanel({ modules }) {
                   key={i}
                   className={'flex items-start gap-2 px-2 py-1.5 rounded-lg text-[11px] ' +
                     (s.priority === 'high'
-                      ? 'bg-danger/10 text-danger/90'
+                      ? 'bg-danger/10 text-danger-fg'
                       : s.priority === 'medium'
                         ? 'bg-amber-500/10 text-amber-400/90'
                         : 'bg-surface-3 text-muted')}

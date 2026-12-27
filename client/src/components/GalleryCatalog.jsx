@@ -135,7 +135,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Buscar por nombre…"
-              className="flex-1 bg-transparent text-white text-[12px] font-medium placeholder:text-muted/50 outline-none"
+              className="flex-1 bg-transparent text-white text-[12px] font-medium placeholder:text-muted outline-none"
             />
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -197,7 +197,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                           <button
                             type="button"
                             onClick={() => setOpenAudit(o => (o === t.id ? null : t.id))}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 text-muted/70 text-[9px] font-bold border border-white/5 hover:text-white/80 hover:border-white/15 transition-all"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 text-muted text-[9px] font-bold border border-white/5 hover:text-white/80 hover:border-white/15 transition-all"
                           >
                             {obs.length} notas técnicas {openAudit === t.id ? '▴' : '▾'}
                           </button>
@@ -206,7 +206,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                       {openAudit === t.id && obs.length > 0 && (
                         <ul className="mt-2 space-y-1.5">
                           {obs.map(f => (
-                            <li key={f.code} className={`text-[11px] leading-snug pl-3 border-l-2 ${f.level === 'error' ? 'border-sky-400/60 text-sky-200/80' : f.level === 'warn' ? 'border-white/15 text-muted/80' : 'border-white/10 text-muted/60'}`}>
+                            <li key={f.code} className={`text-[11px] leading-snug pl-3 border-l-2 ${f.level === 'error' ? 'border-sky-400/60 text-sky-200/80' : f.level === 'warn' ? 'border-white/15 text-muted' : 'border-white/10 text-muted'}`}>
                               {f.text}
                             </li>
                           ))}
@@ -228,7 +228,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
           {!loading && error && (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <p className="text-[11px] font-black text-error uppercase tracking-widest">Error</p>
-              <p className="text-[11px] text-muted/70 max-w-sm">{error}</p>
+              <p className="text-[11px] text-muted max-w-sm">{error}</p>
             </div>
           )}
 
@@ -239,7 +239,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                 {designs.length === 0 ? 'Aún no hay plantillas verificadas' : 'Sin resultados para este filtro'}
               </p>
               {designs.length === 0 && (
-                <p className="text-[10px] text-muted/60 max-w-xs">
+                <p className="text-[10px] text-muted max-w-xs">
                   Guardá un diseño VALIDADO con “Guardar como Diseño Viable” para poblarla.
                 </p>
               )}
@@ -271,11 +271,11 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                     </div>
 
                     <p className="text-[10px] font-mono font-bold text-muted tracking-tight">
-                      {(p.width ?? '—')} × {(p.height ?? '—')} × {(p.depth ?? '—')} <span className="text-muted/50">mm</span>
+                      {(p.width ?? '—')} × {(p.height ?? '—')} × {(p.depth ?? '—')} <span className="text-muted">mm</span>
                     </p>
 
                     {/* ★ 2026-10-18: detalle uniforme en todas las tarjetas (gavetas · puertas · disposición · rodapié) */}
-                    <p className="text-[10px] font-bold text-muted/80 tracking-tight">
+                    <p className="text-[10px] font-bold text-muted tracking-tight">
                       {(p.numDrawers ?? 0)} gav · {(p.hasDoors === false ? 0 : (p.numDoors ?? 0))} puertas · {p.drawerLayout === 'horizontal' ? 'horizontal' : (p.numDrawers ? 'vertical' : '—')} · {p.baseboard ? 'con rodapié' : 'sin rodapié'}
                     </p>
 
@@ -346,7 +346,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
             <p className="text-[9px] font-black text-muted uppercase tracking-widest">
               {filtered.length} / {designs.length} plantilla{designs.length === 1 ? '' : 's'}
             </p>
-            <p className="text-[9px] text-muted/50 font-medium hidden sm:block">Copiar → Ctrl+V en el lienzo</p>
+            <p className="text-[9px] text-muted font-medium hidden sm:block">Copiar → Ctrl+V en el lienzo</p>
           </div>
         )}
       </div>
