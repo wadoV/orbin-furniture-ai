@@ -1,15 +1,19 @@
 import { useState, useEffect, useId, useCallback, useRef } from 'react'
-import { Sliders, MessageSquare, RotateCcw, Zap, Box, Info, Bot, Layout, Lock, Crown } from 'lucide-react'
+import { Sliders, MessageSquare, RotateCcw, Zap, Box, Info, Bot, Lock, Crown } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
 import { useUser } from '../context/UserContext.jsx'
 import { MATERIALS_DB } from '../data/materials.js'
 import { trackEvent, EVENTS } from '../lib/analytics.js'
+import { AEREO_MOUNT, DIMENSION_WARNINGS_BLOCK } from '../engine/domainConstants.js'
+import { getDimensionWarnings, WARNING_CODES } from '../engine/dimensionWarnings.js'
+import { DEFAULTS, hydrateForm, markDirty } from '../lib/formState.js'
+import { api } from '../api/client.js'
 
 // ─── FIELD ────────────────────────────────────────────────────────────────────
 // Flexible numeric input: allows clearing and re-typing without state locking.
 // Uses a local string state; syncs to model only on blur or valid entry.
 
-const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step = 1, suffix = '' }) => {
+const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step = 1, suffix = '', disabled = false, describedBy = undefined }) => {
   const id = useId()
   const hintId = useId()
   const isFocused = useRef(false)
@@ -40,7 +44,7 @@ const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step =
   const handleChange = (e) => {
     setDraft(e.target.value)
     if (type === 'number') {
-      const num = parseFloat(e.target.value)
+      const num = parseFloat(String(e.target.value).replace(',', '.'))   // coma decimal (pt-BR/es)
       if (!isNaN(num)) {
         onChange(name, num)
       }
@@ -52,7 +56,7 @@ const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step =
   const handleBlur = () => {
     isFocused.current = false
     if (type === 'number') {
-      const num = parseFloat(draft)
+      const num = parseFloat(String(draft).replace(',', '.'))
       if (isNaN(num)) {
         // Restore last valid value from parent — pero ahora avisando.
         setDraft(String(value ?? ''))
@@ -79,7 +83,7 @@ const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step =
       </label>
       <input
         id={id}
-        className={"input-field w-full focus-visible:ring-2 focus-visible:ring-primary focus:outline-none" + (notice ? ' ring-1 ring-amber-400/60' : '')}
+        className={"input-field w-full focus-visible:ring-2 focus-visible:ring-primary focus:outline-none" + (notice ? ' ring-1 ring-amber-400/60' : '') + (disabled ? ' opacity-50 cursor-not-allowed' : '')}
         type={type === 'number' ? 'text' : type}
         inputMode={type === 'number' ? 'decimal' : undefined}
         name={name}
@@ -87,7 +91,9 @@ const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step =
         min={min}
         max={max}
         step={step}
-        aria-describedby={notice ? hintId : undefined}
+        aria-describedby={notice ? hintId : describedBy}
+        disabled={disabled}
+        aria-disabled={disabled || undefined}
         onChange={handleChange}
         onFocus={() => { isFocused.current = true; setNotice(null); if (noticeTimer.current) clearTimeout(noticeTimer.current) }}
         onBlur={handleBlur}
@@ -145,7 +151,7 @@ const TOGGLE = ({ label, name, value, onChange }) => (
       onClick={() => onChange(name, !value)}
       className={`w-10 h-6 rounded-full transition-all relative focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0D0D] ${value ? 'bg-primary shadow-[0_0_12px_rgba(245,166,35,0.4)]' : 'bg-surface-3'}`}
     >
-      <span className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform shadow-md ${value ? 'translate-x-5' : 'translate-x-1'}`} />
+      <span className={`absolute top-1 left-0 w-4 h-4 bg-white rounded-full transition-transform shadow-md ${value ? 'translate-x-5' : 'translate-x-1'}`} />
     </button>
   </div>
 )
@@ -167,6 +173,37 @@ const DrawerLayoutButtons = ({ value, onChange, t }) => {
           <button
             key={opt.value}
             onClick={() => onChange('drawerLayout', opt.value)}
+            className={`flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary
+              ${value === opt.value
+                ? 'bg-primary text-black border-primary shadow-[0_0_12px_rgba(245,166,35,0.35)]'
+                : 'bg-surface-3 text-muted border-white/5 hover:border-primary/30 hover:text-white'}`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ─── PEDESTAL SIDE BUTTONS ────────────────────────────────────────────────────
+// ★ F2 2026-07-23: segmented control para pedestalSide (desk) — mismo patrón
+// visual que DrawerLayoutButtons (pill buttons, bg-primary activo, focus ring).
+
+const PedestalSideButtons = ({ value, onChange, t }) => {
+  const options = [
+    { value: 'left',  label: t('pedestal_left',  'Izquierda') },
+    { value: 'right', label: t('pedestal_right', 'Derecha')   },
+  ]
+  return (
+    <div>
+      <p className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-2">{t('pedestal_side', 'Lado del gavetero')}</p>
+      <div className="flex gap-2" role="group" aria-label={t('pedestal_side', 'Lado del gavetero')}>
+        {options.map(opt => (
+          <button
+            key={opt.value}
+            aria-pressed={value === opt.value}
+            onClick={() => onChange('pedestalSide', opt.value)}
             className={`flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary
               ${value === opt.value
                 ? 'bg-primary text-black border-primary shadow-[0_0_12px_rgba(245,166,35,0.35)]'
@@ -209,200 +246,44 @@ const DrawerPresets = ({ onChange, t }) => (
   </div>
 )
 
-// ★ v2.6: Furniture Type Presets — quick-start configurations for common furniture types
-const FURNITURE_PRESETS = [
-  {
-    id: 'kitchen_cabinet',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 mx-auto">
-        <rect x="3" y="6" width="18" height="15" rx="1" />
-        <line x1="3" y1="9" x2="21" y2="9" />
-        <line x1="12" y1="9" x2="12" y2="21" />
-        <line x1="9" y1="12" x2="9" y2="15" />
-        <line x1="15" y1="12" x2="15" y2="15" />
-      </svg>
-    ),
-    params: { moduleType: 'base', materialId: 'mdf_18', width: 600, height: 720, depth: 580, thickness: 18, backThickness: 6, numShelves: 1, numDrawers: 0, numDividers: 0, hasDoors: true, numDoors: 2, doorType: 'hinged', baseboard: true, baseboardHeight: 100, hasCountertop: true }
-  },
-  {
-    id: 'kitchen_island',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 mx-auto">
-        <rect x="2" y="8" width="20" height="10" rx="1" />
-        <line x1="2" y1="6.5" x2="22" y2="6.5" />
-        <line x1="9" y1="11" x2="9" y2="18" />
-        <line x1="15" y1="11" x2="15" y2="18" />
-        <circle cx="6" cy="20.5" r="0.9" fill="currentColor" />
-        <circle cx="18" cy="20.5" r="0.9" fill="currentColor" />
-      </svg>
-    ),
-    params: { moduleType: 'base', materialId: 'mdf_18', width: 1500, height: 900, depth: 900, thickness: 18, backThickness: 6, numShelves: 1, numDrawers: 2, numDividers: 0, hasDoors: true, numDoors: 2, doorType: 'hinged', baseboard: true, baseboardHeight: 100, hasCountertop: true }
-  },
-  {
-    id: 'wardrobe',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 mx-auto">
-        <rect x="4" y="2" width="16" height="20" rx="1" />
-        <line x1="12" y1="2" x2="12" y2="15" strokeWidth={1.5} />
-        <line x1="4" y1="15" x2="20" y2="15" strokeWidth={1.5} />
-        <line x1="10" y1="7" x2="10" y2="10" strokeWidth={1.5} />
-        <line x1="14" y1="7" x2="14" y2="10" strokeWidth={1.5} />
-        <line x1="10" y1="18" x2="14" y2="18" strokeWidth={1.5} />
-      </svg>
-    ),
-    params: { moduleType: 'standard', materialId: 'mdf_18', width: 900, height: 2100, depth: 600, thickness: 18, backThickness: 6, numShelves: 3, numDrawers: 2, numDividers: 1, hasDoors: true, numDoors: 2, doorType: 'hinged', baseboard: true, baseboardHeight: 100, hasCountertop: false, drawerLayout: 'vertical', drawerHeight: 180 }
-  },
-  {
-    id: 'bathroom_cabinet',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 mx-auto">
-        <rect x="4" y="9" width="16" height="12" rx="1" />
-        <path d="M12 6V3M12 3H14M10 4.5H14" />
-        <path d="M6 9C6 7 18 7 18 9" />
-        <line x1="12" y1="9" x2="12" y2="21" />
-        <circle cx="9.5" cy="13.5" r="0.75" fill="currentColor" />
-        <circle cx="14.5" cy="13.5" r="0.75" fill="currentColor" />
-      </svg>
-    ),
-    params: { moduleType: 'base', materialId: 'mdf_15', width: 500, height: 600, depth: 400, thickness: 15, backThickness: 6, numShelves: 1, numDrawers: 1, numDividers: 0, hasDoors: true, numDoors: 1, doorType: 'hinged', baseboard: true, baseboardHeight: 80, hasCountertop: true, drawerHeight: 150 }
-  },
-  {
-    id: 'office_desk',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 mx-auto">
-        <rect x="2" y="7" width="20" height="2" rx="0.5" />
-        <line x1="4" y1="9" x2="4" y2="20" />
-        <line x1="20" y1="9" x2="20" y2="20" />
-        <rect x="13" y="9" width="7" height="11" />
-        <line x1="13" y1="14" x2="20" y2="14" />
-        <line x1="15.5" y1="11.5" x2="17.5" y2="11.5" />
-        <line x1="15.5" y1="16.5" x2="17.5" y2="16.5" />
-      </svg>
-    ),
-    params: { moduleType: 'standard', materialId: 'mdf_25', width: 1200, height: 750, depth: 600, thickness: 25, backThickness: 6, numShelves: 1, numDrawers: 2, numDividers: 0, hasDoors: false, numDoors: 0, baseboard: false, hasCountertop: false, drawerLayout: 'right', drawerHeight: 150 }
-  },
-  {
-    id: 'floating_shelf',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 mx-auto">
-        <line x1="2" y1="15" x2="22" y2="15" strokeWidth={2} />
-        <path d="M6 15v3M18 15v3" />
-        <rect x="5" y="7" width="3" height="8" rx="0.5" />
-        <rect x="9" y="5" width="3" height="10" rx="0.5" />
-        <path d="M13 15l3-9 2.5 1-3 8z" />
-      </svg>
-    ),
-    params: { moduleType: 'aereo', materialId: 'mdf_18', width: 800, height: 350, depth: 300, thickness: 18, backThickness: 6, numShelves: 1, numDrawers: 0, numDividers: 0, hasDoors: false, numDoors: 0, baseboard: false, hasCountertop: false, mountHeight: 1600 }
-  },
-  // ★ AEREO PRESETS — Módulos aéreos para cocina, baño y sala
-  {
-    id: 'aereo_cocina_puertas',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 mx-auto">
-        <rect x="3" y="5" width="18" height="11" rx="1" />
-        <line x1="12" y1="5" x2="12" y2="16" />
-        <circle cx="10.5" cy="10.5" r="0.7" fill="currentColor" />
-        <circle cx="13.5" cy="10.5" r="0.7" fill="currentColor" />
-        <line x1="7" y1="16" x2="7" y2="19" strokeDasharray="2 1" />
-        <line x1="17" y1="16" x2="17" y2="19" strokeDasharray="2 1" />
-      </svg>
-    ),
-    params: { moduleType: 'aereo', materialId: 'mdf_18', width: 600, height: 400, depth: 320, thickness: 18, backThickness: 6, numShelves: 1, numDrawers: 0, numDividers: 0, hasDoors: true, numDoors: 2, doorType: 'hinged', baseboard: false, hasCountertop: false, mountHeight: 1450 }
-  },
-  {
-    id: 'aereo_cocina_aberto',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 mx-auto">
-        <rect x="3" y="5" width="18" height="11" rx="1" />
-        <line x1="3" y1="11" x2="21" y2="11" strokeDasharray="3 2" />
-        <line x1="3" y1="8" x2="21" y2="8" strokeDasharray="3 2" />
-        <line x1="7" y1="16" x2="7" y2="19" strokeDasharray="2 1" />
-        <line x1="17" y1="16" x2="17" y2="19" strokeDasharray="2 1" />
-      </svg>
-    ),
-    params: { moduleType: 'aereo', materialId: 'mdf_18', width: 900, height: 350, depth: 300, thickness: 18, backThickness: 6, numShelves: 2, numDrawers: 0, numDividers: 0, hasDoors: false, numDoors: 0, baseboard: false, hasCountertop: false, mountHeight: 1500 }
-  },
-  {
-    id: 'aereo_banheiro_espelho',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 mx-auto">
-        <rect x="4" y="3" width="16" height="15" rx="1" />
-        <rect x="6" y="5" width="12" height="8" rx="0.5" fill="currentColor" fillOpacity="0.15" />
-        <line x1="4" y1="18" x2="20" y2="18" />
-        <line x1="9" y1="18" x2="9" y2="21" />
-        <line x1="15" y1="18" x2="15" y2="21" />
-      </svg>
-    ),
-    params: { moduleType: 'aereo', materialId: 'mdf_15', width: 600, height: 700, depth: 150, thickness: 15, backThickness: 6, numShelves: 2, numDrawers: 0, numDividers: 0, hasDoors: true, numDoors: 1, doorType: 'hinged', baseboard: false, hasCountertop: false, mountHeight: 1000 }
-  },
-  {
-    id: 'aereo_sala_tv',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 mx-auto">
-        <rect x="2" y="5" width="20" height="12" rx="1" />
-        <line x1="2" y1="10" x2="22" y2="10" />
-        <line x1="9" y1="5" x2="9" y2="17" />
-        <line x1="15" y1="5" x2="15" y2="17" />
-        <circle cx="5.5" cy="7.5" r="0.7" fill="currentColor" />
-        <circle cx="18.5" cy="14" r="0.7" fill="currentColor" />
-      </svg>
-    ),
-    params: { moduleType: 'aereo', materialId: 'mdf_18', width: 1600, height: 450, depth: 350, thickness: 18, backThickness: 6, numShelves: 1, numDrawers: 0, numDividers: 2, hasDoors: false, numDoors: 0, baseboard: false, hasCountertop: false, mountHeight: 1200 }
-  },
-]
+// ─── Sincronía espesor/material (2026-12-27, Tarea 5 · Problema A) ────────────
+// Un material admite un espesor si lo lista en `thicknesses` (catálogo) o si su espesor único coincide.
+// Antes, los MDF sin `thicknesses` caían en el fallback [15,18,25] y aceptaban cualquier espesor.
+const materialSupportsThickness = (mat, t) =>
+  mat.thicknesses ? mat.thicknesses.includes(t) : mat.thickness === t
 
-const FurniturePresets = ({ onApply, t }) => (
-  <div>
-    <p className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-2 flex items-center gap-2">
-      <Layout size={12} className="text-zinc-500" />
-      {t('furniture_presets') || 'Quick-Start Presets'}
-    </p>
-    <div className="grid grid-cols-5 gap-1.5">
-      {FURNITURE_PRESETS.map(preset => (
-        <button
-          key={preset.id}
-          onClick={() => onApply(preset.params)}
-          className="py-2.5 px-1 rounded-xl text-center border bg-surface-3 text-muted border-white/5 hover:border-primary/30 hover:text-white hover:bg-surface-4 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary group"
-          title={t(`preset_${preset.id}`) || preset.id}
-        >
-          <span className="block group-hover:scale-110 transition-transform mb-1 text-muted group-hover:text-primary transition-colors">
-            {preset.icon}
-          </span>
-          <span className="text-[7px] font-black uppercase tracking-wider block mt-1 leading-tight text-muted group-hover:text-white transition-colors">
-            {t(`preset_${preset.id}`) || preset.id.replace(/_/g, ' ')}
-          </span>
-        </button>
-      ))}
-    </div>
-  </div>
-)
+// Material equivalente para el nuevo espesor: misma familia y mismo acabado (textureLabel), luego mdf_<t>.
+// (MATERIALS_DB no copia `manufacturer` de los tableros de catálogo: no se usa como criterio.)
+const findEquivalentMaterial = (from, t) => {
+  const ok = MATERIALS_DB.filter(m => materialSupportsThickness(m, t))
+  return ok.find(m => m.category === from.category && m.textureLabel === from.textureLabel)
+    || ok.find(m => m.id === `mdf_${t}`)
+    || ok.find(m => m.category === from.category)
+    || ok[0]
+}
 
 // ─── DEFAULTS ─────────────────────────────────────────────────────────────────
 
-const DEFAULTS = {
-  moduleType: 'standard',
-  materialId: 'mdf_18',
-  width: 600, height: 720, depth: 580,
-  thickness: 18, backThickness: 6,
-  numShelves: 1, numDrawers: 0, drawerHeight: 180,
-  numDividers: 0,
-  drawerLayout: 'vertical',
-  hasDoors: true, numDoors: 2, doorType: 'hinged',
-  edgeBandingType: 'thin', baseboard: true, baseboardHeight: 100,
-  baseType: 'recessed', legHeight: 100, tamponado: 'none',
-  hasCountertop: true
-}
-
 // ─── InputPanel ───────────────────────────────────────────────────────────────
 
-export default function InputPanel({ onGenerate, loading, currentConfig, onUpdateConfig }) {
+export default function InputPanel({ onGenerate, loading, currentConfig, onUpdateConfig, formSeed = null, moduleId = undefined, disabledReason = null, formState = null }) {
   const { t, unit, convert } = usePreferences()
   const { isFree, allowedThicknesses } = useUser()
   const [mode,   setMode]   = useState('manual')
   const [nlText, setNlText] = useState('')
-  const [params, setParams] = useState({ ...DEFAULTS })
+  // ★ 2026-12-27 (Tarea 5b) — con `formState` (App) el estado sobrevive al desmontaje de la pestaña;
+  //   sin él, el componente conserva su estado local (uso aislado/tests).
+  const [localParams, setLocalParams] = useState({ ...DEFAULTS })
+  const localDirty = useRef(new Set())
+  const localSeed = useRef(null)
+  const params    = formState ? formState.params : localParams
+  const setParams = formState ? formState.setParams : setLocalParams
+  const dirty     = formState ? formState.dirty : localDirty.current
+  const seedTokenRef = formState ? formState.seedTokenRef : localSeed
   // ★ PROTECTED: Edit mode toggle — prevents accidental modification of existing modules
   const [editMode, setEditMode] = useState(false)
+  // ★ F3: atajo "Cuadrado" del panel plano (W = H). Estado de UI, no va al motor.
+  const [panelSquare, setPanelSquare] = useState(false)
 
   const selectedMaterial = MATERIALS_DB.find(m => m.id === params.materialId) || MATERIALS_DB[1]
   const thicknessOptions = selectedMaterial.thicknesses
@@ -413,6 +294,9 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
         { value: 25, label: '25mm' },
       ]
 
+  // ★ 2026-12-27 — aviso inline cuando el material se ajusta al cambiar el espesor (nunca en silencio).
+  const [syncNotice, setSyncNotice] = useState(null)
+
   // Sync from parent module selection ONLY when entering edit mode
   useEffect(() => {
     if (editMode && currentConfig) {
@@ -421,22 +305,62 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
   }, [currentConfig, editMode])
 
   // When selected module changes, exit edit mode (user must explicitly re-enter)
+  // ★ FIX 2026-10-09 (piloto): la dependencia era `currentConfig?.id || currentConfig`.
+  //   `configuration` no tiene `id`, así que dependía de la IDENTIDAD del objeto: cada
+  //   edición crea una config nueva → el panel salía de edición tras el PRIMER cambio
+  //   y las siguientes medidas ya no llegaban al módulo. Ahora depende del id del
+  //   módulo seleccionado (prop `moduleId`); sin prop, conserva el comportamiento viejo.
   useEffect(() => {
     setEditMode(false)
-  }, [currentConfig?.id || currentConfig])
+  }, [moduleId !== undefined ? moduleId : (currentConfig?.id || currentConfig)])
+
+  // ★ FIX [form-sync]: hidrata el formulario con la config del módulo RECIÉN CREADO.
+  //   Corre solo cuando cambia el token (una generación nueva), NO en cada selección
+  //   de módulo — así se preserva la protección de editMode. Filtra por las claves de
+  //   DEFAULTS: la config del engine trae campos internos (specAdjustments, etc.) que
+  //   no pertenecen al formulario y contaminarían el próximo payload.
+  //   materialId no viene del server (verificado): se deriva del espesor.
+  useEffect(() => {
+    if (!formSeed?.config || formSeed.token === seedTokenRef.current) return
+    seedTokenRef.current = formSeed.token
+    if (formSeed.explicit) dirty.clear()   // carga explícita de proyecto: la config cargada es la nueva base
+    setParams(prev => hydrateForm(prev, formSeed.config, { dirty, explicit: !!formSeed.explicit, fromForm: !!formSeed.fromForm }))
+  }, [formSeed])
 
   // ★ PROTECTED: Only propagates to parent when editMode is active
+  // ★ FIX 2026-10-09 (piloto): `onUpdateConfig` (setState del App) se llamaba DENTRO del
+  //   updater de setParams. Los updaters deben ser puros: React los re-ejecuta al
+  //   re-renderizar (y 2× en StrictMode) → "Cannot update a component while rendering a
+  //   different component" + "Maximum update depth exceeded" al editar medidas en vivo.
+  //   El updater no dependía de `prev` para la propagación, así que se saca afuera.
   const setParam = useCallback((k, v) => {
-    setParams(prev => {
-      const next = { ...prev, [k]: v }
-      if (editMode && currentConfig && onUpdateConfig) {
-        onUpdateConfig({ [k]: v })
-      }
-      return next
-    })
+    markDirty(dirty, k)
+    setParams(prev => ({ ...prev, [k]: v }))
+    if (editMode && currentConfig && onUpdateConfig) {
+      onUpdateConfig({ [k]: v })
+    }
   }, [editMode, currentConfig, onUpdateConfig])
 
-  const reset = () => { setParams({ ...DEFAULTS }); setNlText('') }
+  // ★ 2026-12-27 — Tarea 5 (Problema A). Cambiar el espesor a uno que el material actual no admite
+  //   reemplaza el material por el equivalente de ese espesor, en el mismo cambio, y lo avisa.
+  //   Opción elegida: autoajuste + aviso (no se bloquea). El precio sale del materialId resultante.
+  const handleThicknessChange = useCallback((name, val) => {
+    const nextT = Number(val)
+    const cur = MATERIALS_DB.find(m => m.id === params.materialId) || MATERIALS_DB[1]
+    if (materialSupportsThickness(cur, nextT)) {
+      setSyncNotice(null)
+      setParam('thickness', nextT)
+      return
+    }
+    const eq = findEquivalentMaterial(cur, nextT)
+    const patch = { thickness: nextT, materialId: eq.id }
+    markDirty(dirty, patch)
+    setParams(prev => ({ ...prev, ...patch }))
+    if (editMode && currentConfig && onUpdateConfig) onUpdateConfig(patch)
+    setSyncNotice(`⚠ Material ajustado a ${eq.fallback} por el cambio de espesor.`)
+  }, [params.materialId, editMode, currentConfig, onUpdateConfig, setParam])
+
+  const reset = () => { dirty.clear(); setParams({ ...DEFAULTS }); setNlText('') }
 
   const handleSubmit = () => {
     trackEvent(EVENTS.DESIGN_GENERATED, { mode, isFree })
@@ -458,8 +382,83 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
     setParam(k, Math.max(mmValue, minVal))
   }, [m, setParam])
 
+  // ★ F3: dimensiones del panel plano. Sin mínimo de 300mm y con espejo W=H
+  //   cuando el atajo Cuadrado está activo.
+  const setPanelDim = useCallback((k, v) => {
+    const num = parseFloat(v)
+    if (isNaN(num)) return
+    const mmValue = Math.max(Math.round(num * m), 50)
+    const patch = panelSquare ? { width: mmValue, height: mmValue } : { [k]: mmValue }
+    markDirty(dirty, patch)
+    setParams(prev => ({ ...prev, ...patch }))
+    if (editMode && currentConfig && onUpdateConfig) onUpdateConfig(patch)
+  }, [m, panelSquare, editMode, currentConfig, onUpdateConfig])
+
   const isAereo = params.moduleType === 'aereo'
   const isBase  = params.moduleType === 'base'
+  // ★ F1 2026-07-19: topología escritorio (vano de piernas + pedestal de gavetas)
+  const isDesk  = params.moduleType === 'desk'
+  // ★ F3: topología pieza plana suelta.
+  const isPanel = params.moduleType === 'panel'
+  // ★ ADITIVO 2026-10-29 — plantilla de taller "base con regrueso espejado".
+  //   Al elegirla, el formulario carga las medidas del despiece real y fija el
+  //   espesor en 15mm (el regrueso de 30mm son 2 capas). El usuario sólo elige
+  //   el lado del regrueso y, si quiere, ajusta medidas/puertas.
+  const isRegrueso = params.moduleType === 'base_regrueso'
+
+  // ★ 2026-12-27 — la repisa no puede desaparecer en silencio. Con cajones + repisas se consulta al
+  //   motor real (POST /design/preflight, debounce) si los cajones dejan vano. Si no hay lugar, el
+  //   campo se deshabilita y el motivo queda visible ANTES de «Adicionar módulo». Si la consulta
+  //   falla no se bloquea nada (el aviso del resumen y la tarjeta ámbar siguen cubriendo el caso).
+  const [shelfBlock, setShelfBlock] = useState(null)
+  const preflightKey = (!isDesk && !isPanel && !isRegrueso && params.numShelves > 0 && params.numDrawers > 0)
+    ? JSON.stringify(params) : null
+  useEffect(() => {
+    if (!preflightKey) { setShelfBlock(null); return undefined }
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const r = await api.preflightDesign(JSON.parse(preflightKey))
+        if (!cancelled) setShelfBlock(r && r.shelfDropped ? r.shelfDropped : null)
+      } catch (e) { if (!cancelled) setShelfBlock(null) }
+    }, 350)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [preflightKey])
+  // ★ 2026-12-27 — avisos de vano/alto (SOLO AVISO). Cálculo puro: se recalcula con cada cambio de
+  //   medidas, divisores o tipo, sin red. Los divisores ocultos (desk, regrueso) no cuentan.
+  const dimWarnings = isPanel ? [] : getDimensionWarnings(params, { hasDividers: !isDesk && !isRegrueso })
+  const warnSpan = dimWarnings.find(w => w.code === WARNING_CODES.SPAN)
+  const warnHeight = dimWarnings.find(w => w.code === WARNING_CODES.HEIGHT)
+  const dimWarnText = (w) => t(w.code === WARNING_CODES.SPAN ? 'dim_warn_span' : 'dim_warn_height')
+    .replace('{v}', String(w.value)).replace('{l}', String(w.limit))
+  // Con DIMENSION_WARNINGS_BLOCK=false (política actual) esto es siempre false: nunca bloquea.
+  const blocksByWarnings = DIMENSION_WARNINGS_BLOCK && dimWarnings.length > 0
+  const handleModuleTypeChange = useCallback((name, val) => {
+    if (val === 'base_regrueso') {
+      const patch = {
+        moduleType: val,
+        width: 1550, height: 770, depth: 530,
+        thickness: 15, backThickness: 6,
+        materialId: 'mdf_15',
+        hasDoors: true, numDoors: 4, doorType: 'hinged',
+        puxadorCava45: true,
+        baseboard: true, baseboardHeight: 50, baseType: 'recessed',
+        numShelves: 0, numDrawers: 0, numDividers: 0,
+        hasCountertop: false,
+        regrueso_side: params.regrueso_side || 'DERECHO',
+      }
+      markDirty(dirty, patch)
+      setParams(prev => ({ ...prev, ...patch }))
+      if (editMode && currentConfig && onUpdateConfig) onUpdateConfig(patch)
+      return
+    }
+    setParam(name, val)
+  }, [params.regrueso_side, editMode, currentConfig, onUpdateConfig, setParam])
+  // ★ F2 2026-07-23: escritorio simple (sin pedestal) — sin gavetas posibles.
+  //   El engine zeroea numDrawers en este estado (DRAWERS_REQUIRE_PEDESTAL);
+  //   el UI oculta los controles para que el estado sea inalcanzable.
+  const hasPedestal = params.hasPedestal !== false   // undefined = true (retro-compat)
+  const deskNoPedestal = isDesk && !hasPedestal
 
   return (
     <div className="bg-zinc-900/60 backdrop-blur-lg border-r border-zinc-800/50 rounded-2xl p-5 space-y-6">
@@ -499,24 +498,6 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
       {mode === 'manual' ? (
         <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-400">
 
-          {/* ★ v2.6: Furniture Type Presets */}
-          <FurniturePresets
-            onApply={(presetParams) => {
-              // FIX [presets]: el preset solo actualizaba el formulario local y
-              // nunca disparaba la regeneración → el 3D no cambiaba. Ahora, ademas
-              // de setear params, llama a onGenerate (mismo camino que "Generar":
-              // handleGenerate → /api/design/generate → modulo + validacion).
-              // Base = DEFAULTS (config completa y limpia) para NO heredar las
-              // dimensiones del modulo anterior (eso causaba el error critico de
-              // sobre-apilado de gavetas en Oficina). replace:true → el preset
-              // reemplaza el diseno actual (quick-start); "+"/"Generar" agregan.
-              const merged = { ...DEFAULTS, ...presetParams }
-              setParams(merged)
-              onGenerate({ params: merged, replace: true })
-            }}
-            t={t}
-          />
-
           {/* ── Typology & Material ────────────────────────────────────────── */}
           <fieldset className="space-y-4">
             <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4 flex items-center gap-2">
@@ -527,15 +508,37 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 label={t('module_type')}
                 name="moduleType"
                 value={params.moduleType}
-                onChange={setParam}
+                onChange={handleModuleTypeChange}
                 options={[
                   { value: 'standard', label: t('standard') },
                   { value: 'base',     label: t('base') },
                   { value: 'aereo',    label: t('aereo') },
+                  { value: 'desk',     label: t('desk', 'Escritorio') },
+                  { value: 'panel',    label: t('module_panel', 'Pieza suelta') },
+                  { value: 'base_regrueso', label: t('module_base_regrueso', 'Bajo con regrueso') },
                 ]}
               />
               {/* ── PLAN RESTRICTION: thickness locked on free ─────────── */}
-              {isFree ? (
+              {/* ★ ADITIVO 2026-10-29 — la plantilla base_regrueso es de 15mm por
+                  definición (el regrueso/tampo de 30mm son 2 capas de 15mm). Es una
+                  excepción acotada a esta topología de taller, no un cambio de plan. */}
+              {isRegrueso ? (
+                <div>
+                  <label className="label flex justify-between">
+                    {t('material_thickness')}
+                    <span className="text-primary/70 text-[8px] font-black uppercase tracking-tighter">
+                      {t('base_regrueso_thickness', '15mm (plantilla)')}
+                    </span>
+                  </label>
+                  <div className="input-field w-full flex items-center justify-between opacity-80 cursor-default select-none">
+                    <span className="text-sm">15mm (MDF)</span>
+                    <Box size={12} className="text-primary/60" />
+                  </div>
+                  <p className="text-[9px] text-primary/60 mt-1 font-bold">
+                    {t('base_regrueso_side_hint', 'El regrueso de 30mm se hace con 2 capas de 15mm.')}
+                  </p>
+                </div>
+              ) : isFree ? (
                 <div>
                   <label className="label flex justify-between">
                     {t('material_thickness')}
@@ -558,32 +561,83 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   label={t('material_thickness')}
                   name="thickness"
                   value={params.thickness}
-                  onChange={setParam}
+                  onChange={handleThicknessChange}
                   options={thicknessOptions}
                 />
               )}
+
+              {/* ── ARMADO (topStyle / doorStyle) ──────────────────────────────
+                  Cambian MEDIDAS DE CORTE reales, así que el marcenario debe poder
+                  elegirlas. 'auto' decide por tipo de módulo (base → sobrepuesto),
+                  de modo que quien no sepa qué es no tiene que tocar nada. */}
+{!isPanel && !isRegrueso && (<>
+              <SELECT
+                label={t('top_style') || 'Armado de tapa'}
+                name="topStyle"
+                value={params.topStyle || 'auto'}
+                onChange={setParam}
+                options={[
+                  { value: 'auto',    label: t('auto_by_type') || 'Automático por tipo' },
+                  { value: 'overlay', label: t('top_overlay') || 'Apoyada encima (lateral = alto − espesor)' },
+                  { value: 'inset',   label: t('top_inset')   || 'Encajada entre laterales' },
+                ]}
+              />
+              <SELECT
+                label={t('door_style') || 'Montaje de puerta'}
+                name="doorStyle"
+                value={params.doorStyle || 'auto'}
+                onChange={setParam}
+                options={[
+                  { value: 'auto',    label: t('auto_by_type') || 'Automático por tipo' },
+                  { value: 'overlay', label: t('door_overlay') || 'Sobrepuesta (la profundidad pedida es la final)' },
+                  { value: 'legacy',  label: t('door_legacy')  || 'Sobrepuesta sumando espesor' },
+                ]}
+              />
+              </>)}
             </div>
+            {/* ★ ADITIVO 2026-10-29 — plantilla de taller: sólo falta elegir el lado
+                del regrueso. El resto de las medidas se carga automáticamente. */}
+            {isRegrueso && (
+              <div className="space-y-3 p-3 bg-primary/5 rounded-xl border border-primary/10">
+                <SELECT
+                  label={t('regrueso_side', 'Lado del regrueso')}
+                  name="regrueso_side"
+                  value={params.regrueso_side || 'DERECHO'}
+                  onChange={setParam}
+                  options={[
+                    { value: 'DERECHO',   label: t('regrueso_right', 'Derecho') },
+                    { value: 'IZQUIERDO', label: t('regrueso_left', 'Izquierdo') },
+                  ]}
+                />
+                <div className="flex gap-3">
+                  <Info size={16} className="text-primary shrink-0 mt-0.5" />
+                  <p className="text-[10px] text-muted font-medium leading-relaxed">
+                    {t('base_regrueso_tip', 'Plantilla de taller: cuerpo 1550×770×530, tampo 30mm, regrueso lateral 30mm, 4 puertas cava 45° (3/3/30) y fondo 6mm.')}
+                  </p>
+                </div>
+              </div>
+            )}
             {/* ★ v2.6: Material Selector — free plan locked to MDF 18mm */}
             <SELECT
               label={t('material_select') || 'Material'}
               name="materialId"
-              value={isFree ? 'mdf_18' : params.materialId}
+              value={isRegrueso ? 'mdf_15' : isFree ? 'mdf_18' : params.materialId}
               onChange={(name, val) => {
-                if (isFree) return   // locked
-                setParam(name, val)
-                const mat = MATERIALS_DB.find(m => m.id === val)
-                if (mat) {
-                  const available = mat.thicknesses || [15, 18, 25]
-                  if (!available.includes(params.thickness)) {
-                    setParam('thickness', available[0])
-                  }
-                }
+                if (isFree && !isRegrueso) return   // locked
+                setSyncNotice(null)
+                setParam(name, val)   // la lista ya solo ofrece materiales compatibles con el espesor
               }}
-              options={isFree
-                ? [{ value: 'mdf_18', label: 'MDF 18mm (estándar) · Plan Free' }]
-                : MATERIALS_DB.map(m => ({ value: m.id, label: `${m.fallback} · $${m.costPerM2}/m²` }))
+              options={isRegrueso
+                ? [{ value: 'mdf_15', label: t('base_regrueso_material', 'MDF 15mm (plantilla)') }]
+                : isFree
+                  ? [{ value: 'mdf_18', label: 'MDF 18mm (estándar) · Plan Free' }]
+                  : MATERIALS_DB.filter(m => materialSupportsThickness(m, params.thickness))
+                      .map(m => ({ value: m.id, label: `${m.fallback} · $${m.costPerM2}/m²` }))
               }
             />
+            {syncNotice && (
+              <p className="text-[10px] text-yellow-400/80 font-bold -mt-2" role="status">{syncNotice}</p>
+            )}
             {isBase && (
               <div className="animate-in zoom-in-95 duration-200">
                 <TOGGLE label={t('has_countertop')} name="hasCountertop" value={params.hasCountertop} onChange={setParam} />
@@ -598,15 +652,21 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               </div>
             )}
             {/* ★ AEREO: Mount height control — shown only for wall-mounted modules */}
+            {/* ★ 2026-07-26: el valor era `params.mountHeight || 1400` → el OR colapsaba
+                el 0. Un aéreo puesto explícitamente a 0 (apoyado en el piso) volvía a
+                mostrar 1400 y el número en pantalla dejaba de coincidir con el guardado.
+                `??` sólo suple null/undefined. El fallback pasó a 1450 para alinearse con
+                AEREO.KITCHEN_MOUNT_HEIGHT del motor: antes la UI mostraba 1400 y el motor
+                aplicaba 1450. Pendiente (deuda): unificar los fallbacks de Viewer3D. */}
             {isAereo && (
               <div className="animate-in zoom-in-95 duration-200 space-y-2">
                 <FIELD
                   label={t('mount_height') || 'Altura de instalação (piso → base do módulo)'}
                   name="mountHeight"
-                  value={convert(params.mountHeight || 1400)}
+                  value={convert(params.mountHeight ?? AEREO_MOUNT.DEFAULT)}
                   onChange={setDimParam}
-                  min={convert(400)}
-                  max={convert(2400)}
+                  min={convert(AEREO_MOUNT.MIN)}
+                  max={convert(AEREO_MOUNT.MAX)}
                   step={unit === 'cm' ? 0.1 : 1}
                   suffix={unit}
                 />
@@ -618,11 +678,62 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 </div>
               </div>
             )}
+            {/* ★ F1 2026-07-19: DESK — ancho del pedestal de gavetas (vano restante = piernas) */}
+            {isDesk && (
+              <div className="animate-in zoom-in-95 duration-200 space-y-2">
+                {/* ★ F2 2026-07-23: pedestal opcional — OFF = escritorio simple.
+                    Ocultar (no deshabilitar) controles dependientes; el estado
+                    almacenado NO se resetea al apagar (el usuario puede volver). */}
+                <TOGGLE
+                  label={t('has_pedestal', 'Cajonera / Pedestal')}
+                  name="hasPedestal"
+                  value={hasPedestal}
+                  onChange={setParam}
+                />
+                {hasPedestal ? (
+                  <>
+                    <PedestalSideButtons
+                      value={params.pedestalSide || 'right'}
+                      onChange={setParam}
+                      t={t}
+                    />
+                    <FIELD
+                      label={t('pedestal_width', 'Ancho del gavetero (pedestal)')}
+                      name="pedestalWidth"
+                      value={convert(params.pedestalWidth || 400)}
+                      onChange={setDimParam}
+                      min={convert(300)}
+                      max={convert(Math.max(300, params.width - 600))}
+                      step={unit === 'cm' ? 0.1 : 1}
+                      suffix={unit}
+                    />
+                    <div className="p-3 bg-sky-500/5 rounded-xl border border-sky-500/20 flex gap-3">
+                      <Info size={14} className="text-sky-400 shrink-0 mt-0.5" />
+                      <p className="text-[10px] text-sky-300/80 font-medium leading-relaxed">
+                        {t('desk_tip', 'Vano libre para piernas = ancho − pedestal. Mínimo recomendado: 600mm.')}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="p-3 bg-sky-500/5 rounded-xl border border-sky-500/20 flex gap-3">
+                    <Info size={14} className="text-sky-400 shrink-0 mt-0.5" />
+                    <p className="text-[10px] text-sky-300/80 font-medium leading-relaxed">
+                      {t('simple_desk_tip', 'Escritorio simple: cubierta + laterales + faldón. Sin gavetas.')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </fieldset>
 
           {/* Acabamiento y Base (tamponado / mueble independiente) */}
+          {!isPanel && (<>
           <fieldset className="space-y-4">
             <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('finishing_base') || 'Acabamiento y base'}</legend>
+            {/* La plantilla base_regrueso fija zócalo retranqueado y no usa
+                tamponado/patas: se ocultan esos controles para no prometer algo
+                que el motor no consume en esta topología. */}
+            {!isRegrueso && (
             <div className="grid grid-cols-2 gap-4 items-start [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
               <SELECT
                 label={t('tamponado') || 'Tamponado (tapa tornillos)'}
@@ -650,34 +761,224 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 />
               )}
             </div>
-            {params.baseType === 'legs' && !isAereo && (
+            )}
+            {!isRegrueso && params.baseType === 'legs' && !isAereo && (
               <FIELD label={t('leg_height') || 'Altura de patas (mm)'} name="legHeight" value={params.legHeight || 100} onChange={setParam} min={50} max={300} step={5} suffix="mm" />
             )}
+            {/* ★ 2026-10-17 — Espesor de cinta: el despiece descuenta este valor por cada lado canteado. */}
+            <div>
+              <FIELD label={t('edge_band_thickness') || 'Espesor de la cinta de canto (mm)'} name="edgeBandThickness" value={params.edgeBandThickness ?? 0.5} onChange={setParam} min={0.1} max={5} step={0.1} suffix="mm" />
+              <p className="text-[9px] text-zinc-500 mt-1 leading-tight">
+                {t('edge_band_hint') || 'El corte se descuenta este espesor por cada lado con cinta. Comunes: 0,45 · 0,5 · 1 · 2 · 3.'}
+              </p>
+            </div>
           </fieldset>
+
+          {/* ★ F1 2026-07-19: Extras (tendencias 2026) — fieldset NUEVO, todo opcional.
+              Con los toggles apagados el payload es idéntico al histórico.
+              ★ 2026-10-29: la plantilla base_regrueso no usa estos extras (sin LED,
+              espejo, cabideiro ni encimera); se ocultan para no agregar herrajes
+              que el motor no consume en esta topología. */}
+          {!isRegrueso && (<>
+          <fieldset className="space-y-4">
+            <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('extras_2026', 'Extras')}</legend>
+            <TOGGLE label={t('has_led', 'Iluminación LED')} name="hasLed" value={!!params.hasLed} onChange={setParam} />
+            {params.moduleType === 'standard' && (
+              <TOGGLE label={t('has_hanging_rod', 'Cabideiro (barra de colgar)')} name="hasHangingRod" value={!!params.hasHangingRod} onChange={setParam} />
+            )}
+            {params.hasDoors && !isDesk && (
+              <TOGGLE
+                label={t('mirror_door', 'Puerta con espejo')}
+                name="doorFinish"
+                value={params.doorFinish === 'mirror'}
+                onChange={(k, v) => setParam('doorFinish', v ? 'mirror' : null)}
+              />
+            )}
+            {/* ★ 2026-07-23: privacidad — travesaño de cierre sobre gavetas (solo si hay gavetas) */}
+            {params.numDrawers > 0 && (
+              <TOGGLE
+                label={t('drawer_privacy_panel', 'Travesaño de cierre sobre gavetas (privacidad)')}
+                name="drawerPrivacyPanel"
+                value={params.drawerPrivacyPanel !== false}
+                onChange={(k, v) => setParam('drawerPrivacyPanel', v)}
+              />
+            )}
+            {params.numDrawers > 0 && params.drawerPrivacyPanel !== false && (
+              <FIELD
+                label={t('drawer_rail_height', 'Alto del travesaño (mm)')}
+                name="drawerRailHeight"
+                value={params.drawerRailHeight || 50}
+                onChange={setParam}
+                type="number" min={50} max={300} step={5} suffix="mm"
+              />
+            )}
+            {params.numDrawers > 0 && (
+              <SELECT
+                label={t('drawer_front_style', 'Estilo de Frente / Puxador')}
+                name="drawerFrontStyle"
+                value={params.drawerFrontStyle || 'flat'}
+                onChange={(k, v) => setParam('drawerFrontStyle', v)}
+                options={[
+                  { value: 'flat', label: t('drawer_flat', 'Estándar (Tirador externo)') },
+                  { value: 'cava_cnc', label: t('drawer_cava_cnc', 'Cava Central CNC (Rebajo Router)') },
+                  { value: 'cava45', label: t('drawer_cava45', 'Cava Bisel 45°') },
+                  { value: 'internal', label: t('drawer_internal', 'Gaveta Interna (Embutida)') },
+                ]}
+              />
+            )}
+            {params.numDrawers > 0 && params.drawerFrontStyle === 'cava_cnc' && (
+              <div className="space-y-3 p-3 bg-primary/5 border border-primary/20 rounded-lg">
+                <FIELD
+                  label={t('cava_cnc_width', 'Ancho rebajo (mm)')}
+                  name="cavaCncWidth"
+                  value={params.cavaCncWidth || 140}
+                  onChange={setParam}
+                  type="number" min={80} max={250} step={10} suffix="mm"
+                />
+                <FIELD
+                  label={t('cava_cnc_depth', 'Profundidad rebajo (mm)')}
+                  name="cavaCncDepth"
+                  value={params.cavaCncDepth || 35}
+                  onChange={setParam}
+                  type="number" min={20} max={50} step={5} suffix="mm"
+                />
+              </div>
+            )}
+            {/* ★ ADITIVO 2026-10-13 — Sistema maestro de gavetas (Padrão Brasil) */}
+            {params.numDrawers > 0 && (
+              <div className="space-y-3 p-3 bg-surface-3/50 border border-white/10 rounded-lg animate-in fade-in duration-200">
+                <p className="text-[9px] font-black text-muted uppercase tracking-widest mb-2">
+                  {t('drawer_system_config', 'Configuración avanzada de gavetas')}
+                </p>
+                <SELECT
+                  label={t('drawer_stack_alignment', 'Alineación de pila')}
+                  name="drawerStackAlignment"
+                  value={params.drawerStackAlignment || 'auto'}
+                  onChange={(k, v) => setParam('drawerStackAlignment', v)}
+                  options={[
+                    { value: 'auto', label: t('drawer_align_auto', 'Automático por tipología') },
+                    { value: 'top', label: t('drawer_align_top', 'Superior (Cocina)') },
+                    { value: 'bottom', label: t('drawer_align_bottom', 'Inferior (Clóset)') },
+                  ]}
+                />
+                <SELECT
+                  label={t('drawer_distribution', 'Distribución de frentes')}
+                  name="drawerDistributionMode"
+                  value={params.drawerDistributionMode || 'equal'}
+                  onChange={(k, v) => setParam('drawerDistributionMode', v)}
+                  options={[
+                    { value: 'equal', label: t('drawer_dist_equal', 'Alturas iguales') },
+                    { value: 'custom', label: t('drawer_dist_custom', 'Alturas personalizadas') },
+                    { value: 'kitchen_standard', label: t('drawer_dist_kitchen', 'Estándar cocina (2 × 150 + resto)') },
+                    { value: 'closet_bottom', label: t('drawer_dist_closet', 'Estándar clóset (abajo)') },
+                  ]}
+                />
+                <SELECT
+                  label={t('drawer_bottom_style', 'Construcción de fondo')}
+                  name="drawerBottomStyle"
+                  value={params.drawerBottomStyle || 'grooved_6mm'}
+                  onChange={(k, v) => setParam('drawerBottomStyle', v)}
+                  options={[
+                    { value: 'grooved_6mm', label: t('drawer_bottom_grooved', 'Ranurado 6mm (estándar)') },
+                    { value: 'screwed_15mm', label: t('drawer_bottom_screwed', 'Atornillado 15mm (carga pesada)') },
+                  ]}
+                />
+              </div>
+            )}
+            {isBase && params.hasCountertop && (
+              <SELECT
+                label={t('countertop_material', 'Bancada / encimera')}
+                name="countertopMaterial"
+                value={params.countertopMaterial || 'external'}
+                onChange={(k, v) => setParam('countertopMaterial', v === 'external' ? null : v)}
+                options={[
+                  { value: 'external', label: t('countertop_external', 'Piedra/porcelanato (externa)') },
+                  { value: 'mdf',      label: t('countertop_mdf', 'MDF 25mm (incluida en cortes)') },
+                ]}
+              />
+            )}
+          </fieldset>
+          </>)}
+          </>)}
 
           {/* ── Dimensions ────────────────────────────────────────────────── */}
           <fieldset className="space-y-4">
             <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('external_dimensions')}</legend>
-            <div className="grid grid-cols-3 gap-3">
+            {/* ★ UX FIX 2026-07-23: sin este aviso, editar dimensiones con un módulo
+                seleccionado pero en modo "Creando nuevo" no modificaba el mueble y no
+                había feedback (parecía roto). Aditivo: NO cambia la lógica de estado. */}
+            {currentConfig && !editMode && (
+              <p className="text-[9px] leading-relaxed text-primary/90 font-semibold uppercase tracking-wide bg-primary/5 border border-primary/20 rounded-xl px-3 py-2">
+                {t('edit_mode_hint') || 'Estás en «Creando nuevo»: estos valores crearán un módulo nuevo. Para modificar el mueble seleccionado, activá «Editar módulo» más abajo.'}
+              </p>
+            )}
+            {isPanel ? (
+              <>
+                <div className="grid grid-cols-2 gap-3 [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
+                  <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
+                  <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
+                </div>
+                <TOGGLE
+                  label={t('panel_square', 'Cuadrado (W = H)')}
+                  name="panelSquare"
+                  value={panelSquare}
+                  onChange={(name, v) => setPanelSquare(v)}
+                />
+                <SELECT
+                  label={t('panel_edge_sides', 'Canto')}
+                  name="panelEdgeSides"
+                  value={params.panelEdgeSides ?? 0}
+                  onChange={setParam}
+                  options={[
+                    { value: 0, label: t('panel_edge_0', 'Sin canto (interno)') },
+                    { value: 1, label: t('panel_edge_1', '1 lado visto') },
+                    { value: 4, label: t('panel_edge_4', '4 lados (visto)') },
+                  ]}
+                />
+              </>
+            ) : (
+              <div className="grid grid-cols-3 gap-3 [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
               <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setDimParam} min={convert(300)} max={convert(3000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
               <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setDimParam} min={convert(300)} max={convert(2800)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
               <FIELD label={t('depth')}  name="depth"  value={convert(params.depth)}  onChange={setDimParam} min={convert(150)} max={convert(1000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
             </div>
-            {params.width < params.thickness * 2 + 50 && (
+            )}
+            {!isPanel && params.width < params.thickness * 2 + 50 && (
               <p className="text-[9px] text-error font-bold uppercase animate-pulse">
                 ⚠ {t('width_too_small')}
+              </p>
+            )}
+            {warnSpan && (
+              <p data-testid="warn-span" role="status" className="px-3 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-[11px] leading-snug text-amber-300">
+                {dimWarnText(warnSpan)}
+              </p>
+            )}
+            {warnHeight && (
+              <p data-testid="warn-height" role="status" className="px-3 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-[11px] leading-snug text-amber-300">
+                {dimWarnText(warnHeight)}
               </p>
             )}
           </fieldset>
 
           {/* ── Interior & Dividers ───────────────────────────────────────── */}
+          {!isPanel && !isRegrueso && (<>
           <fieldset className="space-y-4">
             <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('interior')}</legend>
             <div className="grid grid-cols-2 gap-4">
-              <FIELD label={t('fixed_shelves')} name="numShelves"  value={params.numShelves}  onChange={setParam} type="number" min={0} max={10} />
-              <FIELD label={t('num_dividers')}  name="numDividers" value={params.numDividers} onChange={setParam} type="number" min={0} max={10} />
-              <FIELD label={t('drawers')}        name="numDrawers"  value={params.numDrawers}  onChange={setParam} type="number" min={0} max={10} />
+              {/* ★ F1 2026-07-19: en desk se OCULTAN estantes/divisores (sin sentido en
+                  esa topología) — renderizado condicional, el estado no se toca. */}
+              {!isDesk && <FIELD label={t('fixed_shelves')} name="numShelves"  value={shelfBlock ? 0 : params.numShelves}  onChange={setParam} type="number" min={0} max={10}
+                  disabled={!!shelfBlock} describedBy={shelfBlock ? 'shelf-blocked-hint' : undefined} />}
+              {!isDesk && <FIELD label={t('num_dividers')}  name="numDividers" value={params.numDividers} onChange={setParam} type="number" min={0} max={10} />}
+              {!deskNoPedestal && <FIELD label={t('drawers')}        name="numDrawers"  value={params.numDrawers}  onChange={setParam} type="number" min={0} max={10} />}
             </div>
+
+            {shelfBlock && (
+              <p id="shelf-blocked-hint" role="status" aria-live="polite" data-testid="shelf-blocked-hint"
+                className="px-3 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-[11px] leading-snug text-amber-300">
+                ⚠ {t('shelf_blocked_drawers_full').replace('{n}', String(shelfBlock.drawers))}
+              </p>
+            )}
 
             {params.numDividers > 0 && (
               <div className="px-3 py-2 bg-primary/5 rounded-xl border border-primary/10 animate-in zoom-in-95 duration-200">
@@ -687,7 +988,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               </div>
             )}
 
-            {params.numDrawers > 0 && (
+            {params.numDrawers > 0 && !deskNoPedestal && (
               <div className="space-y-4 animate-in zoom-in-95 duration-200">
                 <FIELD
                   label={t('drawer_height')}
@@ -713,9 +1014,9 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                     </label>
                     <button
                       onClick={() => setParam('divideDrawers', !params.divideDrawers)}
-                      className={`w-10 h-5 rounded-full relative transition-all duration-300 ${params.divideDrawers ? 'bg-primary shadow-[0_0_10px_rgba(245,166,35,0.4)]' : 'bg-white/10'}`}
+                      className={`w-10 h-6 rounded-full relative transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0D0D] ${params.divideDrawers ? 'bg-primary shadow-[0_0_12px_rgba(245,166,35,0.4)]' : 'bg-surface-3'}`}
                     >
-                      <div className={`absolute top-1 w-3 h-3 rounded-full bg-black transition-all duration-300 ${params.divideDrawers ? 'right-1' : 'left-1'}`} />
+                      <span className={`absolute top-1 left-0 w-4 h-4 bg-white rounded-full transition-transform shadow-md ${params.divideDrawers ? 'translate-x-5' : 'translate-x-1'}`} />
                     </button>
                   </div>
 
@@ -749,29 +1050,88 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
           {/* ── Doors & Baseboard ─────────────────────────────────────────── */}
           <fieldset className="space-y-4">
             <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('doors_and_baseboard')}</legend>
-            <TOGGLE label={t('with_doors')} name="hasDoors" value={params.hasDoors} onChange={setParam} />
-            {params.hasDoors && (
+            {/* ★ F1 2026-07-19: puertas ocultas en desk (topología sin puertas) */}
+            {!isDesk && !isRegrueso && <TOGGLE label={t('with_doors')} name="hasDoors" value={params.hasDoors} onChange={setParam} />}
+            {params.hasDoors && !isDesk && (
               <div className="space-y-4 animate-in zoom-in-95 duration-200">
                 <div className="grid grid-cols-2 gap-4">
                   <FIELD label={t('num_doors')} name="numDoors" value={params.numDoors} onChange={setParam} type="number" min={1} max={4} />
-                  <SELECT
-                    label={t('handle_type')}
-                    name="handleType"
-                    value={params.handleType}
-                    onChange={setParam}
-                    options={[
-                      { value: 'standard', label: t('standard_handle') },
-                      { value: 'gola',     label: t('gola_handle') },
-                      { value: 'push',     label: t('push_handle') },
-                    ]}
-                  />
                 </div>
+                {isRegrueso ? (
+                  <p className="text-[10px] text-primary/80 font-semibold leading-relaxed bg-primary/5 border border-primary/10 rounded-xl px-3 py-2">
+                    {t('base_regrueso_doors_note', 'Puertas cava 45°: 3mm a los lados, 3mm abajo y 30mm arriba para el puxar. Sin tirador.')}
+                  </p>
+                ) : (
+                  <>
+                <SELECT
+                  label="Tipo de puerta"
+                  name="doorType"
+                  value={params.doorType || 'hinged'}
+                  onChange={setParam}
+                  options={[
+                    { value: 'hinged',  label: 'Sobrepuesta (Bisagra)' },
+                    { value: 'lift',    label: 'Elevable (pistón neumático)' },
+                    { value: 'sliding', label: 'Correr (Riel doble)' },
+                    { value: 'none',    label: 'Sin puerta' },
+                  ]}
+                />
+                
+                {params.doorType === 'sliding' && (
+                  <div className="space-y-3 pl-3 border-l-2 border-primary/30">
+                    <FIELD 
+                      label="Hojas de correr"
+                      name="slidingDoorSheets"
+                      value={params.slidingDoorSheets || 2}
+                      onChange={setParam}
+                      type="number"
+                      min={1}
+                      max={4}
+                    />
+                    <TOGGLE
+                      label="Puxador Cava 45° (CNC)"
+                      name="puxadorCava45"
+                      value={params.puxadorCava45 || false}
+                      onChange={setParam}
+                    />
+                    {params.puxadorCava45 && (
+                      <FIELD
+                        label="Altura Traviesa Respaldo"
+                        name="alturaTraviesaCava"
+                        value={params.alturaTraviesaCava || 50}
+                        onChange={setParam}
+                        type="number"
+                        min={20}
+                        max={200}
+                        suffix="mm"
+                      />
+                    )}
+                  </div>
+                )}
+                  </>
+                )}
               </div>
+            )}
+            {/* ★ F1 2026-07-19 (ux_ui_critic APROBADO como cofundador): handleType fuera del
+                guard hasDoors — un módulo solo-gavetas (desk, cómoda) también lleva tirador.
+                Mismo SELECT existente; solo cambia la condición de visibilidad + opción 'bar'. */}
+            {!isRegrueso && ((params.hasDoors && !isDesk) || (params.numDrawers > 0 && !deskNoPedestal)) && (
+              <SELECT
+                label={t('handle_type')}
+                name="handleType"
+                value={params.handleType}
+                onChange={setParam}
+                options={[
+                  { value: 'standard', label: t('standard_handle') },
+                  { value: 'gola',     label: t('gola_handle') },
+                  { value: 'push',     label: t('push_handle') },
+                  { value: 'bar',      label: t('bar_handle', 'Puxador barra') },
+                ]}
+              />
             )}
 
             {!isAereo && (
               <div className="animate-in fade-in duration-300">
-                <TOGGLE label={t('baseboard')} name="baseboard" value={params.baseboard} onChange={setParam} />
+                {!isRegrueso && <TOGGLE label={t('baseboard')} name="baseboard" value={params.baseboard} onChange={setParam} />}
                 {params.baseboard && (
                   <div className="mt-2 pl-4 border-l border-white/5">
                     <FIELD
@@ -788,6 +1148,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               </div>
             )}
           </fieldset>
+          </>)}
         </div>
       ) : (
         <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
@@ -813,7 +1174,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               const next = !editMode
               setEditMode(next)
               if (next && currentConfig) setParams(p => ({ ...p, ...currentConfig }))
-              if (!next) setParams({ ...DEFAULTS })
+              if (!next) { dirty.clear(); setParams({ ...DEFAULTS }) }
             }}
             className={`px-4 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${
               editMode
@@ -823,6 +1184,16 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
           >
             {editMode ? (t('exit_edit') || 'Salir edición') : (t('edit_module') || 'Editar módulo')}
           </button>
+        </div>
+      )}
+
+      {/* ★ 2026-12-27 — resumen de avisos justo antes de «Adicionar módulo». Solo aviso. */}
+      {dimWarnings.length > 0 && (
+        <div data-testid="dimension-warnings-summary" role="status" className="mb-4 px-3 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10">
+          <p className="text-[10px] font-black uppercase tracking-widest text-amber-300 mb-1">{t('dim_warn_summary')}</p>
+          <ul className="space-y-1 text-[11px] leading-snug text-amber-300">
+            {dimWarnings.map(w => <li key={w.code}>{dimWarnText(w)}</li>)}
+          </ul>
         </div>
       )}
 
@@ -837,7 +1208,8 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
         </button>
         <button
           onClick={handleSubmit}
-          disabled={loading || (mode === 'nl' && !nlText.trim()) || editMode}
+          disabled={loading || !!disabledReason || (mode === 'nl' && !nlText.trim()) || editMode || blocksByWarnings}
+          title={disabledReason || undefined}
           className="btn-primary flex-1 flex items-center justify-center gap-3 text-xs font-black uppercase tracking-[0.2em] h-14 shadow-2xl shadow-primary/20 hover:shadow-primary/40 transition-all active:scale-[0.98]"
           aria-busy={loading}
         >
@@ -847,6 +1219,10 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
           }
         </button>
       </div>
+      {/* ★ 2026-12-21: motivo visible cuando generar está bloqueado por conexión */}
+      {disabledReason && (
+        <p data-testid="generate-disabled-reason" className="mt-2 text-[11px] font-bold text-danger text-center" role="status">{disabledReason}</p>
+      )}
     </div>
   )
 }

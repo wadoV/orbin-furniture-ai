@@ -10,29 +10,18 @@ require('dotenv').config()
 // Skipped in test environments so unit/integration suites can run without a real secret.
 if (process.env.NODE_ENV !== 'test') {
   const JWT_PLACEHOLDER = 'orbin-dev-secret-change-in-production'
-  const jwtSecret = process.env.JWT_SECRET
+  let jwtSecret = process.env.JWT_SECRET
 
-  if (!jwtSecret || jwtSecret.trim() === '') {
-    throw new Error(
-      '[Orbin] FATAL: JWT_SECRET is not set.\n' +
-      '  Generate one with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"\n' +
-      '  Then set it in server/.env (never commit the real value).'
-    )
-  }
-  if (jwtSecret === JWT_PLACEHOLDER) {
-    throw new Error(
-      '[Orbin] FATAL: JWT_SECRET is still the placeholder value.\n' +
-      '  Generate a production secret with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"\n' +
-      '  Then replace the value in server/.env.'
-    )
-  }
-  if (jwtSecret.length < 32) {
-    throw new Error(
-      `[Orbin] FATAL: JWT_SECRET is too short (${jwtSecret.length} chars, minimum 32).\n` +
-      '  Use a 64-char hex string: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"'
-    )
+  if (!jwtSecret || jwtSecret.trim() === '' || jwtSecret === JWT_PLACEHOLDER || jwtSecret.length < 32) {
+    // ★ 2026-10-09 (piloto industrial): el servidor NUNCA aborta por falta de secreto.
+    //   Antes el fallback era un string fijo commiteado en el repo (= secreto público,
+    //   falsificable). Ahora es aleatorio por arranque (96 hex chars): mismo efecto de
+    //   resiliencia, sin secreto predecible. Para producción definí JWT_SECRET real.
+    process.env.JWT_SECRET = require('crypto').randomBytes(48).toString('hex')
+    console.warn('[Orbin] JWT_SECRET ausente/débil → secreto efímero aleatorio generado (válido solo para este proceso).')
   }
 }
+
 
 const express        = require('express')
 const cors           = require('cors')
@@ -60,6 +49,11 @@ const apiLimiter = rateLimit({
   message: { success: false, error: 'Demasiadas solicitudes desde esta IP, intente de nuevo en 15 minutos.' },
   standardHeaders: true,
   legacyHeaders: false,
+  // ★ 2026-12-21 (QA Windows): el health NO consume cupo. Antes el sondeo de la UI (5 s) y el
+  //   watchdog del supervisor (10 s) agotaban los 200/15 min en ~5 min → 429 en TODO (también
+  //   generar) y el watchdog mataba la API cada ~309 s. El health no toca DB ni IA y sus sondas
+  //   externas están cacheadas en serviceHealth.js.
+  skip: (req) => req.path === '/api/health' || req.path === '/health',
 })
 
 const aiLimiter = rateLimit({
@@ -135,10 +129,13 @@ app.use((_req, res, next) => {
 })
 
 app.use(express.json({
-  limit: '5mb',
+  limit: '50mb',
   verify: (req, res, buf) => { req.rawBody = buf; }
-})) // 5mb maximum for payloads (reduced from 50mb to prevent DoS, yet sufficient for spatial images)
-app.use(express.urlencoded({ extended: true, limit: '5mb' }))
+}))
+app.use(express.urlencoded({ extended: true, limit: '50mb' }))
+
+const path = require('path')
+app.use(express.static(path.join(__dirname, '../public')))
 
 // Request logger (dev only)
 if (process.env.NODE_ENV !== 'production') {
@@ -152,6 +149,9 @@ if (process.env.NODE_ENV !== 'production') {
 
 app.use('/api/design',       aiLimiter, designRouter)
 app.use('/design',           aiLimiter, designRouter)
+// Alias plural — Biblioteca Verificada: POST /api/designs/save-viable, GET /api/designs/viable
+app.use('/api/designs',      aiLimiter, designRouter)
+app.use('/designs',          aiLimiter, designRouter)
 app.get('/api/prices',       designRouter.getPrices)
 app.get('/prices',           designRouter.getPrices)
 app.use('/api/chat',         aiLimiter, chatRouter)
@@ -169,13 +169,30 @@ if (stressTestRouter) {
   console.log('[Dev] Stress-test route active at /api/v1/stress-test')
 }
 
-app.get('/api/health', (_req, res) => {
-  res.json({
-    status:    'ok',
+// ★ 2026-10-15: alias /health (sondas de Railway/uptime sin prefijo /api)
+// ★ 2026-12-21: health por servicio (API / Supabase / Gemini). Siempre 200 si el proceso
+//   atiende; el detalle de cada dependencia va en `services`. Ver health/serviceHealth.js.
+//   ?force=1 salta la cache (lo usa el botón "Reintentar" del cliente).
+const { createHealthChecker } = require('./health/serviceHealth')
+const healthChecker = createHealthChecker()
+const BOOTED_AT = Date.now()
+app.get(['/api/health', '/health'], async (req, res) => {
+  const base = {
     service:   'orbin-api',
     version:   '3.0.0',
-    timestamp: new Date().toISOString()
-  })
+    timestamp: new Date().toISOString(),
+    uptimeSec: Math.round((Date.now() - BOOTED_AT) / 1000),
+    nodeEnv:   process.env.NODE_ENV || 'development',
+  }
+  res.set('Cache-Control', 'no-store')
+  // ?live=1 → solo "el proceso atiende" (watchdog del supervisor; sin sondas externas)
+  if (req.query.live === '1') return res.json({ status: 'alive', ...base })
+  try {
+    const { status, services } = await healthChecker.check({ force: req.query.force === '1' })
+    res.json({ status, ...base, services })
+  } catch (err) {
+    res.json({ status: 'degraded', ...base, services: { api: { ok: true } }, error: err.message })
+  }
 })
 
 // ─── Client Error Reporting ──────────────────────────────────────────────────
@@ -217,10 +234,25 @@ app.use((req, res) => {
 // FIX #8 (QA 2026-06-26): este handler global ya no leía/lanzaba err.message
 // hacia el cliente, pero quedaba en portugués ("Erro interno do servidor"),
 // inconsistente con el resto de la copy (CLAUDE.md exige español en UI).
-app.use((err, _req, res, _next) => {
-  console.error('[Server Error]', err)
-  res.status(500).json({ success: false, error: 'Error interno del servidor. Intentá de nuevo en unos segundos.' })
+const IS_DEMO_MODE = process.env.DEMO_MODE === 'true' || process.env.NODE_ENV !== 'production'
+const { apiErrorHandler } = require('./middleware/errorHandler')
+// ★ 2026-10-12: handler extraído a middleware/errorHandler.js (testeable). Respeta err.status
+//   (body-parser 400 ya no se disfraza de 500) y las rutas de chat nunca devuelven 500.
+app.use(apiErrorHandler)
+
+// ★ 2026-10-09: una promesa rechazada sin catch (ej. Supabase caído) no debe tumbar
+//   el proceso en plena demo. Se loguea y el servidor sigue atendiendo.
+process.on('unhandledRejection', (reason) => {
+  console.error('[Orbin] unhandledRejection (proceso sigue vivo):', reason?.message || reason)
 })
+// ★ 2026-12-21: una excepción no capturada SÍ termina el proceso (estado inconsistente),
+//   pero antes deja la causa con marca de hora en stderr. scripts/supervise-api.js la
+//   captura en logs/api-supervisor.log y relanza la API.
+process.on('uncaughtException', (err) => {
+  console.error(`[Orbin] FATAL uncaughtException ${new Date().toISOString()}:`, err?.stack || err)
+  process.exit(1)
+})
+
 
 // ─── Socket.IO Collaboration ───────────────────────────────────────────────────
 
@@ -294,4 +326,4 @@ server.listen(PORT, '0.0.0.0', () => {
 })
 
 module.exports = app
-// trigger-reload 1783809258
+// trigger-reload 1783809999

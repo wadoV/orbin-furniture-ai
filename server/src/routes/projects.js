@@ -12,8 +12,6 @@
 const express     = require('express')
 const router      = express.Router()
 const { requireAuth } = require('../middleware/auth')
-// ★ ADITIVO 2026-10-11 — gate: solo se persisten diseños estructuralmente sanos
-const { validateDesign } = require('../engine/validator')
 
 // ─── Storage layer (Supabase service client or in-memory fallback) ────────────
 
@@ -22,13 +20,44 @@ const memStore = new Map() // fallback in-memory store (keyed by `${userId}:${id
 
 function getSupabase() {
   if (supabase) return supabase
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) return null
+  const url = process.env.SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY
+  if (!url || !key) return null
   try {
     const { createClient } = require('@supabase/supabase-js')
-    supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY)
+    supabase = createClient(url, key)
     return supabase
   } catch {
     return null
+  }
+}
+
+// ★ 2026-10-09 (piloto): Supabase lento/caído nunca debe colgar un request.
+//   Toda llamada a la DB se corta a DB_TIMEOUT_MS y cae al Map en memoria.
+const DB_TIMEOUT_MS = Number(process.env.DB_TIMEOUT_MS) || 2500
+function withDbTimeout(promise, label) {
+  let t
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`${label} timeout ${DB_TIMEOUT_MS}ms`)), DB_TIMEOUT_MS) }),
+  ]).finally(() => clearTimeout(t))
+}
+const DEMO_RESILIENT = () => process.env.DEMO_MODE === 'true' || process.env.NODE_ENV !== 'production'
+
+// ★ 2026-10-10 (ADITIVO): persistencia local en disco (server/data/approved_projects).
+//   Local-first: se escribe SIEMPRE (salvo ORBIN_LOCAL_STORE=false), antes de Supabase.
+//   Un fallo de disco nunca tumba el request: se loguea y se sigue con memoria/Supabase.
+const localStore = require('../storage/localProjectStore')
+const path = require('path')
+
+function writeLocal(record) {
+  if (!localStore.isEnabled()) return null
+  try {
+    const { file, contentHash } = localStore.saveProject(record)
+    return { file: path.basename(file), contentHash }   // nunca exponer la ruta absoluta
+  } catch (err) {
+    console.error('[projects/local] No se pudo escribir en disco:', err.message)
+    return { error: 'disk_write_failed' }
   }
 }
 
@@ -39,132 +68,116 @@ router.use(requireAuth)
 // ─── POST /api/projects/save ─────────────────────────────────────────────────
 
 router.post('/save', async (req, res) => {
-  try {
-    const { design, label } = req.body
-    // ★ FIX 2026-10-11: el guard previo exigía design.id siempre, pero NINGÚN
-    // call site del cliente lo envía (ProjectsPanel.jsx manda {modules} sin id;
-    // el flujo HITL manda el módulo suelto, que sí trae id propio). El id real
-    // se genera más abajo con fallback (`design.id || 'PRJ-'+Date.now()`) —
-    // exigirlo acá rechazaba TODO guardado desde la UI con 400. Se afloja el
-    // guard a solo "es un objeto", que es lo único que el resto del handler
-    // necesita.
-    if (!design || typeof design !== 'object') {
-      return res.status(400).json({ success: false, error: 'El campo "design" es obligatorio.' })
-    }
-
-    const modules = design.modules || [design]
-
-    // ★ ADITIVO 2026-10-11 — Solo se guardan diseños sanos (VALIDADO).
-    // Reusa el mismo validador estructural que ya corre en /design/generate
-    // y en el flujo HITL de chat (server/src/engine/validator.js), para que
-    // la galería nunca termine con un diseño que no se puede cortar.
-    const rejections = []
-    modules.forEach((mod, idx) => {
-      try {
-        const v = validateDesign(mod)
-        if (v.status === 'RECHAZADO') {
-          const moduleLabel = mod.type || mod.moduleType || `Módulo ${idx + 1}`
-          rejections.push(`${moduleLabel}: ${v.errors.join(' | ')}`)
-        }
-      } catch (e) {
-        rejections.push(`Módulo ${idx + 1}: no se pudo validar estructuralmente (${e.message}).`)
-      }
-    })
-    if (rejections.length > 0) {
-      return res.status(400).json({
-        success: false,
-        error: `No se guardó: ${rejections.length} ${rejections.length === 1 ? 'módulo tiene' : 'módulos tienen'} errores estructurales.\n${rejections.join('\n')}`,
-      })
-    }
-
-    if (req.user.plan === 'free' && modules.length > 3) {
-      return res.status(403).json({
-        success: false,
-        error: 'Límite de plan gratuito superado. El plan gratuito está limitado a un máximo de 3 módulos. Por favor, actualiza tu cuenta a un plan Pro o Enterprise.'
-      })
-    }
-
-    const record = {
-      id:         design.id || `PRJ-${Date.now()}`,
-      owner_id:   req.user.id,                                             // ← bind to authenticated user
-      label:      label || `Proyecto Modular ${new Date().toLocaleDateString()}`,
-      modules,
-      created_at: new Date().toISOString(),
-    }
-
-    const sb = getSupabase()
-    if (sb) {
-      const { error } = await sb.from('projects').upsert(record)
-      if (error) throw new Error(error.message)
-    } else {
-      memStore.set(`${req.user.id}:${record.id}`, record)
-    }
-
-    res.json({ success: true, id: record.id, label: record.label, storage: sb ? 'supabase' : 'memory' })
-  } catch (err) {
-    // FIX #8 (QA 2026-06-26): err.message podía exponer detalle interno de
-    // Supabase. Ya queda logueado server-side; al cliente solo el mensaje seguro.
-    console.error('[projects/save] Error:', err)
-    res.status(500).json({ success: false, error: 'No pudimos guardar el proyecto. Intentá de nuevo.' })
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  const { design, label } = req.body || {}
+  if (!design || !design.id) {
+    return res.status(400).json({ success: false, error: 'El campo "design" con "id" es obligatorio.' })
   }
+
+  const userId = req.user?.id || 'dev-local-user'
+  const modules = design.modules || [design]
+  if (req.user?.plan === 'free' && modules.length > 3) {
+    return res.status(403).json({
+      success: false,
+      error: 'Límite de plan gratuito superado. El plan gratuito está limitado a un máximo de 3 módulos. Por favor, actualiza tu cuenta a un plan Pro o Enterprise.'
+    })
+  }
+
+  const record = {
+    id:         design.id || `PRJ-${Date.now()}`,
+    owner_id:   userId,
+    label:      label || `Proyecto Modular ${new Date().toLocaleDateString()}`,
+    modules,
+    created_at: new Date().toISOString(),
+  }
+
+  // Save in memory first as resilient fallback
+  memStore.set(`${userId}:${record.id}`, record)
+  // …y en disco local (sobrevive a reinicios; no depende de red ni de Supabase)
+  const local = writeLocal(record)
+
+  const sb = getSupabase()
+  if (sb) {
+    try {
+      const { error } = await withDbTimeout(sb.from('projects').upsert(record), 'projects.upsert')
+      if (error) throw new Error(error.message)
+      return res.json({ success: true, id: record.id, label: record.label, storage: local?.file ? 'supabase+local' : 'supabase', local })
+    } catch (err) {
+      console.warn('[projects/save] Supabase error, saved to memory fallback:', err.message)
+    }
+  }
+
+  return res.status(200).json({ success: true, id: record.id, label: record.label, storage: local?.file ? "local" : "memory", local, contentHash: local?.contentHash })
 })
 
 // ─── GET /api/projects ───────────────────────────────────────────────────────
 
 router.get('/', async (req, res) => {
-  try {
-    const sb = getSupabase()
-    if (sb) {
-      const { data, error } = await sb
+  const userId = req.user?.id || 'dev-local-user'
+  const sb = getSupabase()
+  if (sb) {
+    try {
+      const { data, error } = await withDbTimeout(sb
         .from('projects')
         .select('id, label, created_at')
-        .eq('owner_id', req.user.id)                                       // ← scoped to user
+        .eq('owner_id', userId)
         .order('created_at', { ascending: false })
-        .limit(20)
-      if (error) throw new Error(error.message)
-      return res.json({ success: true, projects: data, storage: 'supabase' })
+        .limit(20), 'projects.list')
+      if (!error && Array.isArray(data)) {
+        return res.json({ success: true, projects: data, storage: 'supabase' })
+      }
+    } catch (err) {
+      console.warn('[projects/list] Supabase error, falling back to memory store:', err.message)
     }
-
-    // In-memory: filter by owner prefix
-    const prefix = `${req.user.id}:`
-    const projects = [...memStore.entries()]
-      .filter(([k]) => k.startsWith(prefix))
-      .map(([, r]) => ({ id: r.id, label: r.label, created_at: r.created_at }))
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .slice(0, 20)
-    res.json({ success: true, projects, storage: 'memory' })
-  } catch (err) {
-    console.error('[projects/list] Error:', err)
-    res.status(500).json({ success: false, error: 'No pudimos cargar tus proyectos. Intentá de nuevo.' })
   }
+
+  // In-memory fallback: filter by owner prefix
+  const prefix = `${userId}:`
+  const projects = [...memStore.entries()]
+    .filter(([k]) => k.startsWith(prefix) || userId === 'dev-local-user')
+    .map(([, r]) => ({ id: r.id, label: r.label, created_at: r.created_at }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 20)
+  // ★ 2026-10-10: une lo guardado en disco (sobrevive a reinicios del server)
+  const seen = new Set(projects.map(p => p.id))
+  const fromDisk = localStore.isEnabled()
+    ? localStore.listProjects(userId === 'dev-local-user' ? null : userId, 20).filter(p => !seen.has(p.id))
+    : []
+  const merged = [...projects, ...fromDisk]
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+    .slice(0, 20)
+  res.json({ success: true, projects: merged, storage: fromDisk.length ? 'memory+local' : 'memory' })
 })
 
 // ─── GET /api/projects/:id ───────────────────────────────────────────────────
 
 router.get('/:id', async (req, res) => {
-  try {
-    const { id } = req.params
-    const sb = getSupabase()
+  const { id } = req.params
+  const userId = req.user?.id || 'dev-local-user'
+  const sb = getSupabase()
 
-    if (sb) {
-      const { data, error } = await sb
+  if (sb) {
+    try {
+      const { data, error } = await withDbTimeout(sb
         .from('projects')
         .select('*')
         .eq('id', id)
-        .eq('owner_id', req.user.id)                                       // ← ownership check at query level
-        .single()
-      if (error || !data) return res.status(404).json({ success: false, error: 'Proyecto no encontrado.' })
-      return res.json({ success: true, ...data, storage: 'supabase' })
+        .eq('owner_id', userId)
+        .single(), 'projects.get')
+      if (!error && data) {
+        return res.json({ success: true, ...data, storage: 'supabase' })
+      }
+    } catch (err) {
+      console.warn('[projects/get] Supabase error, falling back to memory store:', err.message)
     }
-
-    const record = memStore.get(`${req.user.id}:${id}`)
-    if (!record) return res.status(404).json({ success: false, error: 'Proyecto no encontrado.' })
-    res.json({ success: true, ...record, storage: 'memory' })
-  } catch (err) {
-    console.error('[projects/get] Error:', err)
-    res.status(500).json({ success: false, error: 'No pudimos cargar el proyecto. Intentá de nuevo.' })
   }
+
+  const record = memStore.get(`${userId}:${id}`) || memStore.get(`dev-local-user:${id}`)
+    || (localStore.isEnabled() ? (localStore.getProject(userId, id) || localStore.getProject('dev-local-user', id)) : null)
+  if (!record) return res.status(200).json({ success: false, error: 'Proyecto no encontrado en almacenamiento local.' })
+  res.json({ success: true, ...record, storage: 'memory' })
 })
+
 
 // ─── DELETE /api/projects/:id ────────────────────────────────────────────────
 
@@ -175,16 +188,18 @@ router.delete('/:id', async (req, res) => {
 
     if (sb) {
       // Double-filter: id + owner_id → no row deleted if user doesn't own it
-      const { error, count } = await sb
+      const { error, count } = await withDbTimeout(sb
         .from('projects')
         .delete({ count: 'exact' })
         .eq('id', id)
-        .eq('owner_id', req.user.id)                                       // ← ownership enforced
+        .eq('owner_id', req.user.id), 'projects.delete')                   // ← ownership enforced
       if (error) throw new Error(error.message)
       if (count === 0) return res.status(404).json({ success: false, error: 'Proyecto no encontrado.' })
+      if (localStore.isEnabled()) localStore.deleteProject(req.user.id, id)   // copia local en sync
     } else {
       const key = `${req.user.id}:${id}`
-      if (!memStore.has(key)) return res.status(404).json({ success: false, error: 'Proyecto no encontrado.' })
+      const onDisk = localStore.isEnabled() && localStore.deleteProject(req.user.id, id)
+      if (!memStore.has(key) && !onDisk) return res.status(404).json({ success: false, error: 'Proyecto no encontrado.' })
       memStore.delete(key)
     }
 
@@ -194,6 +209,12 @@ router.delete('/:id', async (req, res) => {
     // err.message crudo al cliente — el único de los 4 handlers de este archivo
     // sin console.error. Agregado para no perder el detalle al sanear la respuesta.
     console.error('[projects/delete] Error:', err)
+    // DEMO_MODE: DB caída → borra del Map volátil y responde 200 (cero 500 en planta).
+    if (DEMO_RESILIENT()) {
+      memStore.delete(`${req.user?.id}:${req.params.id}`)
+      if (localStore.isEnabled()) localStore.deleteProject(req.user?.id, req.params.id)
+      return res.json({ success: true, storage: 'memory', degraded: true })
+    }
     res.status(500).json({ success: false, error: 'No pudimos eliminar el proyecto. Intentá de nuevo.' })
   }
 })

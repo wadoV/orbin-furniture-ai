@@ -19,6 +19,9 @@ import { MATERIALS_DB, HARDWARE_COSTS, getMaterialById } from '../data/materials
 // ─── LIVE PRICES STATE & FETCHING ────────────────────────────────
 let LIVE_PRICES = null
 let LAST_UPDATED = null
+// ★ 2026-12-27 (Tarea 6 · B): la tabla de precios se resuelve UNA vez (éxito o fallo). Hasta entonces la UI
+//   muestra «calculando» y no un número con la tabla de respaldo que segundos después cambia (oscilación).
+let PRICES_SETTLED = false
 
 const fetchLivePrices = async () => {
   try {
@@ -59,7 +62,17 @@ const fetchLivePrices = async () => {
     }
   } catch (err) {
     console.warn('[PricingEngine] Dynamic prices failed to load, falling back silently:', err.message)
+  } finally {
+    PRICES_SETTLED = true
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('live-prices-settled'))
+    }
   }
+}
+
+/** ¿La tabla de precios ya quedó resuelta (en vivo o respaldo)? */
+export function arePricesSettled() {
+  return PRICES_SETTLED
 }
 
 // Start price loading immediately on module import
@@ -129,6 +142,12 @@ const MODULE_HARDWARE_PROFILE = {
 
   // ─ DEFAULT (módulo desconocido) ───────────────────────
   'DEFAULT':                   { doors: 1, drawers: 0, shelves: 2, handles: 1 },
+  // ★ ADITIVO F2 2026-10-29 — panel plano suelto: cero herrajes. Sin esta entrada
+  //   caía en DEFAULT y cotizaba 1 puerta + 2 repisas + 1 tirador inexistentes.
+  'PANEL':                     { doors: 0, drawers: 0, shelves: 0, handles: 0 },
+  // ★ ADITIVO 2026-10-29 — base con regrueso: 4 puertas cava 45, sin tiradores
+  //   (puxar manual) y sin repisas. Las bisagras sí se cotizan.
+  'BASE_REGRUESO':             { doors: 4, drawers: 0, shelves: 0, handles: 0 },
 }
 
 /**
@@ -159,12 +178,31 @@ function calcPanelAreaM2(cfg) {
   const H = (cfg.height || 720) / 1000
   const D = (cfg.depth  || 580) / 1000
 
+  // ★ ADITIVO F2 2026-10-29 — un panel plano suelto es UNA cara de MDF.
+  //   Sin este branch se facturaba como carcasa (2 laterales + techo + base +
+  //   fondo), es decir ~3-4× el área real.
+  if (cfg.moduleType === 'panel') return W * H
+
   const sides    = 2 * (H * D)           // 2 laterales
   const topBase  = 2 * (W * D)           // techo + base
   const back     = W * H                 // fondo
   const dividers = (cfg.dividers || 0) * (H * D)
 
   return sides + topBase + back + dividers
+}
+
+/**
+ * Área real de las piezas de una topología que no sigue la fórmula de carcasa
+ * (p. ej. base_regrueso: tampo de 2 capas, regrueso lateral, zócalo, etc.).
+ * Usa el despiece como fuente autoritativa — es lo que se corta.
+ */
+function calcPiecesAreaM2(pieces = []) {
+  if (!Array.isArray(pieces) || pieces.length === 0) return 0
+  return pieces.reduce((sum, p) => {
+    const w = Number(p.width) || 0
+    const h = Number(p.height) || 0
+    return sum + (w * h) / 1e6
+  }, 0)
 }
 
 /**
@@ -207,8 +245,12 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
     const material   = getMaterialById(materialId)
     const costPerM2  = getMaterialCostPerM2(material)
 
-    // 1. m² de paneles estructurales
-    const panelM2      = calcPanelAreaM2(cfg)
+    // 1. m² de paneles estructurales.
+    // ★ ADITIVO 2026-10-29 — base_regrueso no sigue la fórmula de carcasa:
+    //   se cotiza el área REAL del despiece (tampo 2 capas, regrueso, zócalo…).
+    const panelM2 = (cfg.moduleType === 'base_regrueso' && Array.isArray(mod.pieces) && mod.pieces.length)
+      ? calcPiecesAreaM2(mod.pieces)
+      : calcPanelAreaM2(cfg)
     const panelCost    = panelM2 * costPerM2
 
     // Acumula por material
@@ -231,10 +273,20 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
       'DEFAULT'
     )
     const profile = getHardwareProfile(moduleType)
+    // ★ ADITIVO 2026-10-29 — en base_regrueso el número de hojas es variable
+    //   (1–4); el perfil fijo de 4 mentiría si el usuario cambia numDoors.
+    const doorCount = cfg.moduleType === 'base_regrueso'
+      ? Math.max(1, Math.min(4, Number(cfg.numDoors) || 4))
+      : profile.doors
 
-    totalHinges       += profile.doors * 2        // 2 bisagras por puerta
+    // ★ 2026-12-27 (Tarea 6 · B): herrajes coherentes con el diseño. El perfil por tipo de módulo sigue
+    //   siendo la fuente de las cantidades (decisión de catálogo, sin cambiar), pero un módulo que declara
+    //   NO tener puertas no cobra bisagras, y sin puertas ni gavetas no cobra manijas/tiradores.
+    const noDoors   = cfg.hasDoors === false || (cfg.numDoors !== undefined && cfg.numDoors !== null && Number(cfg.numDoors) === 0)
+    const noDrawers = cfg.numDrawers !== undefined && cfg.numDrawers !== null && Number(cfg.numDrawers) === 0
+    totalHinges       += noDoors ? 0 : doorCount * 2   // 2 bisagras por puerta
     totalDrawerSlides += profile.drawers           // 1 par de correderas por cajón
-    totalHandles      += profile.handles
+    totalHandles      += (noDoors && noDrawers) ? 0 : profile.handles
     totalShelves      += profile.shelves
 
     // 3. Encimera
@@ -257,13 +309,21 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
   const hardwareCost     = hingesCost + slidesCost + handlesCost + shelfPinsCost + countertopCost
 
   // ─── SUBTOTAL + OVERHEAD ─────────────────────────────────────
-  const subtotal        = materialCost + hardwareCost + totalLaborCost
-  const overheadCost    = subtotal * OVERHEAD_RATE
-  const costBase        = subtotal + overheadCost
+  // ★ 2026-12-27 (Tarea 6 · B) — REGLA DE REDONDEO: cada componente se redondea a CENTAVOS una sola vez y
+  //   los totales se suman desde esos centavos, así el desglose cuadra exacto:
+  //     materiales + herrajes + mano de obra = subtotal · subtotal + overhead = costo base
+  //     costo base + margen = precio final.  (Antes la UI rotulaba «Costo base» al subtotal sin overhead.)
+  // materiales: suma de las filas YA redondeadas (así cuadra con lo que lista el desglose por material)
+  const materialC  = round2(Object.values(materialMap).reduce((sum, m) => sum + round2(m.cost), 0))
+  const hardwareC  = round2(hardwareCost)
+  const laborC     = round2(totalLaborCost)
+  const subtotal   = round2(materialC + hardwareC + laborC)
+  const overheadCost = round2((materialCost + hardwareCost + totalLaborCost) * OVERHEAD_RATE)
+  const costBase   = round2(subtotal + overheadCost)
 
   // ─── PRECIO FINAL CON MARGEN ─────────────────────────────────
-  const finalPrice      = costBase / (1 - margin)
-  const marginAmount    = finalPrice - costBase
+  const finalPrice   = round2(costBase / (1 - margin))
+  const marginAmount = round2(finalPrice - costBase)
 
   return {
     // ── Detalle de materiales ──────────────────────────────────
@@ -275,6 +335,7 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
       cost:      round2(m.cost),
     })),
     totalMaterialM2:   round2(Object.values(materialMap).reduce((s, m) => s + m.m2, 0)),
+    materialTotal:     materialC,
 
     // ── Herrajes ──────────────────────────────────────────────
     hardware: {
@@ -283,16 +344,17 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
       handles:      { qty: totalHandles,                 unit: 'un',  cost: round2(handlesCost)  },
       shelfPins:    { qty: totalShelves * 4,             unit: 'un',  cost: round2(shelfPinsCost)},
       countertop:   { m2:  round2(totalCountertopM2),   unit: 'm²',  cost: round2(countertopCost)},
-      total:        round2(hardwareCost),
+      total:        hardwareC,
     },
 
     // ── Costos finales ────────────────────────────────────────
-    labor:        round2(totalLaborCost),
-    overhead:     round2(overheadCost),
-    subtotal:     round2(subtotal),
+    labor:        laborC,
+    overhead:     overheadCost,
+    subtotal:     subtotal,
+    costBase:     costBase,
     marginRate:   margin,
-    marginAmount: round2(marginAmount),
-    finalPrice:   round2(finalPrice),
+    marginAmount: marginAmount,
+    finalPrice:   finalPrice,
 
     // ── Meta ──────────────────────────────────────────────────
     moduleCount: modules.filter(m => m && m.configuration).length,
@@ -310,6 +372,8 @@ function createEmptyQuote() {
     labor:           0,
     overhead:        0,
     subtotal:        0,
+    costBase:        0,
+    materialTotal:   0,
     marginRate:      MARGIN_RATE,
     marginAmount:    0,
     finalPrice:      0,
@@ -324,4 +388,4 @@ function round2(n) {
 }
 
 // ─── EXPORTS ─────────────────────────────────────────────────────
-export { MARGIN_RATE, OVERHEAD_RATE, MODULE_HARDWARE_PROFILE, HARDWARE_MATRIX }
+export { MARGIN_RATE, OVERHEAD_RATE, MODULE_HARDWARE_PROFILE, HARDWARE_MATRIX, calcPiecesAreaM2 }

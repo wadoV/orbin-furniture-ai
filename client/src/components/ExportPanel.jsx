@@ -10,15 +10,16 @@
  */
 
 import { useState } from 'react'
-import { jsPDF } from 'jspdf'
+import { jsPDF, AcroFormTextField } from 'jspdf'
 import {
   Download, FileType, Box, Cpu, Scissors, Loader2, Check,
   AlertCircle, FileSpreadsheet, Lock, Crown, Ruler, Tag as TagIcon
 } from 'lucide-react'
-import { exportDesign, nestPieces, downloadBlob } from '../engine/exportAdapters.js'
-import { drawElevation } from '../engine/planRenderer.js'
+import { exportDesign, nestPieces, downloadBlob, extractPieces } from '../engine/exportAdapters.js'
+import { drawElevation, elevationBox } from '../engine/planRenderer.js'
 import { generateFactoryCutlist } from '../engine/CutlistGenerator.js'
-import { generateModulePlanSVG, generateConjuntoPlanSVG } from '../engine/planGenerator.js'
+import { generateModulePlanSVG, generateConjuntoPlanSVG, generateCutlistSheetsSVG, CAJETIN_FIELDS, PLAN_VIEWBOX } from '../engine/planGenerator.js'
+import { localizePieceName } from '../engine/pieceNames.js'
 import { usePreferences } from '../context/PreferencesContext.jsx'
 import { useUser } from '../context/UserContext.jsx'
 import { trackEvent, EVENTS } from '../lib/analytics.js'
@@ -64,72 +65,57 @@ function pieceAbbr(name, t) {
   return name.slice(0, 3).toUpperCase()
 }
 
-// Extract pieces from modules for label generation
-function extractPieces(modules) {
-  const pieces = []
-  modules.forEach((mod, modIdx) => {
-    const cfg = mod.configuration || mod
-    if (!cfg) return
-    const W = cfg.width||600, H = cfg.height||720, D = cfg.depth||580
-    const T = cfg.thickness||18, BT = cfg.backThickness||6
-    const modId = mod.id || `MOD${String(modIdx+1).padStart(2,'0')}`
-    const mat = cfg.materialId || 'MDF'
-    const push = (name, w, h, type) =>
-      pieces.push({ modId, name, w, h, t: T, material: mat, type, L1:'', L2:'', A1:'', A2:'' })
-
-    push('Lateral Esq', D, H, 'structural')
-    push('Lateral Dir', D, H, 'structural')
-    push('Base Interna', W-2*T, D, 'structural')
-    push('Tampo Interno', W-2*T, D, 'structural')
-    push('Fundo', W, H, 'back'); pieces[pieces.length-1].t = BT
-
-    const shelves = cfg.shelfCount || cfg.numShelves || 0
-    for (let s=0; s<shelves; s++) push(`Prateleira ${s+1}`, W-2*T, D-20, 'shelf')
-
-    const drawers = cfg.drawerCount || cfg.numDrawers || 0
-    const dh = cfg.drawerHeight || 150
-    for (let d=0; d<drawers; d++) {
-      push(`Frente Gaveta ${d+1}`, W-2*T-6, dh, 'drawer_front')
-      push(`Caixa Gaveta ${d+1}`, W-2*T-26, D-50, 'drawer_box')
-    }
-
-    if (cfg.hasDoors) {
-      const nd = cfg.numDoors || 2
-      for (let d=0; d<nd; d++) push(`Porta ${d+1}`, (W/nd)-2, H-4, 'door')
-    }
-    if (cfg.baseboard) push('Rodape', W, cfg.baseboardHeight||100, 'baseboard')
-    if (cfg.hasCountertop) push('Tampo', W+40, D+40, 'countertop')
-  })
-
-  // Apply edgebanding rules
-  return pieces.map(p => {
-    let L1='', L2='', A1='', A2=''
-    if (p.type==='door'||p.type==='drawer_front') { L1='1mm'; L2='1mm'; A1='1mm'; A2='1mm' }
-    else if (p.type==='structural'||p.type==='shelf') { L1='1mm' }
-    else if (p.type==='drawer_box') { L1='1mm' }
-    else if (p.type==='baseboard') { L1='1mm'; L2='1mm' }
-    return { ...p, L1, L2, A1, A2 }
-  })
-}
+// ── Piece extraction lives in exportAdapters.js (single source of truth) ───────
+// ★ 2026-10-29: this file used to keep its own copy that ALWAYS built a generic
+//   carcass, ignoring `mod.pieces`. For `base_regrueso` that emitted fake sides,
+//   base, top and doors into the CSV, thermal labels and nesting. The shared
+//   `extractPieces` uses the engine despiece when present and falls back to the
+//   generic carcass for legacy modules only.
 
 // ── PLANO EJECUTIVO 2D ─────────────────────────────────────────────────────────
 async function generatePlanoPDF({ modules, captureWireframe, user, lang, t, companySettings }) {
+  // ★ 2026-07-26: misma normalización que planGenerator.normLang (acepta minúsculas y
+  //   prefijo de locale, fallback PT = default real de la app). Antes este plano caía a
+  //   ES y el de montaje a PT → con un `lang` inválido los DOS PDF del mismo proyecto
+  //   salían en idiomas distintos. Para 'ES'|'PT'|'EN' no cambia nada.
+  const L = (() => {
+    const k = String(lang || '').trim().toUpperCase().split(/[-_]/)[0]
+    return ['ES','PT','EN'].includes(k) ? k : 'PT'
+  })()
+  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' })
+  const company = companySettings?.name || user?.company_name || user?.name || 'Orbin AI'
+  // ★ REDISEÑO 2026-07-23: UN PLANO COMPLETO POR MÓDULO. Antes solo modules[0]
+  //   tenía cajetín/cotas/título; los módulos extra recibían una página pelada con
+  //   solo el alzado (sin identificación ni cotas). Ahora se dibuja la página íntegra
+  //   por cada módulo, con SUS datos (id, tipo, dimensiones, escala) y "Hoja i/N".
+  const list = (modules && modules.length) ? modules : [{}]
+  list.forEach((mod, i) => {
+    if (i > 0) doc.addPage()
+    drawExecutivePage(doc, mod, { L, lang, company, companySettings, index: i, total: list.length })
+  })
+
+  const firstId = (list[0] && (list[0].id || list[0].name)) || 'MOD-001'
+  const fileTag = list.length > 1 ? `proyecto-${list.length}mod` : firstId
+  const blob = doc.output('blob')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = `plano-ejecutivo-${fileTag}-${Date.now()}.pdf`
+  a.click()
+}
+
+// ── Una PÁGINA de plano ejecutivo, completa, para UN módulo ──────────────────────
+function drawExecutivePage(doc, mod, { L, lang, company, companySettings, index = 0, total = 1 }) {
   const titles = {
     PT: 'PLANO EXECUTIVO', ES: 'PLANO EJECUTIVO', EN: 'EXECUTIVE PLAN'
   }
-  const L = ['PT','ES','EN'].includes(lang) ? lang : 'ES'
-  
   // Clean design margins: 10mm
   const MARGIN = 10
   const A4_W = 297
   const A4_H = 210
   const ROT_W = 50 // Cuadro de rotulación (50mm width)
   const ROT_X = A4_W - MARGIN - ROT_W // 237mm
-  
-  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' })
-  const mod = modules[0] || {}
+
   const dims = getModuleDims(mod)
-  const company = companySettings?.name || user?.company_name || user?.name || 'Orbin AI'
   const modId = mod.id || mod.name || 'MOD-001'
   const dimStr = dims.W ? `${dims.W} × ${dims.H} × ${dims.D} mm` : 'N/D'
 
@@ -157,18 +143,34 @@ async function generatePlanoPDF({ modules, captureWireframe, user, lang, t, comp
   // Draw text inside each block
   doc.setFont('helvetica', 'normal')
   
+  // ★ i18n 2026-07-23: labels del cajetín traducidos (antes hardcodeados en ES →
+  //   el plano ejecutivo no cambiaba de idioma al cambiar el selector de la app).
+  const LBL = {
+    ES: { proyecto: 'PROYECTO', empresa: 'EMPRESA', componente: 'COMPONENTE', dimensiones: 'DIMENSIONES', fecha: 'FECHA', escala: 'ESCALA' },
+    PT: { proyecto: 'PROJETO', empresa: 'EMPRESA', componente: 'COMPONENTE', dimensiones: 'DIMENSÕES', fecha: 'DATA', escala: 'ESCALA' },
+    EN: { proyecto: 'PROJECT', empresa: 'COMPANY', componente: 'COMPONENT', dimensiones: 'DIMENSIONS', fecha: 'DATE', escala: 'SCALE' },
+  }[L] || {}
+
   // Block 1: Header/Title (20mm height)
   doc.setFontSize(10)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(30, 30, 30)
-  doc.text(titles[L], ROT_X + ROT_W / 2, MARGIN + 12, { align: 'center' })
+  doc.text(titles[L], ROT_X + ROT_W / 2, MARGIN + 11, { align: 'center' })
+  // ★ Indicador de hoja cuando el proyecto tiene varios módulos (plano por módulo)
+  if (total > 1) {
+    const sheet = { PT: 'Folha', ES: 'Hoja', EN: 'Sheet' }[L] || 'Hoja'
+    doc.setFontSize(6)
+    doc.setFont('helvetica', 'normal')
+    doc.setTextColor(120, 120, 120)
+    doc.text(`${sheet} ${index + 1}/${total}`, ROT_X + ROT_W / 2, MARGIN + 16, { align: 'center' })
+  }
 
   // Block 2: PROYECTO (25mm height)
   let y = MARGIN + 20
   doc.setFontSize(6)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(100, 100, 100)
-  doc.text('PROYECTO', ROT_X + 4, y + 6)
+  doc.text(LBL.proyecto, ROT_X + 4, y + 6)
   doc.setFontSize(8)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(30, 30, 30)
@@ -179,7 +181,7 @@ async function generatePlanoPDF({ modules, captureWireframe, user, lang, t, comp
   doc.setFontSize(6)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(100, 100, 100)
-  doc.text('EMPRESA', ROT_X + 4, y + 5)
+  doc.text(LBL.empresa, ROT_X + 4, y + 5)
   doc.setFontSize(8)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(30, 30, 30)
@@ -203,7 +205,7 @@ async function generatePlanoPDF({ modules, captureWireframe, user, lang, t, comp
   doc.setFontSize(6)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(100, 100, 100)
-  doc.text('COMPONENTE', ROT_X + 4, y + 6)
+  doc.text(LBL.componente, ROT_X + 4, y + 6)
   doc.setFontSize(8)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(30, 30, 30)
@@ -215,7 +217,7 @@ async function generatePlanoPDF({ modules, captureWireframe, user, lang, t, comp
   doc.setFontSize(6)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(100, 100, 100)
-  doc.text('DIMENSIONES', ROT_X + 4, y + 6)
+  doc.text(LBL.dimensiones, ROT_X + 4, y + 6)
   doc.setFontSize(8)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(30, 30, 30)
@@ -234,7 +236,9 @@ async function generatePlanoPDF({ modules, captureWireframe, user, lang, t, comp
     modulePaperH = imgH * 0.85
     modulePaperW = modulePaperH * modAspect
   }
-  const scaleFactor = dims.W / modulePaperW
+  // Escala REAL del alzado (misma fuente que el dibujo y las cotas), no la del
+  // marco recalculado: antes el rótulo "E 1:N" no correspondía al dibujo impreso.
+  const scaleFactor = 1 / elevationBox(mod, 0, 0, imgW, imgH).scale
   const scaleText = `E 1:${Math.round(scaleFactor)}`
 
   // Block 6: FECHA & ESCALA (25mm height)
@@ -242,8 +246,8 @@ async function generatePlanoPDF({ modules, captureWireframe, user, lang, t, comp
   doc.setFontSize(6)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(100, 100, 100)
-  doc.text('FECHA', ROT_X + 4, y + 6)
-  doc.text('ESCALA', ROT_X + ROT_W / 2 + 4, y + 6)
+  doc.text(LBL.fecha, ROT_X + 4, y + 6)
+  doc.text(LBL.escala, ROT_X + ROT_W / 2 + 4, y + 6)
   doc.setFontSize(7.5)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(30, 30, 30)
@@ -270,23 +274,31 @@ async function generatePlanoPDF({ modules, captureWireframe, user, lang, t, comp
   const imgY = MARGIN + (A4_H - 2 * MARGIN - imgH) / 2
 
   // Alzado técnico 2D (reemplaza el screenshot del wireframe)
-  drawElevation(doc, mod, imgX, imgY, imgW, imgH)
-
-  // MULTI-MÓDULO: tras dibujar el módulo 0, si modules.length > 1, añade una página por cada módulo extra con su propio alzado
-  if (modules.length > 1) {
-    for (let i = 1; i < modules.length; i++) {
-      doc.addPage()
-      drawElevation(doc, modules[i], imgX, imgY, imgW, imgH)
-    }
-  }
+  // overallDims:false → las cotas generales de ancho/alto las dibuja ESTE plano más
+  // abajo con su propio estilo de flechas. Dejarlas también en drawElevation producía
+  // el duplicado "600" + "600 mm" y "720" + "720 mm" sobre el mismo dibujo.
+  // ★ 2026-07-26: usa L (normalizado), no el `lang` crudo — con 'pt-BR' el cajetín salía
+  //   en un idioma y este título en otro.
+  const elevTitle = L === 'PT' ? 'Alçado frontal' : L === 'EN' ? 'Front elevation' : 'Alzado frontal'
+  // Niveles de cota del lado derecho (convención de dibujo técnico: cada sistema
+  // en su propia línea, nunca a 2mm uno de otro):
+  //   nivel 1 → +10mm : cadena interna de alturas (la dibuja drawElevation)
+  //   nivel 2 → +26mm : altura del rodapié (la dibuja este plano, más abajo)
+  const DIM_L1 = 10, DIM_L2 = 26
+  const elevOpts = { overallDims: false, title: elevTitle, internalDimOffset: DIM_L1 }
+  const elevBox = drawElevation(doc, mod, imgX, imgY, imgW, imgH, elevOpts)
 
   // ── LINES OF COTA (DIMENSIONING SYSTEM) ──────────────────────────────────────
-  const centerX = imgX + imgW / 2
-  const centerY = imgY + imgH / 2
-  const xMin = centerX - modulePaperW / 2
-  const xMax = centerX + modulePaperW / 2
-  const yMin = centerY - modulePaperH / 2
-  const yMax = centerY + modulePaperH / 2
+  // La caja viene de drawElevation (fuente única). Antes se recalculaba aquí con
+  // modulePaperW/H = img*0.85, que NO coincide con la escala real del dibujo
+  // (pad de 20mm): el marco salía ~20% mayor, las cotas cruzaban el mueble y la
+  // cota del rodapié caía por debajo del zócalo.
+  const xMin = elevBox.x
+  const xMax = elevBox.x + elevBox.w
+  const yMin = elevBox.y
+  const yMax = elevBox.y + elevBox.h
+  const centerX = xMin + elevBox.w / 2
+  const centerY = yMin + elevBox.h / 2
 
   doc.setDrawColor(40, 40, 40)
   doc.setLineWidth(0.2) // Thin cota lines
@@ -307,41 +319,27 @@ async function generatePlanoPDF({ modules, captureWireframe, user, lang, t, comp
   doc.setTextColor(30, 30, 30)
   doc.text(`${dims.W} mm`, centerX, cotaY - 2.5, { align: 'center' })
 
-  // 2. Vertical Izquierda: Height (H)
-  const cotaX = xMin - 10
-  doc.line(cotaX, yMin, cotaX, yMax)
-  // Top extension line
-  doc.line(xMin - 3, yMin, cotaX - 2, yMin)
-  // Bottom extension line
-  doc.line(xMin - 3, yMax, cotaX - 2, yMax)
-  // 45 degrees oblique ticks
-  doc.line(cotaX - 1.5, yMin - 1.5, cotaX + 1.5, yMin + 1.5)
-  doc.line(cotaX - 1.5, yMax - 1.5, cotaX + 1.5, yMax + 1.5)
-  // Text (H mm)
-  doc.text(`${dims.H} mm`, cotaX - 3, centerY + 1.5, { align: 'right' })
+  // 2. Vertical Izquierda — en niveles:
+  //    nivel 1 = altura de la CARCASA (hasta donde llegan los laterales)
+  //    nivel 2 = altura TOTAL del mueble, solo si difiere de la carcasa
+  //              (p. ej. cuando una cubierta se apoya encima)
+  const vDim = (x, yTop, yBot, label, extFrom) => {
+    doc.line(x, yTop, x, yBot)
+    doc.line(extFrom, yTop, x - 2, yTop)
+    doc.line(extFrom, yBot, x - 2, yBot)
+    doc.line(x - 1.5, yTop - 1.5, x + 1.5, yTop + 1.5)
+    doc.line(x - 1.5, yBot - 1.5, x + 1.5, yBot + 1.5)
+    doc.text(label, x - 3, (yTop + yBot) / 2 + 1.5, { align: 'right' })
+  }
+  const carcassPaper = elevBox.carcassH * elevBox.scale
+  vDim(xMin - DIM_L1, yMax - carcassPaper, yMax, `${Math.round(elevBox.carcassH)} mm`, xMin - 3)
+  if (Math.abs(elevBox.H - elevBox.carcassH) > 1) {
+    vDim(xMin - DIM_L2, yMin, yMax, `${dims.H} mm`, xMin - DIM_L1 - 4)
+  }
 
-  // 3. Vertical Derecha: Baseboard / Zócalo height (BH)
-  const cfg = mod.configuration || {}
-  const BH = cfg.baseboardHeight || 100
-  const bhPaper = BH * (modulePaperH / (cfg.height || 720))
-  const cotaRightX = xMax + 10
-  doc.line(cotaRightX, yMax - bhPaper, cotaRightX, yMax)
-  // Top extension
-  doc.line(xMax + 3, yMax - bhPaper, cotaRightX + 2, yMax - bhPaper)
-  // Bottom extension
-  doc.line(xMax + 3, yMax, cotaRightX + 2, yMax)
-  // 45 degrees ticks
-  doc.line(cotaRightX - 1.5, yMax - bhPaper - 1.5, cotaRightX + 1.5, yMax - bhPaper + 1.5)
-  doc.line(cotaRightX - 1.5, yMax - 1.5, cotaRightX + 1.5, yMax + 1.5)
-  // Text
-  doc.text(`${BH} mm`, cotaRightX + 3, yMax - bhPaper / 2 + 1.5, { align: 'left' })
-
-  // Save/Download Blob URL
-  const blob = doc.output('blob')
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = `plano-ejecutivo-${modId}-${Date.now()}.pdf`
-  a.click()
+  // 3. Cota de rodapié ELIMINADA: la cadena interna del lado derecho ya descompone
+  //    toda la altura (sus tramos suman H), así que era información duplicada y
+  //    obligaba a un segundo nivel de cota en el mismo lado. Plano más limpio.
 }
 
 // ── ETIQUETAS TÉRMICAS 60×40mm ─────────────────────────────────────────────────
@@ -360,12 +358,15 @@ function generateEtiquetasPDF({ modules, user, lang, t }) {
   pieces.forEach((p, idx) => {
     if (idx > 0) doc.addPage([LBL_W, LBL_H], 'landscape')
 
-    // Track instance per piece name per module
-    const key = `${p.modId}-${p.name}`
-    instanceCount[key] = (instanceCount[key] || 0) + 1
+    // ★ 2026-12-06 — correlativo por MÓDULO + ABREVIATURA (antes por nombre): el código
+    //   impreso se repetía entre piezas distintas con la misma abreviatura (Lateral
+    //   Izquierdo/Derecho → ambos LAT-01) y, ahora que hay una etiqueta por copia física,
+    //   también entre las dos copias de cada lateral de cajón. Debe ser único en el módulo.
+    const modId = p.moduleId || p.modId || 'MOD'
     const abbr = pieceAbbr(p.name, t)
-    const modNum = p.modId.replace(/\D/g,'').padStart(2,'0') || '01'
-    const labelCode = `${p.modId.toUpperCase()}-${abbr}-${String(instanceCount[key]).padStart(2,'0')}`
+    const key = `${modId}-${abbr}`
+    instanceCount[key] = (instanceCount[key] || 0) + 1
+    const labelCode = `${String(modId).toUpperCase()}-${abbr}-${String(instanceCount[key]).padStart(2,'0')}`
 
     // ── Outer border ──────────────────────────────────────────────────────
     doc.setDrawColor(60,60,60); doc.setLineWidth(0.3)
@@ -419,8 +420,12 @@ function generateEtiquetasPDF({ modules, user, lang, t }) {
     ty += 4.5
 
     // Piece name
+    // ★ 2026-07-26: traducido al idioma del proyecto. Esta etiqueta se PEGA a la pieza
+    //   física: si el plano dice "Left Side Panel" y el sticker "Lateral Izquierdo", el
+    //   operario no puede emparejarlos. El código abreviado (LAT/EST/BASE) se calcula
+    //   aparte sobre el nombre CANÓNICO y por eso es igual en los tres idiomas.
     doc.setFontSize(5.5); doc.setFont('helvetica','bold'); doc.setTextColor(30,30,30)
-    const nameLines = doc.splitTextToSize(p.name, INFO_W)
+    const nameLines = doc.splitTextToSize(localizePieceName(p.name, lang), INFO_W)
     doc.text(nameLines[0], INFO_X, ty); ty += 3.5
 
     // Dimensions
@@ -443,7 +448,7 @@ function generateEtiquetasPDF({ modules, user, lang, t }) {
 
     // Module ID footer
     doc.setFontSize(3.8); doc.setTextColor(120,120,120)
-    doc.text(`${t('etiquetas_module_id')||'Módulo'}: ${p.modId}`, INFO_X, LBL_H-2)
+    doc.text(`${t('etiquetas_module_id')||'Módulo'}: ${modId}`, INFO_X, LBL_H-2)
 
     // Bottom label code (small, for scanning fallback)
     doc.setFontSize(3.5); doc.setFont('helvetica','normal'); doc.setTextColor(140,140,140)
@@ -529,16 +534,12 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
 
   const handleNesting = () => {
     try {
-      const pieces = []
-      modules.forEach(mod=>{
-        const c=mod.configuration; if(!c) return
-        const W=c.width||600,H=c.height||720,D=c.depth||580,T=c.thickness||18,BT=c.backThickness||6
-        pieces.push({name:'Lateral Esq',w:D,h:H,t:T},{name:'Lateral Dir',w:D,h:H,t:T})
-        pieces.push({name:'Base',w:W-2*T,h:D,t:T},{name:'Tampo',w:W-2*T,h:D,t:T})
-        pieces.push({name:'Fundo',w:W,h:H,t:BT})
-        for(let s=0;s<(c.shelfCount||0);s++) pieces.push({name:`Prat ${s+1}`,w:W-2*T,h:D-20,t:T})
-        for(let d=0;d<(c.drawerCount||0);d++) pieces.push({name:`Gaveta ${d+1}`,w:W-2*T-6,h:c.drawerHeight||150,t:T})
-      })
+      // ★ 2026-10-29: misma fuente de piezas que el CSV y las etiquetas. Antes armaba
+      //   una carcasa genérica a mano y, en `base_regrueso`, el nesting mostraba un
+      //   despiece que no existe (laterales/base/tampo inventados).
+      const pieces = extractPieces(modules).map(p => ({
+        name: p.name, w: p.w, h: p.h, t: p.t
+      }))
       if(!pieces.length){setError('No pieces'); return}
       setNestingResult(nestPieces(pieces).stats)
     }catch(e){setError(e.message)}
@@ -567,9 +568,14 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
         const W = Math.round(1000 * scale), H = Math.round(740 * scale)
         const cv = document.createElement('canvas'); cv.width = W; cv.height = H
         const ctx = cv.getContext('2d')
+        // ★ PESO 2026-07-23: fondo blanco explícito + JPEG de alta calidad. El plano
+        //   es line-art sobre blanco; un PNG RGBA sin comprimir daba ~13MB por página
+        //   (>50MB el proyecto). JPEG 0.94 se ve igual y pesa ~8× menos. `mime` se
+        //   propaga a addImage para que jsPDF lo embeba correctamente.
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H)
         ctx.drawImage(img, 0, 0, W, H)
         URL.revokeObjectURL(url)
-        resolve(cv.toDataURL('image/png'))
+        resolve(cv.toDataURL('image/jpeg', 0.94))
       }
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('SVG->PNG failed')) }
       img.src = url
@@ -585,18 +591,59 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
       const company = companyForPlan()
       const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
       const PW = pdf.internal.pageSize.getWidth(), PH = pdf.internal.pageSize.getHeight()
-      const addSVG = async (svg, first) => {
+
+      // El plano se rasteriza a PNG, así que TODO su texto es imagen. Para que el
+      // cajetín siga siendo editable (cambiar diseñador/empresa sin regenerar el
+      // proyecto), el SVG deja esos campos en blanco y aquí se superponen campos
+      // AcroForm reales, rellenados con los datos de emisión actuales.
+      // ★ FIDELIDAD 2026-07-26 — el plano salía DISTORSIONADO. El viewBox del SVG es
+      //   1000×740 (aspecto 1.351) y se estampaba con addImage(...,0,0,PW,PH) sobre A4
+      //   apaisado (aspecto 1.414) → estiramiento HORIZONTAL del 4,66%. En un plano
+      //   técnico eso significa que un ancho medido con regla da 4,66% más que un alto:
+      //   el dibujo deja de estar a una escala única y la cota de escala es imposible.
+      //   Ahora se encaja respetando el aspecto (letterbox) y se centra. Los campos
+      //   AcroForm del cajetín usan EL MISMO factor y offset, si no se despegan del
+      //   dibujo (van superpuestos sobre él).
+      const fit = Math.min(PW / PLAN_VIEWBOX.w, PH / PLAN_VIEWBOX.h)
+      const imgW = PLAN_VIEWBOX.w * fit, imgH = PLAN_VIEWBOX.h * fit
+      const offX = (PW - imgW) / 2, offY = (PH - imgH) / 2
+      const fieldValues = {
+        empresa:    company.empresa || '',
+        setor:      company.setor || '',
+        desenhista: company.desenhista || '',
+        data:       company.data || new Date().toLocaleDateString(),
+      }
+      const addEditableCajetin = () => {
+        const page = pdf.getNumberOfPages()
+        Object.entries(CAJETIN_FIELDS).forEach(([key, box]) => {
+          const tf = new AcroFormTextField()
+          tf.fieldName = `${key}_p${page}`
+          tf.Rect = [offX + box.x * fit, offY + box.y * fit, box.w * fit, box.h * fit]
+          tf.value = String(fieldValues[key] ?? '')
+          tf.fontSize = 9
+          tf.maxFontSize = 11
+          pdf.addField(tf)
+        })
+      }
+      const addSVG = async (svg, first, withCajetin = true) => {
         const png = await svgToPngDataURL(svg, 2.5)
         if (!first) pdf.addPage('a4', 'landscape')
-        pdf.addImage(png, 'PNG', 0, 0, PW, PH)
+        pdf.addImage(png, 'JPEG', offX, offY, imgW, imgH)   // ★ sin distorsión (ver nota arriba)
+        if (withCajetin) addEditableCajetin()
       }
+      const planOpts = { theme: 'print', lang, company, captures, isoDataURL: iso, editableFields: true }
       if (mode === 'conjunto') {
-        await addSVG(generateConjuntoPlanSVG(modules, { theme: 'print', lang, company, captures, isoDataURL: iso }), true)
+        await addSVG(generateConjuntoPlanSVG(modules, planOpts), true)
       } else {
         for (let i = 0; i < modules.length; i++) {
-          await addSVG(generateModulePlanSVG(modules[i], { theme: 'print', lang, company, captures, isoDataURL: iso }), i === 0)
+          await addSVG(generateModulePlanSVG(modules[i], planOpts), i === 0)
         }
       }
+      // ★ 2026-10-10: hoja(s) de corte dedicada(s) con la lista COMPLETA del proyecto,
+      //   paginada, sin filas truncadas. Se añaden tras el plano. Sin cajetín editable
+      //   (no son plano de dibujo). Vacío cuando la lista ya cabe en el resumen del plano.
+      const cutSheets = generateCutlistSheetsSVG(modules, planOpts)
+      for (const sheet of cutSheets) await addSVG(sheet, false, false)
       pdf.save(`orbin-plano-${mode}-${Date.now()}.pdf`)
       trackEvent(EVENTS.FILE_EXPORTED, { format: 'plano-pro-' + mode })
     } catch (err) { console.error('PLANO PRO ERROR:', err); setError('PLANO ERROR: ' + err.message) }
@@ -611,16 +658,85 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
     finally { setGenEtiquetas(false) }
   }
 
+  const edgeLabel = (eb) => {
+    if (!eb) return '—'
+    const sides = []
+    if (eb.front)  sides.push('F')
+    if (eb.back)   sides.push('V')
+    if (eb.top)    sides.push('T')
+    if (eb.bottom) sides.push('B')
+    if (eb.left)   sides.push('E')
+    if (eb.right)  sides.push('D')
+    if (eb.all)    return 'All'
+    return sides.join('+') || '—'
+  }
+
   const handleCSVCutlist = () => {
     try {
-      const pieces = extractPieces(modules).map(p=>({
-        name:p.name, w:p.w, h:p.h, t:p.t, material:p.material||'MDF',
-        type:p.type, L1:p.L1, L2:p.L2, A1:p.A1, A2:p.A2
-      }))
-      const r = generateFactoryCutlist(pieces, { edgeThickness:1 })
+      // ★ 2026-10-29 — UNA SOLA FUENTE DE VERDAD: el `cutList` que calcula el
+      //   motor y que muestra la tabla. Antes este botón re-generaba el despiece
+      //   en el cliente sin pasar `edgeBanding`/`orientation`; eso agregaba canto
+      //   A1 a los laterales cortos (510×705 → 705×509.5) y perdía el canto All
+      //   del tampo. Con el cutList del motor el CSV coincide exactamente con la
+      //   tabla y conserva un renglón por pieza, con columna de módulo para el par.
+      const moduleLabel = (m, i) => `M${i + 1} · ${m?.name || m?.id || 'Módulo'}`
+      const rows = []
+      ;(modules || []).forEach((m, i) => {
+        const list = Array.isArray(m?.cutList) ? m.cutList : []
+        list.forEach(p => {
+          rows.push([
+            moduleLabel(m, i),
+            p.id,
+            localizePieceName(p.name, lang),
+            p.type,
+            p.cutWidth ?? p.nominalWidth ?? '',
+            p.cutHeight ?? p.nominalHeight ?? '',
+            p.thickness ?? '',
+            p.grainDirection || '',
+            edgeLabel(p.edgeBanding),
+          ])
+        })
+      })
+
+      // Módulos legacy sin cutList: se mantiene el fallback, pero ahora se pasa
+      // el canto y el eje para que el generador aplique la misma deducción.
+      if (!rows.length) {
+        const pieces = extractPieces(modules).map(p => ({
+          name: localizePieceName(p.name, lang), w: p.w, h: p.h, t: p.t,
+          material: p.material || 'MDF', type: p.type,
+          L1: p.L1, L2: p.L2, A1: p.A1, A2: p.A2, edgeT: p.edgeT,
+          edgeBanding: p.edgeBanding, orientation: p.orientation,
+        }))
+        const r = generateFactoryCutlist(pieces, { edgeThickness: 0.5 })
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(r.blob); a.download = r.filename; a.click()
+        setSuccess('csv'); setTimeout(() => setSuccess(null), 2500)
+        return
+      }
+
+      const headers = [
+        isES ? 'Módulo' : isPT ? 'Módulo' : 'Module',
+        'ID',
+        t('piece_name') || (isES ? 'Nombre' : isPT ? 'Nome' : 'Name'),
+        t('cl_type') || (isES ? 'Tipo' : isPT ? 'Tipo' : 'Type'),
+        t('w_mm') || (isES ? 'Ancho (mm)' : isPT ? 'Largura (mm)' : 'Width (mm)'),
+        t('h_mm') || (isES ? 'Alto (mm)' : isPT ? 'Altura (mm)' : 'Height (mm)'),
+        t('cl_thickness') || (isES ? 'Espesor (mm)' : isPT ? 'Espessura (mm)' : 'Thick. (mm)'),
+        t('cl_grain') || (isES ? 'Veta' : isPT ? 'Veio' : 'Grain'),
+        t('cl_edges') || (isES ? 'Cantos' : isPT ? 'Bordos' : 'Edges'),
+      ]
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+      const csv = [headers, ...rows].map(r => r.map(esc).join(',')).join('\n')
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
-      a.href = URL.createObjectURL(r.blob); a.download = r.filename; a.click()
-      setSuccess('csv'); setTimeout(()=>setSuccess(null), 2500)
+      a.href = url
+      a.download = `lista-de-corte-orbin-${Date.now()}.csv`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      setSuccess('csv'); setTimeout(() => setSuccess(null), 2500)
     } catch(e) { setError(e.message) }
   }
 

@@ -13,12 +13,26 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { usePreferences } from '../context/PreferencesContext.jsx'
-import { Layers, Maximize, Download, Loader2, Move, Plus, Trash2, Box, GripVertical, Ruler, ArrowLeft, MonitorPlay, Scan, ZoomIn, ZoomOut, FilePlus2 } from 'lucide-react'
+import { Layers, Maximize, Download, Loader2, Move, Plus, FilePlus, Trash2, Box, GripVertical, Ruler, ArrowLeft, MonitorPlay, Scan, ZoomIn, ZoomOut, RotateCw, Axis3d, DraftingCompass, FileImage, BookmarkPlus, Check, X, ShieldAlert, Save } from 'lucide-react'
+// ★ 2026-10-10: "Guardar en Galería" desde el visor — guard de viabilidad compartido
+//   (mismo que ResultPanel) + store resiliente + categorías de la galería.
+import { evaluateViability } from '../engine/viabilityGate.js'
+import { saveViable, ViabilityError } from '../api/viableStore.js'
+import { GALLERY_CATEGORIES, suggestCategory } from '../data/galleryCategories.js'
 
 import PresentationMode from './PresentationMode.jsx'
 import AIVisualStylist from './AIVisualStylist.jsx'
 import ViralShare from './ViralShare.jsx'
 import { getPBRMaterial } from '../engine/materialLibrary.js'
+// ★ 2026-08-02 (auditoría E2E) — COHERENCIA DE TALLER (regla dura de CLAUDE.md):
+//   plano, CSV y visor deben nombrar la MISMA pieza física IGUAL. El visor mostraba
+//   el nombre crudo del motor ("Puerta 2", español) mientras el PDF/CSV ya pasaban
+//   por localizePieceName y mostraban "Porta". El operario no puede emparejarlos.
+import { localizePieceName } from '../engine/pieceNames.js'
+import { AEREO_MOUNT } from '../engine/domainConstants.js'
+import { normalizeRotation, rotationOffset, moduleWorldBox, buildDimensionPlan, chainLabel } from '../lib/dimensionLayout.js'
+import { buildDimensionOverlay, buildAxesOverlay, disposeOverlay } from '../lib/dimensionOverlay.js'
+import { countertopEligibility, buildCountertopClusters } from '../lib/countertopLayout.js'
 
 // Captura técnica (plano gris CAD): esconde y restaura las texturas PBR (bumpMap)
 // para que las vistas del plano queden en gris plano, sin veta de madera. [2026-07]
@@ -90,11 +104,18 @@ const TYPE_COLORS = {
   drawer_bottom: 0xF0E0C0,
   feet:          0x222222,
   countertop:    0xeeeeee,
-  // ★ ADITIVO 2026-10-12: nuevos tipos de piezas
-  false_door:    0x7A9BB5,  // Same as standard_door (blue)
-  tie_strip:     0x9B8B7D,  // Light brown for horizontal support beams
-  repisa:        0xD4B483,  // ★ 2026-10-12: same as shelf (warm wood tone)
-  tampon_bottom: 0xC8A96E,  // ★ 2026-10-12: same as structural
+  // ★ F3 2026-07-19 (aditivo): tipos nuevos del engine. El fallback a
+  // 'structural' sigue cubriendo cualquier tipo futuro no mapeado.
+  bancada:       0xF0EAE0,
+  // ★ ADITIVO 2026-10-29 — tipos del despiece base_regrueso (visor 3D).
+  lateral:       0xC8A96E,
+  piso:          0xD4B483,
+  divider:       0xC8A96E,
+  tie_strip:     0xB89B6A,
+  fondo:         0x8B7355,
+  regrueso:      0xD9B97C,
+  // ★ TAREA 9 (D3) — color de main para tampon_bottom (la línea lo emite y caía al default)
+  tampon_bottom: 0xC8A96E,
 }
 
 const SELECTION_COLOR = 0xFFD700
@@ -102,6 +123,19 @@ const MODULE_HIGHLIGHT_COLOR = 0xF5A623
 const SCALE = 0.1
 const SNAP_THRESHOLD = 3  // ★ PROTECTED: snap distance in scene units (~30mm real)
 const SNAP_COLOR = 0x00AAFF  // Blue guide line color
+
+/**
+ * `base_regrueso` se modela con el frente en z=0 (puertas y zócalo), mientras que
+ * las topologías legacy miran al frente desde +z. Las vistas técnicas, el encuadre
+ * inicial y las capturas del plano tienen que respetar ese eje; si no, el visor
+ * muestra el FONDO del mueble en lugar de las puertas.
+ */
+// ★ Etapa 0.C — desde Piece Frame v1 (`frame: 'piece-frame/1'`) base_regrueso mira a +z
+//   como todo el motor. Sólo los diseños GUARDADOS antes (sin `frame`) siguen con el
+//   frente en z=0 y necesitan la cámara invertida.
+const frontFacesMinZ = (mods) =>
+  (Array.isArray(mods) ? mods : []).some(m =>
+    m?.configuration?.moduleType === 'base_regrueso' && m?.frame !== 'piece-frame/1')
 
 export default function Viewer3D({
   modules          = [],
@@ -116,10 +150,15 @@ export default function Viewer3D({
   onCaptureReady   = null,   // (fn) => void  — called once renderer is ready; fn() returns PNG dataURL
   onIsoCaptureReady = null,  // (fn) => void  — expone captura isométrica en gris CAD (PNG dataURL)
   onCadCaptureReady = null,  // (fn)=>void — fn(kind:'front'|'top'|'iso') captura gris CAD -> {url,fx,fy}
-  onNewDesign      = () => {}, // ★ ADITIVO 2026-10-11 — dispara el flujo guardar/descartar y resetea el lienzo
+  // ★ 2026-10-10 (ADITIVO): transformaciones del modelo de datos
+  onRotateModule    = null,  // (id) => void — gira el módulo +90° en Y (App persiste `rotation`)
+  onUpdateTransform = null,  // (id, { position:{x?,y?,z?} }) => void — mm; App persiste `position`
+  onNewProject  = () => {},  // () => void — reinicia el proyecto con confirmación
+  onSaveProject = () => {},  // () => void — abre modal de guardado en Galería
 }) {
   const { t, lang } = usePreferences()
   const mountRef = useRef(null)
+  const resizeRef = useRef(null)
 
   // ★ StrictMode guard — prevents double init
   const initRef = useRef(false)
@@ -136,6 +175,10 @@ export default function Viewer3D({
   const mouseRef     = useRef(new THREE.Vector2())
   const frameRef     = useRef(null)
   const gridRef      = useRef(null)
+  // El efecto de init corre UNA sola vez; las capturas del plano necesitan ver
+  // los módulos actuales, no el array vacío del primer render.
+  const modulesRef   = useRef(modules)
+  useEffect(() => { modulesRef.current = modules }, [modules])
 
   // UI state
   const [isReady,     setIsReady]     = useState(false)
@@ -163,6 +206,76 @@ export default function Viewer3D({
   // Presentation mode
   const [isPresentationMode, setIsPresentationMode] = useState(false)
 
+  // ★ 2026-10-10: Guardar en Galería (Biblioteca Verificada) desde el visor.
+  const [saveOpen, setSaveOpen]   = useState(false)   // modal abierto
+  const [saveName, setSaveName]   = useState('')
+  const [saveCat,  setSaveCat]    = useState('')
+  const [saving,   setSaving]     = useState(false)
+  const [toast,    setToast]      = useState(null)     // { type:'ok'|'err', msg }
+
+  // Diseño objetivo del guardado: el módulo SELECCIONADO (o el único/primero si no hay
+  // selección). El guard es el MISMO que usa ResultPanel → una sola regla de viabilidad.
+  const saveTarget = (Array.isArray(modules) ? modules : []).find(m => m && m.id === selectedModuleId)
+    || (Array.isArray(modules) ? modules[0] : null) || null
+  const viability = evaluateViability(saveTarget)
+  const blockedMsg = {
+    validation_missing:   (lang === 'PT' ? 'Sem validação estrutural. Gere o desenho novamente.' : lang === 'EN' ? 'No structural validation. Regenerate the design.' : 'Sin validación estructural del servidor. Regenerá el diseño.'),
+    errors:               (lang === 'PT' ? 'O desenho tem erros estruturais. Corrija antes de registrar.' : lang === 'EN' ? 'The design has structural errors. Fix them before saving.' : 'Diseño no apto para galería: resolvé las advertencias estructurales antes de registrarlo.'),
+    critical_adjustments: (lang === 'PT' ? 'Peças fora da chapa (>2750 mm sem seccionar). Não apto para a galeria.' : lang === 'EN' ? 'Pieces exceed the sheet (>2750 mm). Not eligible for the gallery.' : 'Diseño no apto para galería: resolvé las advertencias estructurales (pieza fuera de chapa) antes de registrarlo.'),
+  }[viability.reason]
+
+  function flashToast(type, msg) { setToast({ type, msg }); setTimeout(() => setToast(null), 3200) }
+
+  function openSaveModal() {
+    if (!viability.viable) { flashToast('err', blockedMsg || 'Diseño no apto para la galería.'); return }
+    const cfg = saveTarget?.configuration || {}
+    const suggested = `${cfg.moduleType || saveTarget?.type || 'Módulo'} ${cfg.width || ''}x${cfg.height || ''}`.trim()
+    setSaveName(suggested)
+    setSaveCat(suggestCategory(cfg.moduleType) || '')
+    setSaveOpen(true)
+  }
+
+  async function doSaveToGallery() {
+    if (saving) return
+    const name = (saveName || '').trim()
+    if (!name) { flashToast('err', 'Poné un nombre para el mueble.'); return }
+    if (!saveTarget?.configuration) { flashToast('err', 'No hay un diseño válido para guardar.'); return }
+    setSaving(true)
+    try {
+      await saveViable({ designName: name, params: saveTarget.configuration, category: saveCat || null })
+      setSaveOpen(false)
+      flashToast('ok', lang === 'PT' ? 'Salvo na Galeria.' : lang === 'EN' ? 'Saved to the Gallery.' : 'Guardado en la Galería.')
+    } catch (err) {
+      const msg = (err instanceof ViabilityError) ? (blockedMsg || 'Diseño no apto para la galería.') : (err?.message || 'No pudimos guardar el diseño.')
+      flashToast('err', msg)
+    } finally { setSaving(false) }
+  }
+
+  // ★ 2026-10-10 — Cotas CAD y ejes de referencia (overlays fuera de groupRef:
+  //   no se exportan a GLB/AR, no se seleccionan y se ocultan en las capturas del plano).
+  const [showDims, setShowDims] = useState(true)
+  const [showAxes, setShowAxes] = useState(false)
+  const [overlayVersion, setOverlayVersion] = useState(0)   // ↑ tras arrastrar → recalcula cotas
+  const [transformInfo, setTransformInfo] = useState(null)  // {id,x,y,z,rotation,isAereo} del seleccionado
+  // ★ 2026-10-10 (b) — Vistas técnicas: 'iso' (órbita libre) | 'front' (alzado) | 'side' (perfil)
+  const [viewMode, setViewMode] = useState('iso')
+  const [isExportingSheet, setIsExportingSheet] = useState(false)
+  const dimsGroupRef = useRef(null)
+  const axesGroupRef = useRef(null)
+  const appliedPosRef = useRef({})        // id → JSON de la última `position` de datos aplicada
+  const onUpdateTransformRef = useRef(onUpdateTransform)
+  onUpdateTransformRef.current = onUpdateTransform
+  const onUpdateModuleRef = useRef(onUpdateModule)
+  onUpdateModuleRef.current = onUpdateModule
+  // Las capturas CAD del plano NO deben llevar cotas/ejes del visor (el plano tiene las suyas).
+  const withOverlaysHidden = (fn) => {
+    const d = dimsGroupRef.current, a = axesGroupRef.current
+    const dv = d ? d.visible : false, av = a ? a.visible : false
+    if (d) d.visible = false
+    if (a) a.visible = false
+    try { return fn() } finally { if (d) d.visible = dv; if (a) a.visible = av }
+  }
+
   // ★ PROTECTED: AR State
   const [arModelUrl, setArModelUrl] = useState(null)
   const [isExportingAR, setIsExportingAR] = useState(false)
@@ -182,11 +295,38 @@ export default function Viewer3D({
   // groupRef/meshesRef -> invisible a selección, raycasting, export y captura CAD.
   const overlayGroupRef = useRef(null)
 
+  const pieceSet = selectedPieceIds instanceof Set
+    ? selectedPieceIds
+    : new Set(Array.isArray(selectedPieceIds) ? selectedPieceIds : [])
+
   // Keep reactive state in a ref for the animation loop
-  const stateRef = useRef({ exploded, wireframe, selectedPieceIds, selectedModuleId, openDrawers, orbitMode, rulerMode, rulerPoints })
+  const stateRef = useRef({ exploded, wireframe, selectedPieceIds: pieceSet, selectedModuleId, openDrawers, orbitMode, rulerMode, rulerPoints })
   useEffect(() => {
-    stateRef.current = { exploded, wireframe, selectedPieceIds, selectedModuleId, openDrawers, orbitMode, rulerMode, rulerPoints }
-  }, [exploded, wireframe, selectedPieceIds, selectedModuleId, openDrawers, orbitMode, rulerMode, rulerPoints])
+    stateRef.current = { exploded, wireframe, selectedPieceIds: pieceSet, selectedModuleId, openDrawers, orbitMode, rulerMode, rulerPoints }
+  }, [exploded, wireframe, pieceSet, selectedModuleId, openDrawers, orbitMode, rulerMode, rulerPoints])
+
+  // ★ 2026-07-26 — REGRESIÓN CORREGIDA: clic en frente de gaveta no abría al primer clic.
+  //
+  // El "A1 FIX" original hizo DOS cosas: (a) namespacear la clave de gaveta con
+  // `design.id` — correcto, y (b) además vaciar `openDrawers` cuando cambia
+  // `selectedModuleId` — destructivo y ya innecesario tras (a).
+  //
+  // Por qué rompía: al clicar el frente de una gaveta de un módulo NO seleccionado,
+  // el handler hace `onSelectModule(moduleId)` Y `setOpenDrawers(toggle)` en el mismo
+  // batch. React re-renderiza, este efecto detecta que `selectedModuleId` cambió y
+  // vacía el Set → borra la gaveta que se acababa de abrir. Resultado: el primer clic
+  // no hacía nada y el segundo sí. Con las claves ya namespaceadas (`${design.id}-d${i}`)
+  // no hay colisión posible entre módulos, así que el reset total sobra.
+  //
+  // Se conserva la intención de (b) — no arrastrar estado viejo — pero de forma NO
+  // destructiva: se descartan sólo las claves de módulos que ya no están en escena.
+  useEffect(() => {
+    const vivos = new Set((Array.isArray(modules) ? modules : []).map((m, i) => String(m?.id || `MOD-${i + 1}`)))
+    setOpenDrawers(prev => {
+      const next = new Set([...prev].filter(k => vivos.has(String(k).replace(/-d\d+(-\d+)?$/, ''))))
+      return next.size === prev.size ? prev : next   // sin cambios → misma referencia (no re-render)
+    })
+  }, [modules])
 
   // ★ PROTECTED: Magnetic snap detection between modules during drag
   const performSnapDetection = useCallback((mGroup, moduleId) => {
@@ -203,12 +343,14 @@ export default function Viewer3D({
       if (otherId === moduleId || snapped) return
       const otherBox = new THREE.Box3().setFromObject(otherGroup)
 
-      // Check face-to-face proximity on X and Z axes
+      // Check face-to-face proximity on X, Z and Y axes
       const gaps = [
         { mine: myBox.max.x, other: otherBox.min.x, axis: 'x' },
         { mine: myBox.min.x, other: otherBox.max.x, axis: 'x' },
         { mine: myBox.max.z, other: otherBox.min.z, axis: 'z' },
         { mine: myBox.min.z, other: otherBox.max.z, axis: 'z' },
+        // ★ ADITIVO V4.7: Magnetismo Vertical en Eje Y (sobremuebles / aéreos sobre bases)
+        { mine: myBox.min.y, other: otherBox.max.y, axis: 'y' },
       ]
 
       for (const gap of gaps) {
@@ -216,7 +358,12 @@ export default function Viewer3D({
         if (dist < SNAP_THRESHOLD) {
           // ★ Snap to adjacent face
           if (gap.axis === 'x') mGroup.position.x += (gap.other - gap.mine)
-          else mGroup.position.z += (gap.other - gap.mine)
+          else if (gap.axis === 'z') mGroup.position.z += (gap.other - gap.mine)
+          else if (gap.axis === 'y') {
+            mGroup.position.y += (gap.other - gap.mine)
+            // Marcar en userData para persistencia de elevación en drag end
+            mGroup.userData.snappedVerticalMount = Math.max(0, Math.round(mGroup.position.y / SCALE))
+          }
 
           // Also align front faces when X-snapping
           if (gap.axis === 'x') {
@@ -234,10 +381,14 @@ export default function Viewer3D({
             const sx = gap.other
             pts.push(new THREE.Vector3(sx, Math.min(updatedBox.min.y, otherBox.min.y), Math.max(updatedBox.max.z, otherBox.max.z) + 2))
             pts.push(new THREE.Vector3(sx, Math.max(updatedBox.max.y, otherBox.max.y), Math.max(updatedBox.max.z, otherBox.max.z) + 2))
-          } else {
+          } else if (gap.axis === 'z') {
             const sz = gap.other
             pts.push(new THREE.Vector3(Math.min(updatedBox.min.x, otherBox.min.x) - 2, updatedBox.min.y, sz))
             pts.push(new THREE.Vector3(Math.max(updatedBox.max.x, otherBox.max.x) + 2, updatedBox.min.y, sz))
+          } else if (gap.axis === 'y') {
+            const sy = gap.other
+            pts.push(new THREE.Vector3(Math.min(updatedBox.min.x, otherBox.min.x), sy, Math.min(updatedBox.min.z, otherBox.min.z)))
+            pts.push(new THREE.Vector3(Math.max(updatedBox.max.x, otherBox.max.x), sy, Math.max(updatedBox.max.z, otherBox.max.z)))
           }
           const geo = new THREE.BufferGeometry().setFromPoints(pts)
           const mat = new THREE.LineBasicMaterial({ color: SNAP_COLOR, linewidth: 2, depthTest: false, transparent: true, opacity: 0.8 })
@@ -266,20 +417,21 @@ export default function Viewer3D({
 
     // --- Renderer — usa el canvas de React directamente para evitar conflictos DOM ---
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setSize(canvas.clientWidth || 800, canvas.clientHeight || 600)
+    const initW = canvas.clientWidth || container?.clientWidth || 800
+    const initH = canvas.clientHeight || container?.clientHeight || 600
+    renderer.setSize(initW > 0 ? initW : 800, initH > 0 ? initH : 600, false)
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.1
     renderer.outputColorSpace = THREE.SRGBColorSpace
-    renderer.setClearColor(0x0a0a0f, 1)
+    renderer.setClearColor(0x0d0d0d, 1) // C4 FIX: alineado con token Charcoal #0D0D0D
     rendererRef.current = renderer
 
     // --- Scene ---
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x0a0a0f)
-    scene.fog = new THREE.FogExp2(0x0a0a0f, 0.0008)
+    scene.background = new THREE.Color(0x0d0d0d) // C4 FIX: alineado con token Charcoal #0D0D0D
+    scene.fog = new THREE.FogExp2(0x0d0d0d, 0.0008)
 
     // --- Premium Environment Map (subtle reflections) ---
     const pmremGenerator = new THREE.PMREMGenerator(renderer)
@@ -296,7 +448,15 @@ export default function Viewer3D({
     sceneRef.current = scene
 
     // --- Camera ---
-    const cam = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 1, 50000)
+    // ★ FIX 2026-10-30 — el contenedor puede medir 0×0 en el primer render
+    //   (panel oculto o transición de vista). Antes el aspect quedaba Infinity/NaN
+    //   y la cámara no proyectaba nada: visor y "Exportar PNG" salían negros.
+    //   Usamos medidas reales con fallback seguro y siempre un aspect finito.
+    const _initRect = canvas.getBoundingClientRect()
+    const _initW = canvas.clientWidth || _initRect.width || container?.clientWidth || 800
+    const _initH = canvas.clientHeight || _initRect.height || container?.clientHeight || 600
+    const _initAspect = (_initW > 0 && _initH > 0 && Number.isFinite(_initW / _initH)) ? (_initW / _initH) : 1
+    const cam = new THREE.PerspectiveCamera(40, _initAspect, 1, 50000)
 
     // [2026-07] SSAO opcional (oclusión ambiental en juntas) — OFF por defecto.
     // Se activa con ?ssao=1 o localStorage 'orbin-ssao'='1'. Import dinámico +
@@ -393,17 +553,39 @@ export default function Viewer3D({
 
     // --- Resize ---
     const onResize = () => {
-      const c = mountRef.current
+      const c = mountRef.current || canvas
       if (!c) return
-      const w = c.clientWidth || c.parentElement?.clientWidth || 800
-      const h = c.clientHeight || c.parentElement?.clientHeight || 600
-      if (w === 0 || h === 0) return
-      cam.aspect = w / h
+      const rect = c.getBoundingClientRect()
+      const w = c.clientWidth || rect.width || c.parentElement?.clientWidth || 0
+      const h = c.clientHeight || rect.height || c.parentElement?.clientHeight || 0
+      if (w <= 0 || h <= 0) return
+      const aspect = w / h
+      if (!Number.isFinite(aspect) || aspect <= 0) return
+      cam.aspect = aspect
       cam.updateProjectionMatrix()
-      renderer.setSize(w, h)
+      renderer.setSize(w, h, false)
       if (composerRef.current) composerRef.current.setSize(w, h)
     }
     window.addEventListener('resize', onResize)
+    resizeRef.current = onResize
+    // Asegura una primera corrección después de que el panel tenga layout.
+    onResize()
+    requestAnimationFrame(onResize)
+
+    let _ro = null
+    try {
+      _ro = new ResizeObserver((entries) => {
+        if (entries && entries.length > 0) {
+          const rect = entries[0].contentRect
+          if (rect && rect.width > 0 && rect.height > 0) {
+            onResize()
+          }
+        } else {
+          onResize()
+        }
+      })
+      _ro.observe(canvas.parentElement || canvas)
+    } catch (_) { /* navegador sin ResizeObserver: queda el listener de window */ }
 
     // --- Mouse tracking ---
     const onMouseMove = (e) => {
@@ -502,7 +684,22 @@ export default function Viewer3D({
           const moduleId = dragMoveRef.current.moduleId
           const mGroup = moduleGroupsRef.current[moduleId]
           if (mGroup) {
-            modulePositionsRef.current[moduleId] = { x: mGroup.position.x, z: mGroup.position.z, y: mGroup.position.y }
+            // ★ 2026-10-10: la caché guarda el ANCLA sin rotar (se descuenta el offset de giro)
+            const off = mGroup.userData.rotOffset || { dx: 0, dz: 0 }
+            const ax = mGroup.position.x - off.dx, az = mGroup.position.z - off.dz
+            modulePositionsRef.current[moduleId] = { x: ax, z: az, y: mGroup.position.y }
+            // …y lo persiste en el modelo de datos (mm). `y` no se toca salvo que haya ocurrido snap vertical.
+            const Wm = mGroup.userData.moduleWidth || 0
+            if (typeof onUpdateTransformRef.current === 'function') {
+              onUpdateTransformRef.current(moduleId, { position: { x: Math.round((ax - Wm / 2) / SCALE), z: Math.round(az / SCALE) } })
+            }
+            // ★ ADITIVO V4.7: Si hubo snap vertical (apoyo sobre otro módulo), actualizar mountHeight
+            if (mGroup.userData.snappedVerticalMount !== undefined && typeof onUpdateModuleRef.current === 'function') {
+              const newMount = mGroup.userData.snappedVerticalMount
+              mGroup.userData.snappedVerticalMount = undefined
+              onUpdateModuleRef.current(moduleId, { mountHeight: newMount })
+            }
+            setOverlayVersion(v => v + 1)
           }
           // Clean snap guides
           snapLinesRef.current.forEach(l => { scene.remove(l); l.geometry?.dispose(); l.material?.dispose() })
@@ -554,10 +751,10 @@ export default function Viewer3D({
             if (ue.shiftKey) {
               const next = new Set(stateRef.current.selectedPieceIds)
               next.has(id) ? next.delete(id) : next.add(id)
-              onSelectPiece(next)
+              if (typeof onSelectPiece === 'function') onSelectPiece(next)
             } else {
-              onSelectModule(moduleId)
-              onSelectPiece(new Set([id]))
+              if (typeof onSelectModule === 'function') onSelectModule(moduleId)
+              if (typeof onSelectPiece === 'function') onSelectPiece(new Set([id]))
               if (drawerKey) {
                 setOpenDrawers(prev => {
                   const next = new Set(prev)
@@ -567,8 +764,8 @@ export default function Viewer3D({
               }
             }
           } else {
-            onSelectModule(null)
-            onSelectPiece(new Set())
+            if (typeof onSelectModule === 'function') onSelectModule(null)
+            if (typeof onSelectPiece === 'function') onSelectPiece(new Set())
           }
         } else {
           // Box selection (uses world position since pieces are local to groups)
@@ -765,12 +962,13 @@ export default function Viewer3D({
         if (!rendererRef.current || !sceneRef.current || !camRef.current) return null
         const rdr   = rendererRef.current
         const sc    = sceneRef.current
-        const cam2  = camRef.current
         const meshes = meshesRef.current
 
         // ── Save camera state & setup Orthographic Camera ──────────────────
-        const activeModule = modules.find(m => m.id === stateRef.current.selectedModuleId) || modules[0]
+        const mods = modulesRef.current
+        const activeModule = (Array.isArray(mods) ? mods : []).find(m => m?.id === stateRef.current.selectedModuleId) || (Array.isArray(mods) ? mods[0] : null)
         const cfg = activeModule?.configuration || { width: 600, height: 720 }
+        const frontAtMinZ = frontFacesMinZ(mods)
         const w = (cfg.width || 600) * SCALE
         const h = (cfg.height || 720) * SCALE
 
@@ -794,8 +992,9 @@ export default function Viewer3D({
           frustumHeight / 2, -frustumHeight / 2,
           1, 1000
         )
-        // Set exact frontal orthographic position looking down Z axis
-        orthoCam.position.set(center.x, center.y, center.z + 300)
+        // Set exact frontal orthographic position looking down Z axis.
+        // base_regrueso tiene el frente en z=0; el resto de topologías en +z.
+        orthoCam.position.set(center.x, center.y, center.z + (frontAtMinZ ? -300 : 300))
         orthoCam.lookAt(center)
 
         // ── Save current material state ──────────────────────────────────
@@ -853,10 +1052,9 @@ export default function Viewer3D({
         })
         sc.background.set(savedBg)
         if (gridRef.current) gridRef.current.visible = savedGridVis
-
         return dataURL
       }
-      onCaptureReady(captureWireframeDataURL)
+      onCaptureReady((...args) => withOverlaysHidden(() => captureWireframeDataURL(...args)))
     }
 
     // ★ CAPTURE ISOMÉTRICO — vista 3D en gris CAD (caras grises + aristas oscuras),
@@ -876,7 +1074,8 @@ export default function Viewer3D({
         const maxDim = Math.max(size.x, size.y, size.z) || 10
         const aspect = rdr.domElement.width / rdr.domElement.height
         const isoCam = new THREE.PerspectiveCamera(32, aspect, 1, 100000)
-        const dir = new THREE.Vector3(1, 0.8, 1).normalize()
+        const frontAtMinZ = frontFacesMinZ(modulesRef.current)
+        const dir = new THREE.Vector3(1, 0.8, frontAtMinZ ? -1 : 1).normalize()
         isoCam.position.copy(center).add(dir.multiplyScalar(maxDim * 2.3))
         isoCam.lookAt(center)
         const saved = meshes.map(m => ({
@@ -927,7 +1126,7 @@ export default function Viewer3D({
         if (gridRef.current) gridRef.current.visible = savedGridVis
         return dataURL
       }
-      onIsoCaptureReady(captureIsometricDataURL)
+      onIsoCaptureReady((...args) => withOverlaysHidden(() => captureIsometricDataURL(...args)))
     }
 
     // ★ CAPTURE CAD (front/top/iso) — 3 vistas del MISMO modelo, gris CAD, fondo
@@ -944,10 +1143,11 @@ export default function Viewer3D({
         const size = new THREE.Vector3(); box.getSize(size)
         const CW = rdr.domElement.width, CH = rdr.domElement.height
         const aspect = CW / CH, maxDim = Math.max(size.x, size.y, size.z) || 10
+        const frontAtMinZ = frontFacesMinZ(modulesRef.current)
         let cam, fx = 1, fy = 1
         if (kind === 'iso') {
           cam = new THREE.PerspectiveCamera(32, aspect, 1, 100000)
-          const dir = new THREE.Vector3(1, 0.8, 1).normalize()
+          const dir = new THREE.Vector3(1, 0.8, frontAtMinZ ? -1 : 1).normalize()
           cam.position.copy(center).add(dir.multiplyScalar(maxDim * 2.3)); cam.lookAt(center)
         } else {
           const viewW = size.x, viewH = (kind === 'top') ? size.z : size.y
@@ -956,7 +1156,7 @@ export default function Viewer3D({
           fx = viewW / fw; fy = viewH / fh
           cam = new THREE.OrthographicCamera(-fw / 2, fw / 2, fh / 2, -fh / 2, 0.1, maxDim * 8)
           if (kind === 'top') { cam.position.set(center.x, center.y + maxDim * 3, center.z); cam.up.set(0, 0, -1) }
-          else { cam.position.set(center.x, center.y, center.z + maxDim * 3); cam.up.set(0, 1, 0) }
+          else { cam.position.set(center.x, center.y, center.z + (frontAtMinZ ? -maxDim * 3 : maxDim * 3)); cam.up.set(0, 1, 0) }
           cam.lookAt(center)
         }
         const saved = meshes.map(m => ({
@@ -996,7 +1196,7 @@ export default function Viewer3D({
         if (gridRef.current) gridRef.current.visible = savedGridVis
         return { url, fx, fy }
       }
-      onCadCaptureReady(captureCadView)
+      onCadCaptureReady((...args) => withOverlaysHidden(() => captureCadView(...args)))
     }
 
     // ★ Cleanup: cancela loop y event listeners al desmontar
@@ -1005,13 +1205,59 @@ export default function Viewer3D({
       if (composerRef.current) { try { composerRef.current.dispose() } catch (_) {} composerRef.current = null }
       if (frameRef.current) { cancelAnimationFrame(frameRef.current); frameRef.current = null }
       window.removeEventListener('resize', onResize)
+      if (_ro) { try { _ro.disconnect() } catch (_) {} _ro = null }
       canvas.removeEventListener('mousemove', onMouseMove)
       canvas.removeEventListener('mousedown', onMouseDown)
       canvas.removeEventListener('touchstart', onTouchStart)
       canvas.removeEventListener('touchmove', onTouchMove)
+
+      // ★ 2026-08-02 (auditoría E2E) — FUGA DE CONTEXTO WEBGL.
+      //   Este cleanup cancelaba el RAF y los listeners, pero NUNCA liberaba el
+      //   renderer, los controles ni el environment map. Cada ciclo montar/desmontar
+      //   (navegar /app → landing → /app) dejaba un contexto WebGL vivo. Chrome corta
+      //   en ~16: a partir de ahí mata los viejos y el visor queda NEGRO con
+      //   "THREE.WebGLRenderer: Context Lost". Se reproduce entre tomas de video.
+      //
+      //   Se difiere un tick a propósito: en el doble montaje de StrictMode React
+      //   conserva el <canvas> en el DOM y vuelve a montar. Si perdiéramos el contexto
+      //   ahí, el remount crearía un WebGLRenderer sobre un canvas ya muerto. La
+      //   guarda `isConnected` distingue desmontaje REAL de re-ejecución de StrictMode.
+      const _canvas = canvas, _renderer = renderer, _scene = scene, _controls = controls
+      setTimeout(() => {
+        if (_canvas.isConnected) return   // sigue en el DOM → StrictMode, no desmontaje
+        try { _controls?.dispose?.() } catch (_) {}
+        try {
+          _scene?.traverse(obj => {
+            if (obj.geometry) obj.geometry.dispose()
+            const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : [])
+            mats.forEach(m => {
+              // las texturas también ocupan VRAM y no se liberan solas
+              for (const k of ['map', 'bumpMap', 'roughnessMap', 'metalnessMap', 'normalMap', 'envMap', 'alphaMap']) {
+                if (m[k]?.dispose) m[k].dispose()
+              }
+              m.dispose()
+            })
+          })
+          if (_scene?.environment?.dispose) _scene.environment.dispose()  // PMREM
+          if (_scene?.background?.dispose) _scene.background.dispose()
+          _scene?.clear?.()
+        } catch (_) {}
+        try { _renderer?.dispose?.() } catch (_) {}
+        try { _renderer?.forceContextLoss?.() } catch (_) {}
+      }, 0)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // ★ FIX 2026-10-30 — al cambiar de panel/vista el canvas puede estrenar tamaño.
+  //   Reaplicamos el aspect real cuando el visor ya está listo o cambia el modo.
+  useEffect(() => {
+    if (!isReady) return
+    const run = () => resizeRef.current?.()
+    run()
+    const raf = requestAnimationFrame(run)
+    return () => cancelAnimationFrame(raf)
+  }, [isReady, viewMode])
 
   // ★ FIX: Delete key handler REMOVED from Viewer3D — App.jsx lo maneja centralmente.
   // Tener dos handlers causaba doble llamado a onDeleteModule → historial corrupto → error en Ctrl+Z.
@@ -1020,29 +1266,33 @@ export default function Viewer3D({
   // ★ Premium: Smooth camera focus on module selection
   const cameraTargetRef = useRef(null)
   useEffect(() => {
-    if (!selectedModuleId || !moduleGroupsRef.current[selectedModuleId]) return
+    if (!selectedModuleId || !moduleGroupsRef.current || !moduleGroupsRef.current[selectedModuleId]) return () => {}
     const mGroup = moduleGroupsRef.current[selectedModuleId]
+    if (!mGroup) return () => {}
     const box = new THREE.Box3().setFromObject(mGroup)
     const center = new THREE.Vector3()
     box.getCenter(center)
     cameraTargetRef.current = center
     // Smooth orbit target transition
     const controls = controlsRef.current
-    if (controls) {
+    if (controls && controls.target) {
       const startTarget = controls.target.clone()
       const startTime = Date.now()
       const duration = 600
       const smoothFocus = () => {
         const elapsed = Date.now() - startTime
-        const t = Math.min(elapsed / duration, 1)
+        const progress = Math.min(elapsed / duration, 1)
         // Ease-out cubic
-        const ease = 1 - Math.pow(1 - t, 3)
-        controls.target.lerpVectors(startTarget, center, ease)
-        controls.update()
-        if (t < 1) requestAnimationFrame(smoothFocus)
+        const ease = 1 - Math.pow(1 - progress, 3)
+        if (controls && controls.target && typeof controls.target.lerpVectors === 'function') {
+          controls.target.lerpVectors(startTarget, center, ease)
+          controls.update()
+        }
+        if (progress < 1) requestAnimationFrame(smoothFocus)
       }
       smoothFocus()
     }
+    return () => {}
   }, [selectedModuleId])
 
   // ─── 2. Build Geometry from Configuration (Parametric Construction Logic) ──
@@ -1085,7 +1335,8 @@ export default function Viewer3D({
     // ★ PROTECTED: Save existing module positions before rebuild
     Object.entries(moduleGroupsRef.current).forEach(([modId, mGrp]) => {
       if (mGrp && mGrp.position) {
-        modulePositionsRef.current[modId] = { x: mGrp.position.x, z: mGrp.position.z }
+        const off = mGrp.userData?.rotOffset || { dx: 0, dz: 0 }   // ★ ancla sin rotar
+        modulePositionsRef.current[modId] = { x: mGrp.position.x - off.dx, z: mGrp.position.z - off.dz }
       }
     })
 
@@ -1116,43 +1367,81 @@ export default function Viewer3D({
     meshesRef.current = []
     moduleGroupsRef.current = {}
     // ★ PROTECTED: Clean stale position cache (modules that were deleted)
-    const activeIds = new Set(modules.map(m => m.id))
+    const activeIds = new Set((Array.isArray(modules) ? modules : []).filter(Boolean).map(m => m?.id))
     Object.keys(modulePositionsRef.current).forEach(k => {
       if (!activeIds.has(k)) delete modulePositionsRef.current[k]
+    })
+    // ★ 2026-10-10: `position` del modelo de datos es la FUENTE DE VERDAD cuando existe
+    //   (arrastre → onUpdateTransform la persiste; edición X/Y/Z; undo/redo; carga).
+    //   La caché solo ubica módulos que aún no tienen posición. Efecto: al cambiar el
+    //   ancho, el borde izquierdo queda fijo (antes crecía hacia ambos lados).
+    ;(Array.isArray(modules) ? modules : []).forEach(m => {
+      if (!m?.id) return
+      const key = m.position && typeof m.position.x === 'number' ? JSON.stringify(m.position) : null
+      if (key) delete modulePositionsRef.current[m.id]
+      appliedPosRef.current[m.id] = key
     })
     // ★ Clean snap guide lines
     snapLinesRef.current.forEach(l => { scene?.remove(l); l.geometry?.dispose(); l.material?.dispose() })
     snapLinesRef.current = []
 
     // ★ PROTECTED: Find rightmost edge of EXISTING modules for new module placement
-    let maxRightEdge = 0
-    modules.forEach((design) => {
+    // ★ 2026-10-09 FIX CRASH "0 is not a function": sin ';' el ASI unía
+    //   `0` + `(Array...)` → `0(...)`. Punto y coma obligatorio aquí.
+    let maxRightEdge = 0;
+    (Array.isArray(modules) ? modules : []).forEach((design) => {
       const cfg = design?.configuration
       if (!cfg) return
       const W = (cfg.width || 600) * SCALE
-      const saved = modulePositionsRef.current[design.id]
+      let saved = modulePositionsRef.current[design.id]
+      if (!saved && design?.position && typeof design.position === 'object' && typeof design.position.x === 'number' && !isNaN(design.position.x)) {
+        saved = {
+          x: design.position.x * SCALE + W / 2,
+          z: (design.position.z || 0) * SCALE
+        }
+      }
       if (saved) {
         const rightEdge = saved.x + W / 2
         if (rightEdge > maxRightEdge) maxRightEdge = rightEdge
       }
     })
 
-    let currentXOffset = 0  // ★ FIX: fallback offset for legacy pieces (not used by cfg-based modules)
+    let currentXOffset = 0;  // ★ FIX: fallback offset for legacy pieces (not used by cfg-based modules)
 
-    modules.forEach((design, dIdx) => {
-      const cfg = design?.configuration
+    ;(modules || []).forEach((design, dIdx) => {
+      if (!design || typeof design !== 'object') return
+      let cfg = design?.configuration
 
       // ★ PROTECTED: Skip hidden modules (layers panel visibility)
-      if (hiddenModules.has(design.id)) {
+      if (design.id && hiddenModules.has(design.id)) {
         currentXOffset += ((cfg?.width || 600) * SCALE) + 5
         return
       }
 
-      // If no configuration, try to build from pieces array (fallback)
-      if (!cfg) {
-        buildFromPieces(design, dIdx, group, currentXOffset)
-        currentXOffset += 100
-        return
+      // If no configuration, try to build from pieces array or apply safe fallback
+      // ★ ADITIVO 2026-10-29 — `base_regrueso` es una plantilla de taller con
+      //   piezas explícitas (regrueso de 2 capas, tampo de 2 capas, L frontal,
+      //   zócalo retranqueado). El builder paramétrico de carcasa no la conoce:
+      //   se dibuja el despiece real, que es además lo que se corta.
+      const forcePieces = cfg?.moduleType === 'base_regrueso'
+      if (!cfg || forcePieces) {
+        if (design.pieces && Array.isArray(design.pieces) && design.pieces.length > 0) {
+          buildFromPieces(design, dIdx, group, currentXOffset)
+          currentXOffset += (cfg?.width ? cfg.width * SCALE + 5 : 100)
+          return
+        }
+        if (forcePieces) return
+        cfg = {
+          width: 800,
+          height: 2100,
+          depth: 550,
+          thickness: 18,
+          numShelves: 3,
+          numDrawers: 0,
+          hasDoors: false,
+          hasBaseboard: true,
+          baseboardHeight: 80
+        }
       }
 
       const W  = (cfg.width  || 600) * SCALE
@@ -1160,7 +1449,15 @@ export default function Viewer3D({
       const D  = (cfg.depth  || 580) * SCALE
       const T  = (cfg.thickness || 18) * SCALE
       const BT = (cfg.backThickness || 6) * SCALE
-      const BH = (cfg.baseboardHeight || 100) * SCALE
+      // ★ FIX 2026-07-23 (aéreo "falsas patas"): BH (offset de zócalo que eleva el
+      //   piso y la carcasa) debe ser 0 cuando el mueble NO lleva zócalo. Antes se
+      //   calculaba siempre como baseboardHeight||100, así que en un AÉREO
+      //   (baseboard:false) el piso quedaba elevado 100mm y los laterales asomaban
+      //   por debajo → sensación de patas. Ahora respeta baseboard===false y aéreo.
+      //   Un módulo con zócalo (baseboard!==false y no aéreo) mantiene su BH → sin
+      //   cambios. Aditivo: solo agrega los guards al cálculo.
+      const noPlinth = cfg.baseboard === false || cfg.moduleType === 'aereo'
+      const BH = (noPlinth ? 0 : (cfg.baseboardHeight || 100)) * SCALE
 
       // Helper: create a mesh with edge helper
       const makeMesh = (w, h, d, color, pieceName, type, drawerKey = null) => {
@@ -1176,6 +1473,11 @@ export default function Viewer3D({
         const edgeHelper = new THREE.LineSegments(edgesGeo, edgesMat)
         edgeHelper.userData._isEdge = true
 
+        // ★ 2026-07-26 (auditoría CAD): GLTFExporter escribe node.name desde object.name,
+        //   NO desde userData. Sin esto el .glb de AR/3D salía con nodos "Object_0",
+        //   "Object_1"… y el mueble llegaba a Blender/SketchUp sin identificar piezas.
+        //   Aditivo: no altera geometría, materiales ni picking (que usa userData).
+        mesh.name = `${design.id}__${pieceName.replace(/\s+/g, '_')}`
         mesh.userData = {
           id: `${design.id}::${type}::${pieceName.replace(/\s+/g, '_')}`,
           moduleId: design.id,
@@ -1193,11 +1495,26 @@ export default function Viewer3D({
       }
 
       const mGroup = new THREE.Group()
+      mGroup.name = String(design.id || `MOD-${dIdx + 1}`)  // ★ jerarquía nombrada en el .glb
       // ★ PROTECTED: Position module using saved location or place after rightmost module
-      // ★ AEREO FIX: Wall-mounted modules are elevated by mountHeight (default 1400mm for kitchen, 1600mm for bathroom)
+      // ★ AEREO FIX: Wall-mounted modules are elevated by mountHeight (piso → borde inferior).
+      // ★ 2026-07-26: el literal 1400 pasó a AEREO_MOUNT.DEFAULT (=1450, el que usa el
+      //   motor). `??` en vez de `||`: con OR un mountHeight de 0 (aéreo apoyado, válido)
+      //   volvía a elevarse 1450mm y el 3D contradecía la config guardada.
       const isAereoModule = cfg.moduleType === 'aereo'
-      const mountY = isAereoModule ? ((cfg.mountHeight || 1400) * SCALE) : 0
-      const saved = modulePositionsRef.current[design.id]
+      const mountY = isAereoModule ? ((cfg.mountHeight ?? AEREO_MOUNT.DEFAULT) * SCALE) : 0
+      let saved = modulePositionsRef.current[design.id]
+      if (!saved && design?.position && typeof design.position === 'object' && typeof design.position.x === 'number' && !isNaN(design.position.x)) {
+        // ★ 2026-10-10: un aéreo con position.y = 0 (default de sanitize) se eleva por
+        //   mountHeight; antes caía al piso. y ≠ 0 explícito sigue mandando.
+        const py = design.position.y
+        saved = {
+          x: design.position.x * SCALE + W / 2,
+          z: (design.position.z || 0) * SCALE,
+          y: (py !== undefined && py !== null && !(isAereoModule && py === 0)) ? py * SCALE : mountY
+        }
+        modulePositionsRef.current[design.id] = saved
+      }
       if (saved) {
         mGroup.position.x = saved.x
         mGroup.position.z = saved.z
@@ -1209,6 +1526,15 @@ export default function Viewer3D({
         maxRightEdge = newX + W / 2
         modulePositionsRef.current[design.id] = { x: newX, z: 0, y: mountY }
       }
+      // ★ 2026-10-10 — GIRO EN Y (0/90/180/270). Pivota sobre el centro de la huella:
+      //   posición = ancla + offset(D, θ). `rotOffset` permite volver al ancla al cachear.
+      const rotDeg = normalizeRotation(design.rotation)
+      const rotOff = rotationOffset(D, rotDeg)
+      mGroup.position.x += rotOff.dx
+      mGroup.position.z += rotOff.dz
+      mGroup.rotation.y = (rotDeg * Math.PI) / 180
+      mGroup.userData.rotOffset = rotOff
+      mGroup.userData.rotation = rotDeg
       moduleGroupsRef.current[design.id] = mGroup
       mGroup.userData.moduleId = design.id
       mGroup.userData.moduleWidth = W
@@ -1221,6 +1547,13 @@ export default function Viewer3D({
       const yBase = 0
       const iW = W - 2 * T  // internal width
 
+      // ★ DESK RENDER 2026-07-22: la topología 'desk' tiene su propia rama fiel al
+      //   motor (tampo sobrepuesto, laterales H−T, pedestal por lado, faldón, simple).
+      //   El armado genérico de carcasa NO aplica a un escritorio (dibujaba techo/piso/
+      //   fondo completos que el motor no corta).
+      const isDeskViz = cfg.moduleType === 'desk'
+
+      if (!isDeskViz) {
       // === LATERAL LEFT ===
       const lp = makeMesh(T, H, D, bodyColor, 'Lateral Izquierdo', 'structural')
       lp.position.set(-W / 2 + T / 2 + xOffset, yBase + H / 2, D / 2)
@@ -1232,9 +1565,31 @@ export default function Viewer3D({
       mGroup.add(rp)
 
       // === TOP ===
-      const tp = makeMesh(iW, T, D, bodyColor, 'Techo', 'structural')
-      tp.position.set(xOffset, yBase + H - T / 2, D / 2)
-      mGroup.add(tp)
+      // ★ 2026-10-15 — espejo de useTieRails del motor: base + encimera (no 'standard') o
+      //   topTieRails → 2 travesaños (70mm con encimera, 50mm sin) y NO un Techo macizo.
+      //   Antes el visor dibujaba siempre un Techo de 18mm: con gavetas pegadas al tampo se
+      //   veían tiras de MDF que el despiece no tiene.
+      const vizTieRails = (cfg.moduleType === 'base' && cfg.hasCountertop && cfg.moduleType !== 'standard')
+        || (cfg.topTieRails === true && cfg.moduleType !== 'aereo')
+      if (vizTieRails) {
+        const tieHU = (cfg.tieRailHeight > 0 ? cfg.tieRailHeight : ((cfg.moduleType === 'base' && cfg.hasCountertop) ? 70 : 50)) * SCALE
+        // Espejo de drawerTopFlush del motor: base+tampo+gavetas sin puertas → SOLO el travesaño
+        // trasero (el frontal asomaba sobre el último frente).
+        const topFlush = cfg.moduleType === 'base' && cfg.hasCountertop && (cfg.numDrawers || 0) > 0 &&
+          !cfg.hasDoors && !cfg.topShelf && cfg.drawerFrontStyle !== 'cava45' && cfg.topTieRails !== true
+        if (!topFlush) {
+          const trF = makeMesh(iW, tieHU, T, bodyColor, 'Travesaño Frontal', 'structural')
+          trF.position.set(xOffset, yBase + H - tieHU / 2, D - T / 2 - 20 * SCALE)
+          mGroup.add(trF)
+        }
+        const trB = makeMesh(iW, tieHU, T, bodyColor, 'Travesaño Trasero', 'structural')
+        trB.position.set(xOffset, yBase + H - tieHU / 2, BT + T / 2)
+        mGroup.add(trB)
+      } else {
+        const tp = makeMesh(iW, T, D, bodyColor, 'Techo', 'structural')
+        tp.position.set(xOffset, yBase + H - T / 2, D / 2)
+        mGroup.add(tp)
+      }
 
       // === BOTTOM ===
       const bp = makeMesh(iW, T, D, bodyColor, 'Base', 'structural')
@@ -1246,15 +1601,52 @@ export default function Viewer3D({
       const bk = makeMesh(iW, fullBkH, BT, bodyColor, 'Fondo', 'structural')
       bk.position.set(xOffset, yBase + BH + T + fullBkH / 2, BT / 2 + 0.01)
       mGroup.add(bk)
+      } // end !isDeskViz (carcasa genérica)
 
       const iD = D - BT - 0.2
       const zCenter = BT + iD / 2 + 0.1
 
+      // ★ SSOT 2026-07-20: la caja de gaveta se LEE del payload del motor (derivada de
+      //   las piezas reales de la lista de corte) en vez de recalcularse aquí.
+      //   El visor usaba `iD − 4`: divergía ~18mm de lo fabricado y, peor, ENMASCARABA
+      //   geometría imposible (una caja de 250mm en un mueble de 150mm se dibujaba
+      //   como 102mm y "encajaba" perfecta). Aditivo y con fallback:
+      //   - `engBox` presente  → se usa la geometría real del motor.
+      //   - módulo del motor SIN caja (`drawerBox: null`) → el motor la declaró NO
+      //     fabricable: se dibuja solo el frente, sin mentir con una caja inexistente.
+      //   - payload antiguo/sin piezas → fórmula histórica (cero regresión).
+      const engBox        = design?.drawerBox || null
+      const isEnginePayload = Array.isArray(design?.pieces) && design.pieces.length > 0
+      const boxDepthU     = engBox?.depth != null ? engBox.depth * SCALE : (iD - 4)
+      const boxOuterWU    = engBox?.outerWidth != null ? engBox.outerWidth * SCALE : null
+      const skipDrawerBox = isEnginePayload && !engBox
+
       // === BASEBOARD / FEET ===
-      if (cfg.baseboard !== false) {
-        const fr = makeMesh(iW, BH, T, bodyColor, 'Zocalo Frontal', 'baseboard')
-        fr.position.set(xOffset, BH / 2, D - T / 2 - 5)
-        mGroup.add(fr)
+      // ★ RODAPIÉ UNIVERSAL 2026-07-20 — alineado con closetEngine.js. Tres divergencias
+      //   corregidas, todas aditivas:
+      //   1) RECUO: el visor usaba `5` (=50mm); el motor ahora usa BASEBOARD.INSET=100mm
+      //      con clamp por fondo. Se replica la MISMA fórmula → 0mm de divergencia.
+      //   2) GUARD DE AÉREO: al visor le faltaba. Un colgado con `baseboard` undefined
+      //      dibujaba un zócalo que el motor NO corta (un aéreo no toca el piso).
+      //   3) baseType 'legs'/'none': el motor solo emite zócalo en 'recessed'; el visor
+      //      lo pintaba siempre. En 'legs' ahora se dibujan solo las patas.
+      const isAereoMod  = cfg.moduleType === 'aereo'
+      const bbType      = cfg.baseType || (cfg.baseboard === false ? 'none' : 'recessed')
+      const showBase    = cfg.baseboard !== false && cfg.hasRodapie !== false && cfg.hasPlinth !== false && !isAereoMod && !isDeskViz
+      // Mismo clamp que el motor: inset = min(100, floor((D − T − 50) / 2)), en mm.
+      const bbInsetMM   = Math.max(0, Math.min(100, Math.floor((D / SCALE - T / SCALE - 50) / 2)))
+      const bbInsetU    = bbInsetMM * SCALE
+
+      if (showBase) {
+        if (bbType === 'recessed') {
+          const fr = makeMesh(iW, BH, T, bodyColor, 'Zocalo Frontal', 'baseboard')
+          fr.position.set(xOffset, BH / 2, D - T / 2 - bbInsetU)
+          mGroup.add(fr)
+          // Zócalo trasero: el motor lo corta (RODAPIE-TRASERO) y el visor lo omitía.
+          const bkz = makeMesh(iW, BH, T, bodyColor, 'Zocalo Trasero', 'baseboard')
+          bkz.position.set(xOffset, BH / 2, T / 2 + bbInsetU)
+          mGroup.add(bkz)
+        }
 
         for (const fx of [-1, 1]) {
           const foot = makeMesh(3, BH, 3, 0x222222, 'Pata', 'feet')
@@ -1269,8 +1661,14 @@ export default function Viewer3D({
 
       // === DRAWERS ===
       const nD = cfg.numDrawers || 0
-      const isHorizontal = cfg.drawerLayout === 'horizontal'
-      const maxDH = (H - BH - 2 * T) / (isHorizontal ? Math.ceil(nD / 2) : nD)
+      // ★ 2026-10-15 — columnas REALES del motor (drawerColumns 2..4; 'horizontal' = 2). Antes se
+      //   hardcodeaba 2 y el motor ya soportaba hasta 4 (más las inferidas por divisores).
+      const dCols = nD > 1
+        ? ((cfg.drawerColumns >= 2 && cfg.drawerColumns <= 4) ? Math.floor(cfg.drawerColumns)
+          : (cfg.drawerLayout === 'horizontal' ? 2 : 1))
+        : 1
+      const isHorizontal = dCols > 1
+      const maxDH = (H - BH - 2 * T) / (isHorizontal ? Math.ceil(nD / dCols) : nD)
       const dH = Math.min((cfg.drawerHeight || 180) * SCALE, maxDH)
       let curY = yBase + BH + T
 
@@ -1292,38 +1690,216 @@ export default function Viewer3D({
         add(boxW - 2 * wall, bt, boxD - 2 * wall, cx, cy - boxH / 2 + bt / 2, cz, 'Fondo Cajón')
       }
 
-      if (nD > 0) {
+      // ★ DESK RENDER 2026-07-22 — rama fiel al motor (generateDeskFurniture):
+      //   mismas fórmulas de posición convertidas a coordenadas centradas del visor
+      //   (x_visor = x_motor − W/2). Caja de gaveta desde drawerBox del motor (SSOT).
+      if (isDeskViz) {
+        const mmW = cfg.width || 1200, mmT = cfg.thickness || 18
+        const hasPed = cfg.hasPedestal !== false
+        const side = cfg.pedestalSide === 'left' ? 'left' : 'right'
+        // Clamp de pedestalWidth IDÉNTICO al motor
+        const pedWmm = Math.min(Math.max(cfg.pedestalWidth || 400, 300), mmW - 600 > 300 ? mmW - 600 : mmW * 0.4)
+        const PW = pedWmm * SCALE
+        const latH = H - T
+        const toV = (xMotor) => xMotor - W / 2 + xOffset   // motor 0..W → visor centrado
+
+        // Tampo sobrepuesto: ancho completo, apoya sobre laterales (y pedestal)
+        const tampo = makeMesh(W, T, D, ctColor !== TYPE_COLORS.countertop ? ctColor : bodyColor, 'Tampo Escritorio', 'countertop')
+        tampo.position.set(xOffset, latH + T / 2, D / 2)
+        mGroup.add(tampo)
+
+        // Laterales de apoyo (H − T, el tampo apoya encima)
+        for (const [nm, xm] of [['Lateral Izquierdo', T / 2], ['Lateral Derecho', W - T / 2]]) {
+          const lm = makeMesh(T, latH, D, bodyColor, nm, 'structural')
+          lm.position.set(toV(xm), latH / 2, D / 2)
+          mGroup.add(lm)
+        }
+
+        if (hasPed) {
+          const divXm = side === 'right' ? (W - PW + T / 2) : (PW - T / 2)
+          const pedMidXm = side === 'right' ? (W - PW / 2) : (PW / 2)
+          const pedInterior = PW - 2 * T
+          const pedCXm = side === 'right' ? (W - PW + T + pedInterior / 2) : (T + pedInterior / 2)
+
+          const dv = makeMesh(T, latH, D, bodyColor, 'Costado Pedestal', 'structural')
+          dv.position.set(toV(divXm), latH / 2, D / 2)
+          mGroup.add(dv)
+
+          const pb = makeMesh(pedInterior, T, D - BT, bodyColor, 'Base Pedestal', 'structural')
+          pb.position.set(toV(pedMidXm), T / 2, (D - BT) / 2 + BT)
+          mGroup.add(pb)
+
+          const pf = makeMesh(pedInterior, latH - T, BT, bodyColor, 'Fondo Pedestal', 'structural')
+          pf.position.set(toV(pedMidXm), (latH + T) / 2, BT / 2 + 0.01)
+          mGroup.add(pf)
+
+          // ★ AUTO-FIT + TRAVESAÑO 2026-07-23 (espejo EXACTO del motor):
+          //   Travesaño de cierre (drawerRailHeight, estándar 50mm) pegado al tampo;
+          //   las gavetas se estiran para llenar el pedestal debajo, sin hueco.
+          const CLEAR_P = 16 * SCALE
+          const reqDrw  = cfg.numDrawers || 0
+          const railHU  = (reqDrw > 0 && cfg.drawerPrivacyPanel !== false)
+            ? Math.max(50, Math.round(cfg.drawerRailHeight || 50)) * SCALE
+            : 0
+          const usableHU    = latH - T
+          const drawerZoneU = usableHU - railHU
+          const MINH_P = 80 * SCALE
+          const nDrw = Math.min(reqDrw, Math.max(0, Math.floor(drawerZoneU / (MINH_P + CLEAR_P))))
+          const dhP = nDrw > 0 ? Math.max(MINH_P, (drawerZoneU / nDrw) - CLEAR_P) : 0
+          for (let i = 0; i < nDrw; i++) {
+            const yC = T + i * (dhP + CLEAR_P) + dhP / 2
+            const dKey = `${design.id}-d${i}`
+            const df = makeMesh(pedInterior - 0.4, dhP - 0.4, T, frontColor, `Frente Gaveta ${i + 1}`, 'drawer_front', dKey)
+            df.position.set(toV(pedCXm), yC, D - T / 2)
+            mGroup.add(df)
+            if (!skipDrawerBox) {
+              addDrawerBox(toV(pedCXm), yC, boxOuterWU ?? (pedInterior - (26 * SCALE)), dhP - 4, boxDepthU, zCenter, dKey)
+            }
+          }
+          // Travesaño de cierre PEGADO bajo el tampo (tope en latH).
+          if (railHU > 0 && nDrw > 0) {
+            const rail = makeMesh(pedInterior, railHU, T, bodyColor, 'Travesaño Superior', 'structural')
+            rail.position.set(toV(pedCXm), latH - railHU / 2, D - T / 2)
+            mGroup.add(rail)
+          }
+        }
+
+        // Faldón trasero (modesty panel) — pegado bajo el tampo, mismo clamp del motor
+        const latHmm = latH / SCALE
+        const apronHmm = Math.min(140, Math.max(90, Math.round(latHmm * 0.15)))
+        const apronH = apronHmm * SCALE
+        const kneeSpan = hasPed ? (W - PW - T) : (W - 2 * T)
+        // ★ FIX 2026-07-23: faldón centrado en el vano REAL (espejo del motor),
+        //   antes corrido ½T y pisando el lateral.
+        const apronXm = hasPed
+          ? (side === 'right' ? ((W - PW + T) / 2) : ((W + PW - T) / 2))
+          : W / 2
+        const ap = makeMesh(kneeSpan, apronH, T, bodyColor, 'Faldon Trasero', 'structural')
+        ap.position.set(toV(apronXm), latH - apronH / 2, BT + T / 2 + 0.02)
+        mGroup.add(ap)
+      }
+
+      // ★ 2026-10-15 — base sin puertas / cómoda pura: el MOTOR alinea y estira las gavetas
+      //   (zona/n, pegadas bajo el tampo). El visor las apilaba desde abajo con drawerHeight +
+      //   SEP → hueco + tiras que no existen en el despiece. Se dibujan desde las piezas.
+      const engDrawerFronts = isEnginePayload ? design.pieces.filter(q => q.type === 'drawer_front' && q.drawerGroupId) : []
+      const fromEngine = nD > 0 && !isDeskViz && engDrawerFronts.length > 0 &&
+        !(cfg.moduleType !== 'base' && (cfg.hasDoors || (cfg.numShelves || 0) > 0)) &&
+        !(cfg.hasDoors && cfg.moduleType === 'base' && (cfg.doorType === 'sliding' || cfg.ovenPanel))
+      // ★ 2026-10-15 — BASE MIXTO (gavetas + puertas): frentes, SEP, puertas, estantes y divisores
+      //   se dibujan desde el despiece del motor → 1:1 en mm, sin luces dobles de T.
+      const engineDrives = fromEngine && cfg.moduleType === 'base' && !!cfg.hasDoors
+      if (fromEngine) {
+        const toVx = (xm) => xOffset + xm * SCALE - W / 2
+        for (const f of engDrawerFronts) {
+          const dKey = `${design.id}-${f.drawerGroupId}`
+          const fm = makeMesh(f.width * SCALE, f.height * SCALE, T, frontColor, f.name, 'drawer_front', dKey)
+          fm.position.set(toVx(f.x), yBase + f.y * SCALE, D - T / 2)
+          mGroup.add(fm)
+          if (!skipDrawerBox) {
+            const lat = design.pieces.find(q => q.drawerGroupId === f.drawerGroupId && /^Lateral Caj/i.test(q.name))
+            const bot = design.pieces.find(q => q.drawerGroupId === f.drawerGroupId && q.type === 'drawer_bottom')
+            if (lat && bot) addDrawerBox(toVx(f.x), yBase + f.y * SCALE, bot.width * SCALE, lat.height * SCALE, boxDepthU, zCenter, dKey)
+          }
+        }
+        // Montantes entre columnas de gavetas (DIV-GAV): vienen del despiece.
+        for (const mp of design.pieces.filter(q => /^DIV-GAV-/.test(String(q.id)))) {
+          const mm = makeMesh(T, mp.height * SCALE, iD - 1, bodyColor, mp.name, 'structural')
+          mm.position.set(toVx(mp.x), yBase + mp.y * SCALE, zCenter)
+          mGroup.add(mm)
+        }
+        // Separador SÓLO si el motor lo emitió (SEP / PRIV_SEP): espejo 1:1 del despiece.
+        for (const sp of design.pieces.filter(q => /^(SEP|PRIV_SEP)-/.test(String(q.id)))) {
+          const sm = makeMesh(sp.width * SCALE, T, iD, bodyColor, sp.name, 'shelf')
+          sm.position.set(toVx(sp.x), yBase + sp.y * SCALE, zCenter)
+          mGroup.add(sm)
+        }
+        if (engineDrives) {
+          if (cfg.showDoors !== false) {
+            for (const dp of design.pieces.filter(q => q.type === 'standard_door')) {
+              const dm = makeMesh(dp.width * SCALE, dp.height * SCALE, T, frontColor, dp.name, 'standard_door')
+              dm.position.set(toVx(dp.x), yBase + dp.y * SCALE, D - T / 2)
+              mGroup.add(dm)
+            }
+          }
+          for (const sh of design.pieces.filter(q => /^PRAT-/.test(String(q.id)))) {
+            const shm = makeMesh(sh.width * SCALE, T, sh.height * SCALE, bodyColor, sh.name, 'shelf')
+            shm.position.set(toVx(sh.x), yBase + sh.y * SCALE, zCenter)
+            mGroup.add(shm)
+          }
+          for (const dv of design.pieces.filter(q => /^DIV-(?!GAV)/.test(String(q.id)))) {
+            const dvm = makeMesh(T, dv.height * SCALE, iD - 1, bodyColor, dv.name, 'structural')
+            dvm.position.set(toVx(dv.x), yBase + dv.y * SCALE, zCenter)
+            mGroup.add(dvm)
+          }
+        }
+        // Estantes (si los hay) quedan en el hueco libre BAJO las gavetas pegadas al tampo.
+        curY = yBase + Math.max(BH + T, Math.min(...engDrawerFronts.map(f => (f.y - f.height / 2) * SCALE)))
+      }
+
+      if (nD > 0 && !isDeskViz && !fromEngine) {
         if (isHorizontal) {
-          const colW = iW / 2
-          const drawersPerCol = Math.ceil(nD / 2)
-          for (let col = 0; col < 2; col++) {
+          // VULN-06 FIX (2026-10-15 generalizado a N columnas): cada montante entre columnas
+          // ocupa T → colW = (iW − (cols−1)·T)/cols, igual que drawerW del motor.
+          const colW = (iW - (dCols - 1) * T) / dCols
+          const drawersPerCol = Math.ceil(nD / dCols)
+          for (let c = 1; c < dCols; c++) {
+            const mont = makeMesh(T, drawersPerCol * dH, iD - 1, bodyColor, `Montante Gavetas ${dCols > 2 ? c : 'Central'}`, 'structural')
+            mont.position.set(xOffset - iW / 2 + c * (colW + T) - T / 2, yBase + BH + T + drawersPerCol * dH / 2, zCenter)
+            mGroup.add(mont)
+          }
+          for (let col = 0; col < dCols; col++) {
             let colY = yBase + BH + T
-            const startX = xOffset - iW / 2 + colW / 2 + col * colW
+            const startX = xOffset - iW / 2 + colW / 2 + col * (colW + T)
             for (let i = 0; i < drawersPerCol; i++) {
               if (col * drawersPerCol + i >= nD) break
-              const dKey = `m${dIdx}-d${col}-${i}`
+              const dKey = `${design.id}-d${col}-${i}` // A1 FIX: clave estable por design.id, no por posición
               const df = makeMesh(colW - 0.4, dH - 0.4, T, frontColor, `Frente Gaveta H-${col + 1}-${i + 1}`, 'drawer_front', dKey)
               df.position.set(startX, colY + dH / 2, D - T / 2)
               mGroup.add(df)
-              addDrawerBox(startX, colY + dH / 2, colW - 3, dH - 4, iD - 4, zCenter, dKey)
+              // VULN-02 FIX: Holgura real de 26mm * SCALE (13mm por lado)
+              // ★ SSOT 2026-07-20: PROFUNDIDAD desde el motor. El ancho se mantiene
+              //   local: este bloque asume 2 columnas fijas y el motor soporta 2..4
+              //   (deuda abierta), así que su outerWidth puede no corresponder a esta
+              //   retícula. La divergencia documentada era la profundidad.
+              if (!skipDrawerBox) {
+                addDrawerBox(startX, colY + dH / 2, colW - (26 * SCALE), dH - 4, boxDepthU, zCenter, dKey)
+              }
               colY += dH
             }
           }
-          curY += Math.ceil(nD / 2) * dH
+          curY += drawersPerCol * dH
         } else {
           for (let i = 0; i < nD; i++) {
-            const dKey = `m${dIdx}-d${i}`
+            const dKey = `${design.id}-d${i}` // A1 FIX: clave estable por design.id, no por posición
             const df = makeMesh(iW - 0.4, dH - 0.4, T, frontColor, `Frente Gaveta ${i + 1}`, 'drawer_front', dKey)
             df.position.set(xOffset, curY + dH / 2, D - T / 2)
             mGroup.add(df)
-            addDrawerBox(xOffset, curY + dH / 2, iW - 3, dH - 4, iD - 4, zCenter, dKey)
+            // VULN-02 FIX: Holgura real de 26mm * SCALE (13mm por lado)
+            // ★ SSOT 2026-07-20: ancho y profundidad REALES del motor (columna única,
+            //   la geometría del payload corresponde 1:1 con esta caja).
+            if (!skipDrawerBox) {
+              addDrawerBox(xOffset, curY + dH / 2, boxOuterWU ?? (iW - (26 * SCALE)), dH - 4, boxDepthU, zCenter, dKey)
+            }
             curY += dH
           }
+        }
+
+        // VULN-07 FIX: Repisa separadora colocada inmediatamente sobre cajones (igual que closetEngine.js)
+        // ★ 2026-10-15: en clóset (gavetas abajo + puertas/estantes arriba) el motor deja
+        //   DRAWER_TOP_CLEARANCE (16mm) entre el borde superior del último frente y la SEP:
+        //   frente = pitch − 3 junta − 2 holgura ⇒ la SEP sube (16 − 3 − 2) = 11mm sobre el pitch.
+        if (cfg.moduleType !== 'base' && (cfg.hasDoors || (cfg.numShelves || 0) > 0)) curY += 11 * SCALE
+        if (curY < yBase + H - T) {
+          const tapa = makeMesh(iW, T, iD, bodyColor, 'Repisa Separadora (encima gavetas)', 'shelf')
+          tapa.position.set(xOffset, curY + T / 2, zCenter)
+          mGroup.add(tapa)
+          curY += T
         }
       }
 
       // === DOORS ===
-      if (cfg.hasDoors) {
+      if (cfg.hasDoors && cfg.showDoors !== false && !engineDrives) {
         const nDoors = cfg.numDoors || 2
         const doorW = iW / nDoors
         const doorH = H - (curY - yBase) - T
@@ -1342,7 +1918,7 @@ export default function Viewer3D({
       // When drawers exist (any layout), divider goes from above drawers to top only.
       // When no drawers, divider spans full internal height.
       const nDiv = cfg.numDividers || 0
-      if (nDiv > 0) {
+      if (nDiv > 0 && !engineDrives) {
         let divStartY, divHeight
         if (nD > 0) {
           // Divider only in the shelf/door zone ABOVE the drawers
@@ -1366,14 +1942,7 @@ export default function Viewer3D({
 
       // === SHELVES ===
       const nS = cfg.numShelves || 0
-      if (nS > 0) {
-        // Separator after drawers
-        if (nD > 0 && curY < yBase + H - T) {
-          const tapa = makeMesh(iW, T, iD, bodyColor, 'Divisoria H', 'shelf')
-          tapa.position.set(xOffset, curY + T / 2, zCenter)
-          mGroup.add(tapa)
-          curY += T
-        }
+      if (nS > 0 && !engineDrives) {
         const remainingH = H - (curY - yBase) - T
         const spacing = remainingH / (nS + 1)
         for (let i = 0; i < nS; i++) {
@@ -1396,60 +1965,41 @@ export default function Viewer3D({
     // a single merged countertop slab spanning the full width of each chain.
     // This eliminates the seam / gap between side-by-side module countertops.
     {
-      // ★ FIX: auto-include base/kitchen modules even if hasCountertop not explicitly set
-      const BASE_TYPES = new Set(['base', 'kitchen_base', 'base_cocina', 'cocina_base', 'base_kitchen'])
-      const ctModules = modules.filter(m => {
-        const cfg = m?.configuration
-        const isBase = BASE_TYPES.has(cfg?.moduleType) || BASE_TYPES.has(m?.type)
-        return (cfg?.hasCountertop || isBase) && !hiddenModules.has(m.id) && moduleGroupsRef.current[m.id]
+      // ★ 2026-10-10 — TAMPO POR CLÚSTER COPLANAR (lib/countertopLayout.js).
+      //   Antes: cadena por cercanía en X (150 mm, sin límite inferior) y tampo a la ALTURA
+      //   MÁXIMA → un ropero 2100 junto a un balcão 720 dejaba un tampo volando a 2100 sobre
+      //   el balcão. Ahora: solo módulos elegibles (sin torres ≥1800, aéreos, escritorios ni
+      //   girados), contiguos ≤5 mm, misma cara superior ±2 mm, misma fila; y la caja usa la
+      //   posición REAL (x, y elevación, z) — antes asumía y=0 y z=0.
+      const ctItems = []
+      const ctById = {}
+      ;(Array.isArray(modules) ? modules : []).forEach(m => {
+        const grp = m?.id && moduleGroupsRef.current[m.id]
+        if (!grp || hiddenModules.has(m.id) || !m.configuration) return
+        const rotation = grp.userData.rotation || 0
+        if (!countertopEligibility(m, rotation).ok) return
+        const cfg = m.configuration
+        const off = grp.userData.rotOffset || { dx: 0, dz: 0 }
+        ctItems.push({
+          id: m.id,
+          box: moduleWorldBox({
+            width: cfg.width || 600, height: cfg.height || 720, depth: cfg.depth || 580,
+            anchorX: (grp.position.x - off.dx) / SCALE, anchorZ: (grp.position.z - off.dz) / SCALE,
+            y: grp.position.y / SCALE, rotation,
+          }),
+        })
+        ctById[m.id] = m
       })
 
-      if (ctModules.length > 0) {
-        // ★ Compute bounding boxes directly from config + mGroup.position
-        // (avoids world-matrix update race — setFromObject needs a render pass first)
-        const ctBoxes = ctModules
-          .map(m => {
-            const cfg  = m.configuration
-            const W    = (cfg.width  || 600) * SCALE
-            const H    = (cfg.height || 720) * SCALE
-            const D    = (cfg.depth  || 580) * SCALE
-            const mGrp = moduleGroupsRef.current[m.id]
-            return {
-              module: m,
-              box: {
-                min: { x: mGrp.position.x - W / 2, y: 0,  z: 0 },
-                max: { x: mGrp.position.x + W / 2, y: H,  z: D },
-              }
-            }
-          })
-          .sort((a, b) => a.box.min.x - b.box.min.x)   // order left → right
-
-        // Tolerance constants (scene units: 1 unit = 10 mm)
-        const X_TOUCH = 15   // ≈ 150 mm gap tolerance — catches default placement + snapped modules
-        const Z_ALIGN = 15   // ≈ 150 mm front-face depth alignment tolerance
-
-        // Build adjacency chains (all values are plain numbers now)
-        const chains = [[ctBoxes[0]]]
-        for (let i = 1; i < ctBoxes.length; i++) {
-          const prev = ctBoxes[i - 1]
-          const curr = ctBoxes[i]
-          const xGap  = curr.box.min.x - prev.box.max.x
-          const zDiff = Math.abs(curr.box.max.z - prev.box.max.z)
-          if (xGap <= X_TOUCH && zDiff <= Z_ALIGN) {
-            chains[chains.length - 1].push(curr)
-          } else {
-            chains.push([curr])
-          }
-        }
-
-
-        // Create one unified slab per chain
-        chains.forEach(chain => {
-          const xMin   = chain[0].box.min.x
-          const xMax   = chain[chain.length - 1].box.max.x
-          const topY   = Math.max(...chain.map(c => c.box.max.y))
-          const frontZ = Math.max(...chain.map(c => c.box.max.z))
-          const backZ  = Math.min(...chain.map(c => c.box.min.z))
+      if (ctItems.length > 0) {
+        const clusters = buildCountertopClusters(ctItems)
+        clusters.forEach(cl => {
+          const chain  = cl.ids.map(id => ({ module: ctById[id] }))
+          const xMin   = cl.xMin * SCALE
+          const xMax   = cl.xMax * SCALE
+          const topY   = cl.topY * SCALE
+          const frontZ = cl.zMax * SCALE
+          const backZ  = cl.zMin * SCALE
 
           const cfg0     = chain[0].module.configuration
           const ctColor  = MATERIAL_COLORS[cfg0.countertopMaterial] || TYPE_COLORS.countertop
@@ -1521,10 +2071,11 @@ export default function Viewer3D({
       const maxDim = Math.max(size.x, size.y, size.z) || 10
       const fov = camRef.current.fov * (Math.PI / 180)
       const cameraDistance = Math.abs(maxDim / 2 / Math.tan(fov / 2)) * 1.8
+      const frontAtMinZ = frontFacesMinZ(modules)
       camRef.current.position.set(
         bCenter.x + cameraDistance * 0.5,
         bCenter.y + size.y * 0.4,
-        bCenter.z + cameraDistance
+        bCenter.z + (frontAtMinZ ? -cameraDistance : cameraDistance)
       )
       controlsRef.current.target.copy(bCenter)
       controlsRef.current.update()
@@ -1605,14 +2156,19 @@ export default function Viewer3D({
       ;(modules || []).forEach(m => { const c = m?.configuration; if (c) totalW += (c.width || 600) * SCALE })
       g.position.x = totalW + W / 2 + (modules && modules.length ? 5 : 0)
     }
-    if (cfg.moduleType === 'aereo') g.position.y = (cfg.mountHeight || 1400) * SCALE
+    // ★ 2026-07-26: mismo fix que el mountY de arriba (constante única + `??`).
+    if (cfg.moduleType === 'aereo') g.position.y = (cfg.mountHeight ?? AEREO_MOUNT.DEFAULT) * SCALE
 
     scene.add(g)
     overlayGroupRef.current = g
 
     return () => {
       if (overlayGroupRef.current) {
-        scene.remove(overlayGroupRef.current)
+        // A2 FIX: `scene` es la variable local capturada al inicio del effect (no sceneRef.current).
+        // Guard defensivo: si el renderer fue desmontado antes que este cleanup corra,
+        // scene sigue siendo una referencia válida pero Three.js la habrá liberado.
+        // El null-check previene un crash silencioso en ese edge-case.
+        if (scene) scene.remove(overlayGroupRef.current)
         overlayGroupRef.current.traverse(obj => {
           if (obj.geometry) obj.geometry.dispose()
           if (obj.material) (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => m.dispose())
@@ -1637,10 +2193,45 @@ export default function Viewer3D({
   function buildFromPieces(design, dIdx, group, xOff) {
     const pieces = design.pieces || design.piezas || []
     if (!pieces.length) return
-    const scene = sceneRef.current
+    const cfg = design.configuration || {}
+    const Wm = (cfg.width || 600) * SCALE
+    const Dm = (cfg.depth || 580) * SCALE
 
     const mGroup = new THREE.Group()
-    mGroup.position.x = xOff
+    mGroup.name = String(design.id || `MOD-${dIdx + 1}`)  // ★ jerarquía nombrada en el .glb
+
+    // ★ ADITIVO 2026-10-29 — el builder fallback también respeta la POSICIÓN
+    //   guardada. Antes apilaba los módulos con un gap fijo de 5 mm e ignoraba
+    //   `design.position`; el par espejado quedaba separado y la ficha/técnica
+    //   calculaba cajas en el lugar equivocado. Usamos el mismo centro que el
+    //   builder paramétrico, así `moduleWorldBox` recibe el anchor correcto.
+    let saved = modulePositionsRef.current[design.id]
+    if (!saved && design?.position && typeof design.position.x === 'number' && !isNaN(design.position.x)) {
+      const py = design.position.y
+      saved = {
+        x: design.position.x * SCALE + Wm / 2,
+        z: (design.position.z || 0) * SCALE,
+        y: (py !== undefined && py !== null) ? py * SCALE : 0,
+      }
+      modulePositionsRef.current[design.id] = saved
+    }
+    if (saved) {
+      mGroup.position.set(saved.x, saved.y ?? 0, saved.z ?? 0)
+    } else {
+      mGroup.position.set(xOff + Wm / 2, 0, 0)
+      modulePositionsRef.current[design.id] = { x: mGroup.position.x, z: 0, y: 0 }
+    }
+
+    const rotDeg = normalizeRotation(design.rotation)
+    const rotOff = rotationOffset(Dm, rotDeg)
+    mGroup.position.x += rotOff.dx
+    mGroup.position.z += rotOff.dz
+    mGroup.rotation.y = (rotDeg * Math.PI) / 180
+    mGroup.userData.rotOffset = rotOff
+    mGroup.userData.rotation = rotDeg
+    mGroup.userData.moduleId = design.id
+    mGroup.userData.moduleWidth = Wm
+    moduleGroupsRef.current[design.id] = mGroup
 
     pieces.forEach((p, i) => {
       const w = (p.width || 100) * SCALE
@@ -1648,20 +2239,41 @@ export default function Viewer3D({
       const d = (p.thickness || 18) * SCALE
       const color = TYPE_COLORS[p.type] || TYPE_COLORS.structural
 
-      const geo = new THREE.BoxGeometry(w, h, d)
+      // ★ ADITIVO 2026-10-29 — eje del espesor. Las piezas de base_regrueso traen
+      //   `orientation` porque width/height son medidas de CORTE, no ejes 3D:
+      //   un lateral (524×770×15) tiene el espesor en X, no en Z.
+      const ori = p.orientation || 'z'
+      let geo
+      if (ori === 'x')      geo = new THREE.BoxGeometry(d, h, w)
+      else if (ori === 'y') geo = new THREE.BoxGeometry(w, d, h)
+      else                  geo = new THREE.BoxGeometry(w, h, d)
       const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.04, transparent: true, envMapIntensity: 0.5 })
       const mesh = new THREE.Mesh(geo, mat)
       mesh.castShadow = true
-      mesh.position.set((p.x || 0) * SCALE, (p.y || 0) * SCALE, (p.z || 0) * SCALE)
+      // Las piezas traen `x` absoluta desde el borde izquierdo del módulo; el
+      // grupo ahora está centrado, así que se resta media anchura.
+      mesh.position.set((p.x || 0) * SCALE - Wm / 2, (p.y || 0) * SCALE, (p.z || 0) * SCALE)
 
       const edgesGeo = new THREE.EdgesGeometry(geo)
       const edgesMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.06 })
       const edgeHelper = new THREE.LineSegments(edgesGeo, edgesMat)
       edgeHelper.userData._isEdge = true
+      edgeHelper.position.copy(mesh.position)
 
       const pos = mesh.position.clone()
+      // ★ 2026-07-26 (auditoría CAD): igual que el builder principal — GLTFExporter
+      //   lee object.name, no userData. Sin esto el .glb sale con nodos anónimos.
+      mesh.name = `${design.id || `MOD-${dIdx + 1}`}__${String(p.name || p.type || `piece-${i}`).replace(/\s+/g, '_')}`
+      // ★ 2026-07-26: el builder fallback (diseños legacy sin `configuration`) no
+      //   asignaba drawerKey → en esos módulos el clic en el frente no abría la gaveta.
+      //   Se deriva del número que ya trae el nombre de la pieza ("Frente Gaveta 2"),
+      //   para que frente y caja de la MISMA gaveta compartan clave y se muevan juntos.
+      const _n = String(p.name || '').match(/(\d+)\s*$/)
+      const _isDrawer = /drawer_front|drawer_box|drawer_bottom/.test(p.type || '')
+      const _drawerKey = _isDrawer ? `${design.id || `MOD-${dIdx + 1}`}-d${_n ? _n[1] : i}` : null
       mesh.userData = {
         id: p.id || `piece-${dIdx}-${i}`,
+        drawerKey: _drawerKey,
         moduleId: design.id,
         w: p.width, h: p.height, d: p.thickness,
         name: p.name || p.type,
@@ -1681,20 +2293,349 @@ export default function Viewer3D({
 
       meshesRef.current.push(mesh)
       mGroup.add(mesh)
-      if (scene) scene.add(edgeHelper)
+      // La arista debe viajar con el módulo (arrastre/giro), no quedar en la escena.
+      mGroup.add(edgeHelper)
     })
 
     group.add(mGroup)
   }
 
-  // --- Export PNG ---
-  const handleExport = useCallback(() => {
-    if (!rendererRef.current) return
-    const link = document.createElement('a')
-    link.download = `orbin-design-${Date.now()}.png`
-    link.href = rendererRef.current.domElement.toDataURL('image/png')
-    link.click()
+  // ─── ★ 2026-10-10 — Cajas reales (mm) de los módulos visibles ─────────────────
+  //   Fuente única para cotas, vistas técnicas y ficha: posición real del grupo
+  //   (incluye arrastres) + dimensiones de la config + giro.
+  const collectOverlayItems = () => {
+    const items = []
+    let selectedBox = null, selectedInfo = null
+    ;(Array.isArray(modules) ? modules : []).forEach(m => {
+      const cfg = m?.configuration
+      const grp = m?.id && moduleGroupsRef.current[m.id]
+      if (!cfg || !grp || hiddenModules.has(m.id)) return
+      const off = grp.userData.rotOffset || { dx: 0, dz: 0 }
+      const rotation = grp.userData.rotation || 0
+      const ax = (grp.position.x - off.dx) / SCALE, az = (grp.position.z - off.dz) / SCALE
+      const box = moduleWorldBox({
+        width: cfg.width || 600, height: cfg.height || 720, depth: cfg.depth || 580,
+        anchorX: ax, anchorZ: az, y: grp.position.y / SCALE, rotation,
+      })
+      items.push({ id: m.id, box, module: m })
+      if (m.id === selectedModuleId) {
+        selectedBox = box
+        const isAereo = cfg.moduleType === 'aereo'
+        selectedInfo = {
+          id: m.id, rotation, isAereo,
+          x: Math.round(ax - (cfg.width || 600) / 2), z: Math.round(az),
+          y: Math.round(isAereo ? (cfg.mountHeight ?? AEREO_MOUNT.DEFAULT) : grp.position.y / SCALE),
+        }
+      }
+    })
+    return { items, selectedBox, selectedInfo }
+  }
+
+  // ─── ★ 2026-10-10 (b) — VISTAS TÉCNICAS EN VIVO ───────────────────────────────
+  //   Frontal: cámara del lado del frente (z=+ para legacy, z=0 para base_regrueso).
+  //   Lateral: desde +X (perfil derecho). 3D: vuelve a la isométrica del frente.
+  //   Orbitar con el mouse devuelve el modo a '3D' (las cotas vuelven a incluir
+  //   profundidad).
+  const setTechnicalView = useCallback((mode) => {
+    const cam = camRef.current, controls = controlsRef.current, grp = groupRef.current
+    if (!cam || !controls || !grp) return
+    const box = new THREE.Box3().setFromObject(grp)
+    if (box.isEmpty()) return
+    // Encuadre que incluye las cotas (si están visibles): sin esto las cotas superiores
+    // y la de altura quedaban cortadas o debajo del HUD.
+    if (dimsGroupRef.current?.visible) {
+      dimsGroupRef.current.updateMatrixWorld(true)
+      box.union(new THREE.Box3().setFromObject(dimsGroupRef.current))
+    }
+    const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3())
+    const tanHalf = Math.tan((cam.fov * Math.PI) / 360)
+    const fitDist = (w, h) => (Math.max(h, w / (cam.aspect || 1)) / 2) / tanHalf * 1.3
+    const frontAtMinZ = frontFacesMinZ(modules)
+    let pos
+    if (mode === 'front') pos = new THREE.Vector3(
+      c.x, c.y, (frontAtMinZ ? box.min.z - fitDist(sz.x, sz.y) : box.max.z + fitDist(sz.x, sz.y))
+    )
+    else if (mode === 'side') pos = new THREE.Vector3(box.max.x + fitDist(sz.z, sz.y), c.y, c.z)
+    else pos = c.clone().add(new THREE.Vector3(1, 0.8, frontAtMinZ ? -1 : 1).normalize().multiplyScalar(Math.max(sz.x, sz.y, sz.z) * 2.2))
+    controls.target.copy(c)
+    cam.position.copy(pos)
+    cam.up.set(0, 1, 0)
+    cam.lookAt(c)
+    controls.update()
+    setViewMode(mode)
+  }, [modules])
+
+  useEffect(() => {
+    const controls = controlsRef.current
+    if (!controls) return
+    const onStart = () => setViewMode(m => (m === 'iso' ? m : 'iso'))
+    controls.addEventListener('start', onStart)
+    return () => controls.removeEventListener('start', onStart)
+  }, [isReady])
+
+  // Materiales sin resaltado de selección/hover mientras dura `fn` (fotos para cliente/taller)
+  const withCleanMaterials = (fn) => {
+    const restore = []
+    if (!stateRef.current.wireframe) {
+      meshesRef.current.forEach(m => {
+        const mat = m.material, ud = m.userData
+        if (!mat?.color || ud?.originalColor === undefined) return
+        restore.push([mat, mat.color.clone(), mat.emissive?.clone(), mat.emissiveIntensity, ud.edgeHelper, ud.edgeHelper?.material.color.clone(), ud.edgeHelper?.material.opacity])
+        mat.color.set(ud.originalColor)
+        if (mat.emissive) mat.emissive.set(0x000000)
+        if (ud.edgeHelper) { ud.edgeHelper.material.color.set(0x000000); ud.edgeHelper.material.opacity = 0.1 }
+      })
+    }
+    try { return fn() } finally {
+      restore.forEach(([mat, col, e, ei, edge, ec, eo]) => {
+        mat.color.copy(col); if (e && mat.emissive) mat.emissive.copy(e); mat.emissiveIntensity = ei
+        if (edge) { edge.material.color.copy(ec); edge.material.opacity = eo }
+      })
+    }
+  }
+
+  /**
+   * Render ORTOGONAL (proyección paralela real, sin perspectiva) de la composición con
+   * sus cotas de vista, a `pxW×pxH` px, sobre Charcoal #0D0D0D. Devuelve un <canvas>.
+   * Síncrono de punta a punta: ningún frame de la animación se intercala.
+   */
+  const renderOrthoView = (mode, items, pxW, pxH) => {
+    const renderer = rendererRef.current, scene = sceneRef.current, grp = groupRef.current
+    if (!renderer || !scene || !grp || !items.length) return null
+    const sideIds = mode === 'side' ? [items.reduce((a, b) => (b.box.xMax > a.box.xMax ? b : a)).id] : null
+    const ov = buildDimensionOverlay({ items, scale: SCALE, tolMm: 5, mode, sideIds })
+    scene.add(ov)
+    ov.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(grp).union(new THREE.Box3().setFromObject(ov))
+    const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3())
+    const viewW = (mode === 'side' ? sz.z : sz.x) * 1.08, viewH = sz.y * 1.08
+    const aspect = pxW / pxH
+    const fw = Math.max(viewW, viewH * aspect), fh = fw / aspect
+    const cam = new THREE.OrthographicCamera(-fw / 2, fw / 2, fh / 2, -fh / 2, 0.1, 20000)
+    if (mode === 'side') cam.position.set(box.max.x + 2000, c.y, c.z)
+    else cam.position.set(c.x, c.y, frontFacesMinZ(modules) ? box.min.z - 2000 : box.max.z + 2000)
+    cam.up.set(0, 1, 0)
+    cam.lookAt(c)
+    cam.updateProjectionMatrix()
+    const savedBg = scene.background, savedFog = scene.fog
+    const live = [dimsGroupRef.current, axesGroupRef.current].filter(Boolean).map(g => [g, g.visible])
+    live.forEach(([g]) => { g.visible = false })
+    try {
+      scene.background = new THREE.Color(0x0d0d0d)
+      scene.fog = null              // la niebla oscurece a 2000 u de distancia
+      renderer.setPixelRatio(1)
+      renderer.setSize(pxW, pxH, false)
+      renderer.render(scene, cam)
+      const out = document.createElement('canvas')
+      out.width = pxW; out.height = pxH
+      out.getContext('2d').drawImage(renderer.domElement, 0, 0, pxW, pxH)
+      return out
+    } finally {
+      scene.background = savedBg; scene.fog = savedFog
+      live.forEach(([g, v]) => { g.visible = v })
+      scene.remove(ov); disposeOverlay(ov)
+    }
+  }
+
+  // ─── ★ 2026-10-10 (b) — FICHA TÉCNICA DE TALLER (PNG) ─────────────────────────
+  //   Alzado frontal + perfil lateral ortogonales, cotas activas, pie técnico.
+  //   Lo que sale es exactamente la geometría del visor (misma escena, sin redibujo).
+  const handleExportSheet = useCallback(async () => {
+    const renderer = rendererRef.current
+    if (!renderer || isExportingSheet) return
+    const { items } = collectOverlayItems()
+    if (!items.length) return
+    setIsExportingSheet(true)
+    const prevRatio = renderer.getPixelRatio()
+    const prevSize = renderer.getSize(new THREE.Vector2())
+    try {
+      const PW = 1540, PH = 1340   // ≈ 2× de un panel de 770×670 → impresión nítida
+      const [front, side] = withCleanMaterials(() => [
+        renderOrthoView('front', items, PW, PH),
+        renderOrthoView('side', items, PW, PH),
+      ])
+      if (!front || !side) return
+      const W = 3200, H = 1960, HEAD = 150, FOOT = 300, GAP = 40
+      const sheet = document.createElement('canvas')
+      sheet.width = W; sheet.height = H
+      const g = sheet.getContext('2d')
+      g.fillStyle = '#0D0D0D'; g.fillRect(0, 0, W, H)
+      const font = (w, px) => `${w} ${px}px Inter, system-ui, sans-serif`
+      let projectId = ''
+      try { projectId = localStorage.getItem('orbin-project-id') || '' } catch (_) {}
+      g.textBaseline = 'middle'
+      g.fillStyle = '#F5A623'; g.font = font(800, 54); g.fillText('ORBIN AI · FICHA TÉCNICA DE TALLER', 60, HEAD / 2)
+      g.fillStyle = '#BDBDBD'; g.font = font(500, 34); g.textAlign = 'right'
+      g.fillText(`${projectId ? projectId + ' · ' : ''}${new Date().toLocaleString()}`, W - 60, HEAD / 2)
+      g.textAlign = 'left'
+      const panel = (img, x, title) => {
+        g.strokeStyle = '#2A2A2A'; g.lineWidth = 3; g.strokeRect(x, HEAD, PW, PH + 70)
+        g.fillStyle = '#E5E5E5'; g.font = font(800, 32); g.fillText(title, x + 24, HEAD + 36)
+        g.drawImage(img, x, HEAD + 70)
+      }
+      panel(front, 60, 'ALZADO FRONTAL')
+      panel(side, 60 + PW + GAP, 'PERFIL LATERAL (vista desde la derecha)')
+      // Pie técnico: cotas netas
+      const plan = buildDimensionPlan(items, { tolMm: 5 })
+      const ctClusters = buildCountertopClusters(items.filter(i => countertopEligibility(i.module, i.box.rotation).ok))
+      const lines = [
+        'Módulos: ' + items.map((it, i) => {
+          const c = it.module.configuration
+          return `M${i + 1} ${c.width}×${c.height}×${c.depth}${it.box.rotation ? ` (giro ${it.box.rotation}°)` : ''}`
+        }).join('  ·  '),
+        plan.chains.length ? 'Corridas: ' + plan.chains.map(chainLabel).join('  ·  ') : 'Corridas: —',
+        ctClusters.length
+          ? 'Tampos: ' + ctClusters.map(cl => `${cl.width} × ${Math.round(cl.zMax - cl.zMin) + 20} × 30 mm a ${Math.round(cl.topY)} mm`).join('  ·  ')
+          : 'Tampos: —',
+        'Medidas en mm · proyección ortogonal · verificar en obra antes de cortar.',
+      ]
+      const y0 = HEAD + PH + 70 + 50
+      lines.forEach((t, i) => {
+        g.fillStyle = i === lines.length - 1 ? '#8A8A8A' : '#E5E5E5'
+        g.font = font(i === lines.length - 1 ? 500 : 600, 32)
+        g.fillText(t, 60, y0 + i * 52, W - 120)
+      })
+      const blob = await new Promise(res => sheet.toBlob(res, 'image/png'))
+      if (!blob) return
+      const name = `orbin-ficha-${projectId || new Date().toISOString().slice(0, 10)}.png`
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.download = name; a.href = url
+      document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1500)
+    } finally {
+      renderer.setPixelRatio(prevRatio)
+      renderer.setSize(prevSize.x, prevSize.y, false)
+      const scene = sceneRef.current
+      const cam = camRef.current
+      if (scene && cam) {
+        if (prevSize.x > 0 && prevSize.y > 0) {
+          const liveAspect = prevSize.x / prevSize.y
+          if (Number.isFinite(liveAspect) && liveAspect > 0) {
+            cam.aspect = liveAspect
+            cam.updateProjectionMatrix()
+          }
+        }
+        // La ficha cambia el tamaño del renderer; restauramos y repintamos para
+        // que al volver al visor no quede un canvas negro/vacío.
+        renderer.render(scene, cam)
+      }
+      setIsExportingSheet(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modules, hiddenModules, isExportingSheet])
+
+  // ─── ★ 2026-10-10 — OVERLAYS: cotas CAD + ejes ─────────────────────────────
+  //   Corre DESPUÉS del armado de geometría (mismo ciclo, efecto declarado después).
+  //   Lee posiciones reales de los grupos (incluye arrastres) y dims de la config (mm).
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene || !rendererRef.current) return
+    // limpiar
+    for (const ref of [dimsGroupRef, axesGroupRef]) {
+      if (ref.current) { scene.remove(ref.current); disposeOverlay(ref.current); ref.current = null }
+    }
+    const { items, selectedBox, selectedInfo } = collectOverlayItems()
+    setTransformInfo(selectedInfo)
+    if (showDims && items.length) {
+      const g = buildDimensionOverlay({ items, scale: SCALE, tolMm: 5, mode: viewMode })
+      g.visible = !isDragMoving
+      scene.add(g); dimsGroupRef.current = g
+    }
+    if (showAxes) {
+      const all = items.map(i => i.box)
+      const span = all.length ? Math.max(...all.map(b => Math.max(b.xMax - b.xMin, b.yMax - b.yMin))) : 1000
+      const origin = selectedBox ? { x: selectedBox.xMin, y: selectedBox.yMin, z: selectedBox.zMax } : { x: 0, y: 0, z: 0 }
+      const g = buildAxesOverlay({ origin, sizeMm: Math.max(600, span * 0.5), scale: SCALE })
+      g.visible = !isDragMoving
+      scene.add(g); axesGroupRef.current = g
+    }
+  }, [modules, hiddenModules, showDims, showAxes, selectedModuleId, overlayVersion, isDragMoving, isReady, viewMode])
+
+  // Limpieza de overlays al desmontar
+  useEffect(() => () => {
+    for (const ref of [dimsGroupRef, axesGroupRef]) {
+      if (ref.current) { sceneRef.current?.remove(ref.current); disposeOverlay(ref.current); ref.current = null }
+    }
   }, [])
+
+  // --- Export PNG ---
+  // ★ 2026-10-10 — CAPTURA PARA WHATSAPP: render a 2× (nítido), incluye cotas/ejes
+  //   activos (viven en la escena) y agrega un pie con fecha y medidas. En móvil usa
+  //   la hoja de compartir nativa (WhatsApp directo) si el navegador la soporta.
+  const handleExport = useCallback(async () => {
+    const renderer = rendererRef.current, scene = sceneRef.current, cam = camRef.current
+    if (!renderer || !scene || !cam) return
+    const prevRatio = renderer.getPixelRatio()
+    const size = renderer.getSize(new THREE.Vector2())
+    // Foto "limpia" para el cliente: sin el resaltado ámbar de selección/hover.
+    const restore = []
+    if (!stateRef.current.wireframe) {
+      meshesRef.current.forEach(m => {
+        const mat = m.material, ud = m.userData
+        if (!mat?.color || ud?.originalColor === undefined) return
+        restore.push([mat, mat.color.clone(), mat.emissive?.clone(), mat.emissiveIntensity, ud.edgeHelper, ud.edgeHelper?.material.color.clone(), ud.edgeHelper?.material.opacity])
+        mat.color.set(ud.originalColor)
+        if (mat.emissive) mat.emissive.set(0x000000)
+        if (ud.edgeHelper) { ud.edgeHelper.material.color.set(0x000000); ud.edgeHelper.material.opacity = 0.1 }
+      })
+    }
+    let src
+    try {
+      renderer.setPixelRatio(Math.max(2, prevRatio))
+      renderer.setSize(size.x, size.y, false)
+      // El canvas pudo montarse con aspect inválido (panel oculto). Exportar
+      // siempre recalcula el aspect con el tamaño real antes de proyectar.
+      if (size.x > 0 && size.y > 0) {
+        const exportAspect = size.x / size.y
+        if (Number.isFinite(exportAspect) && exportAspect > 0) {
+          cam.aspect = exportAspect
+          cam.updateProjectionMatrix()
+        }
+      }
+      renderer.render(scene, cam)   // render directo: el composer conserva su buffer a 1×
+      src = renderer.domElement
+      const out = document.createElement('canvas')
+      const footer = Math.round(src.height * 0.06)
+      out.width = src.width; out.height = src.height + footer
+      const ctx = out.getContext('2d')
+      ctx.fillStyle = '#0D0D0D'; ctx.fillRect(0, 0, out.width, out.height)
+      ctx.drawImage(src, 0, 0)
+      const mods = (Array.isArray(modules) ? modules : []).filter(m => m?.configuration)
+      const dims = mods.slice(0, 4).map(m => `${m.configuration.width}×${m.configuration.height}×${m.configuration.depth}`).join(' · ')
+      ctx.fillStyle = '#F5A623'
+      ctx.font = `700 ${Math.round(footer * 0.42)}px Inter, system-ui, sans-serif`
+      ctx.textBaseline = 'middle'
+      ctx.fillText('Orbin AI', footer * 0.4, src.height + footer / 2)
+      ctx.fillStyle = '#E5E5E5'
+      ctx.font = `500 ${Math.round(footer * 0.36)}px Inter, system-ui, sans-serif`
+      const meta = `${mods.length} módulo(s)${dims ? ' · ' + dims + ' mm' : ''} · ${new Date().toLocaleString()}`
+      ctx.fillText(meta, footer * 0.4 + ctx.measureText('Orbin AI ').width * 1.25, src.height + footer / 2)
+      const blob = await new Promise(res => out.toBlob(res, 'image/png'))
+      if (!blob) return
+      const name = `orbin-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`
+      const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null
+      const isTouch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0
+      if (isTouch && file && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Orbin AI' }); return } catch (_) { /* cancelado → descarga */ }
+      }
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.download = name; link.href = url
+      document.body.appendChild(link); link.click(); link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1500)
+    } finally {
+      restore.forEach(([mat, c, e, ei, edge, ec, eo]) => {
+        mat.color.copy(c); if (e && mat.emissive) mat.emissive.copy(e); mat.emissiveIntensity = ei
+        if (edge) { edge.material.color.copy(ec); edge.material.opacity = eo }
+      })
+      renderer.setPixelRatio(prevRatio)
+      renderer.setSize(size.x, size.y, false)
+      // Repinta el visor tras restaurar tamaño/materiales; si no, el canvas
+      // puede quedar con el último frame de exportación (o negro).
+      if (scene && cam) renderer.render(scene, cam)
+    }
+  }, [modules])
 
   // --- Zoom controls (+ / - buttons) ---
   // Moves the camera along the vector to the orbit target. Distance is clamped
@@ -1783,7 +2724,7 @@ export default function Viewer3D({
       {isDragMoving && (
         <div className="absolute top-4 right-16 bg-[#00AAFF]/20 backdrop-blur-md border border-[#00AAFF]/40 px-3 py-1.5 rounded-full z-30 pointer-events-none">
           <span className="text-[#00AAFF] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-            <GripVertical size={12} /> Moviendo módulo
+            <GripVertical size={12} /> {t('moving_module', 'Moviendo módulo')}
           </span>
         </div>
       )}
@@ -1821,12 +2762,16 @@ export default function Viewer3D({
       {hoveredInfo && (
         <div className="absolute top-4 left-4 bg-surface/90 backdrop-blur-xl border border-border/50 p-4 rounded-2xl pointer-events-none shadow-2xl z-10">
           <div className="flex items-center gap-2 mb-1">
-            <div className={`w-2 h-2 rounded-full ${selectedPieceIds.size > 0 ? 'bg-primary animate-pulse' : 'bg-muted'}`} />
+            <div className={`w-2 h-2 rounded-full ${pieceSet.size > 0 ? 'bg-primary animate-pulse' : 'bg-muted'}`} />
             <span className="text-[10px] font-bold text-muted uppercase tracking-wider">
-              {selectedPieceIds.size > 1 ? `${selectedPieceIds.size} piezas` : (hoveredInfo?.type || 'info')}
+              {pieceSet.size > 1 ? `${pieceSet.size} ${t('pieces', 'piezas')}` : (hoveredInfo?.type || 'info')}
             </span>
           </div>
-          <h4 className="text-sm font-bold text-white">{hoveredInfo?.name || 'Pieza'}</h4>
+          {/* ★ El motor NUNCA traduce (los nombres son identificadores de nesting/BOM).
+              La traducción es responsabilidad del cliente, en el punto de pintado. */}
+          <h4 className="text-sm font-bold text-white">
+            {hoveredInfo?.name ? localizePieceName(hoveredInfo.name, lang) : t('piece', 'Pieza')}
+          </h4>
           <div className="mt-2 grid grid-cols-3 gap-2">
             {[
               { l: 'W', v: hoveredInfo?.w },
@@ -1844,12 +2789,110 @@ export default function Viewer3D({
 
       {/* ★ PROTECTED: Ruler measurement display */}
       {rulerMode && rulerPoints.length === 2 && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-[#00FF99]/10 backdrop-blur-md border border-[#00FF99]/40 px-4 py-2 rounded-full z-30 pointer-events-none">
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 bg-[#00FF99]/10 backdrop-blur-md border border-[#00FF99]/40 px-4 py-2 rounded-full z-30 pointer-events-none">
           <span className="text-[#00FF99] text-xs font-bold uppercase tracking-wider flex items-center gap-2">
             <Ruler size={12} /> {rulerDistance} mm
           </span>
         </div>
       )}
+
+      {/* ★ 2026-10-11 (refactor) — Barra HUD unificada top: vistas izquierda · acciones derecha */}
+      <div className="absolute top-4 left-4 right-4 z-30 flex items-center justify-between pointer-events-none">
+
+        {/* ── Grupo IZQUIERDO: tabs de vista ── */}
+        <div className="flex items-center gap-1 bg-black/60 backdrop-blur-xl p-1.5 rounded-2xl border border-white/10 shadow-2xl pointer-events-auto">
+          {[
+            { id: 'iso',   label: '3D' },
+            { id: 'front', label: lang === 'PT' ? 'Frontal' : lang === 'EN' ? 'Front' : 'Frontal' },
+            { id: 'side',  label: lang === 'PT' ? 'Lateral' : lang === 'EN' ? 'Side' : 'Lateral' },
+          ].map(v => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => setTechnicalView(v.id)}
+              aria-pressed={viewMode === v.id}
+              className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                viewMode === v.id ? 'bg-primary text-black' : 'text-white/70 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              {v.label}
+            </button>
+          ))}
+          <div className="w-px h-5 bg-white/10 mx-1" />
+          <button
+            type="button"
+            onClick={handleExportSheet}
+            disabled={isExportingSheet}
+            aria-label={lang === 'PT' ? 'Exportar Ficha Técnica (PNG)' : lang === 'EN' ? 'Export Technical Sheet (PNG)' : 'Exportar Ficha Técnica (PNG)'}
+            title={lang === 'PT' ? 'Ficha técnica: frontal + lateral ortogonais com cotas' : lang === 'EN' ? 'Technical sheet: orthographic front + side with dimensions' : 'Ficha técnica: frontal + lateral ortogonales con cotas'}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest text-primary hover:bg-primary/15 transition-all disabled:opacity-50"
+          >
+            {isExportingSheet ? <Loader2 size={13} className="animate-spin" /> : <FileImage size={13} />}
+            {lang === 'EN' ? 'Sheet' : 'Ficha'}
+          </button>
+        </div>
+
+        {/* ── Grupo DERECHO: proyecto + export + AR ── */}
+        <div className="flex items-center gap-1.5 bg-black/60 backdrop-blur-xl p-1.5 rounded-2xl border border-white/10 shadow-2xl pointer-events-auto">
+          {/* Nuevo Proyecto */}
+          <button
+            onClick={onNewProject}
+            className="p-2.5 rounded-xl transition-all duration-200 group/btn relative hover:bg-white/10 text-white/70 hover:text-primary"
+            aria-label={lang === 'ES' ? 'Nuevo Proyecto' : lang === 'PT' ? 'Novo Projeto' : 'New Project'}
+          >
+            <FilePlus size={17} className="text-primary" />
+            <span className="absolute top-full mt-2 left-1/2 -translate-x-1/2 bg-[#0D0D0D] border border-white/10 text-[10px] text-white/90 font-black uppercase tracking-widest py-1.5 px-3 rounded-md opacity-0 group-hover/btn:opacity-100 pointer-events-none transition-opacity whitespace-nowrap shadow-lg">
+              {lang === 'ES' ? 'Nuevo Proyecto' : lang === 'PT' ? 'Novo Projeto' : 'New Project'}
+            </span>
+          </button>
+
+          {/* Guardar Diseño */}
+          <button
+            onClick={() => {
+              if (typeof onSaveProject === 'function') onSaveProject();
+              openSaveModal();
+            }}
+            className={`p-2.5 rounded-xl transition-all duration-200 group/btn relative
+                       ${viability.viable ? 'hover:bg-primary/20 text-primary' : 'text-white/35 hover:bg-white/5'}`}
+            aria-label={lang === 'ES' ? 'Guardar Diseño' : lang === 'PT' ? 'Salvar Design' : 'Save Design'}
+            aria-disabled={!viability.viable}
+            title={!viability.viable ? (blockedMsg || '') : undefined}
+          >
+            {viability.viable ? <Save size={17} className="text-primary" /> : <ShieldAlert size={17} />}
+            <span className="absolute top-full mt-2 left-1/2 -translate-x-1/2 bg-[#0D0D0D] border border-white/10 text-[10px] text-white/90 font-black uppercase tracking-widest py-1.5 px-3 rounded-md opacity-0 group-hover/btn:opacity-100 pointer-events-none transition-opacity whitespace-nowrap shadow-lg">
+              {lang === 'ES' ? 'Guardar Diseño' : lang === 'PT' ? 'Salvar Design' : 'Save Design'}
+            </span>
+          </button>
+
+          <div className="w-px h-5 bg-white/10 mx-0.5" />
+
+          {/* Exportar PNG */}
+          <button
+            onClick={handleExport}
+            className="p-2.5 rounded-xl transition-all duration-200 group/btn relative hover:bg-white/10 text-white/70 hover:text-white"
+            aria-label={lang === 'ES' ? 'Exportar PNG' : lang === 'PT' ? 'Exportar PNG' : 'Export PNG'}
+          >
+            <Download size={17} />
+            <span className="absolute top-full mt-2 left-1/2 -translate-x-1/2 bg-[#0D0D0D] border border-white/10 text-[10px] text-white/80 font-black uppercase tracking-widest py-1.5 px-3 rounded-md opacity-0 group-hover/btn:opacity-100 pointer-events-none transition-opacity whitespace-nowrap shadow-lg">
+              {lang === 'ES' ? 'Exportar PNG' : lang === 'PT' ? 'Exportar PNG' : 'Export PNG'}
+            </span>
+          </button>
+
+          {/* Vista AR */}
+          <button
+            onClick={handleViewInAR}
+            disabled={isExportingAR || isEmpty}
+            className="p-2.5 rounded-xl transition-all duration-200 group/btn relative hover:bg-primary/20 text-primary disabled:opacity-40 disabled:pointer-events-none"
+            aria-label={lang === 'ES' ? 'Ver en AR' : lang === 'PT' ? 'Ver em AR' : 'View in AR'}
+          >
+            {isExportingAR ? <Loader2 size={17} className="animate-spin" /> : <Scan size={17} />}
+            <span className="absolute top-full mt-2 left-1/2 -translate-x-1/2 bg-[#0D0D0D] border border-white/10 text-[10px] text-white/80 font-black uppercase tracking-widest py-1.5 px-3 rounded-md opacity-0 group-hover/btn:opacity-100 pointer-events-none transition-opacity whitespace-nowrap shadow-lg">
+              {lang === 'ES' ? 'Ver en AR' : lang === 'PT' ? 'Ver em AR' : 'View in AR'}
+            </span>
+          </button>
+        </div>
+
+      </div>
 
       {/* ─── PROFESSIONAL CAD TOOLBAR (SketchUp style - Always Visible) ─── */}
       <div className="absolute top-1/2 -translate-y-1/2 left-4 flex flex-col gap-3 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20">
@@ -1931,26 +2974,70 @@ export default function Viewer3D({
             {lang === 'ES' ? 'Modo Estructura / Alambre' : lang === 'PT' ? 'Modo Estrutura' : 'Wireframe Mode'}
           </span>
         </button>
+
+        {/* ★ 2026-10-10 — Herramientas de taller: girar, cotas, ejes */}
+        <div className="h-px bg-white/10 mx-1.5" />
+
+        <button
+          onClick={() => { if (selectedModuleId && typeof onRotateModule === 'function') onRotateModule(selectedModuleId) }}
+          disabled={!selectedModuleId || typeof onRotateModule !== 'function'}
+          aria-label={lang === 'PT' ? 'Girar móvel 90°' : lang === 'EN' ? 'Rotate module 90°' : 'Girar mueble 90°'}
+          className={`p-2.5 rounded-xl transition-all duration-200 group/btn relative ${
+            selectedModuleId ? 'hover:bg-white/10 text-white/80 hover:text-white' : 'text-white/25 cursor-not-allowed'
+          }`}
+        >
+          <RotateCw size={18} />
+          <span className="absolute left-14 top-1/2 -translate-y-1/2 bg-black border border-white/10 text-white text-[10px] font-bold py-1 px-2 rounded-md opacity-0 group-hover/btn:opacity-100 pointer-events-none transition-opacity whitespace-nowrap shadow-lg">
+            {selectedModuleId
+              ? (lang === 'PT' ? `Girar móvel 90° (agora ${transformInfo?.rotation ?? 0}°)` : lang === 'EN' ? `Rotate 90° (now ${transformInfo?.rotation ?? 0}°)` : `Girar mueble 90° (ahora ${transformInfo?.rotation ?? 0}°)`)
+              : (lang === 'PT' ? 'Selecione um móvel para girar' : lang === 'EN' ? 'Select a module to rotate' : 'Seleccioná un mueble para girar')}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setShowDims(v => !v)}
+          aria-pressed={showDims}
+          className={`p-2.5 rounded-xl transition-all duration-200 group/btn relative ${
+            showDims ? 'bg-primary text-black shadow-[0_0_15px_rgba(245,166,35,0.3)]' : 'hover:bg-white/10 text-white/80 hover:text-white'
+          }`}
+        >
+          <DraftingCompass size={18} />
+          <span className="absolute left-14 top-1/2 -translate-y-1/2 bg-black border border-white/10 text-white text-[10px] font-bold py-1 px-2 rounded-md opacity-0 group-hover/btn:opacity-100 pointer-events-none transition-opacity whitespace-nowrap shadow-lg">
+            {lang === 'PT' ? 'Cotas (largura · altura · profundidade)' : lang === 'EN' ? 'Dimensions (W · H · D)' : 'Cotas (ancho · alto · profundidad)'}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setShowAxes(v => !v)}
+          aria-pressed={showAxes}
+          className={`p-2.5 rounded-xl transition-all duration-200 group/btn relative ${
+            showAxes ? 'bg-primary text-black shadow-[0_0_15px_rgba(245,166,35,0.3)]' : 'hover:bg-white/10 text-white/80 hover:text-white'
+          }`}
+        >
+          <Axis3d size={18} />
+          <span className="absolute left-14 top-1/2 -translate-y-1/2 bg-black border border-white/10 text-white text-[10px] font-bold py-1 px-2 rounded-md opacity-0 group-hover/btn:opacity-100 pointer-events-none transition-opacity whitespace-nowrap shadow-lg">
+            {lang === 'PT' ? 'Eixos X · Y · Z' : lang === 'EN' ? 'X · Y · Z axes' : 'Ejes X · Y · Z'}
+          </span>
+        </button>
       </div>
 
-      {/* Floating Operations Bar (Module Operations - Always Visible and Clean) */}
+      {/* ★ 2026-10-10 — Posición del módulo seleccionado (mm). X/Z → `position`;
+          Y → en aéreos edita `mountHeight` (altura de instalación), si no `position.y`. */}
+      {transformInfo && typeof onUpdateTransform === 'function' && (
+        <TransformPanel
+          key={`${transformInfo.id}:${transformInfo.x}:${transformInfo.y}:${transformInfo.z}`}
+          info={transformInfo}
+          lang={lang}
+          onCommit={(axis, value) => {
+            if (!Number.isFinite(value)) return
+            if (axis === 'y' && transformInfo.isAereo) onUpdateModule(transformInfo.id, { mountHeight: Math.max(0, Math.round(value)) })
+            else onUpdateTransform(transformInfo.id, { position: { [axis]: Math.round(value) } })
+          }}
+        />
+      )}
+
+      {/* Floating Operations Bar — acciones de módulo (Agregar / Eliminar) */}
       <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-black/60 backdrop-blur-xl p-2 px-4 rounded-full border border-white/10 shadow-2xl z-20">
-        <button
-          onClick={() => setIsPresentationMode(true)}
-          className="p-2.5 rounded-full hover:bg-white/10 text-white transition-all flex items-center justify-center"
-          title={lang === 'ES' ? 'Modo Presentación' : lang === 'PT' ? 'Modo Apresentação' : 'Presentation Mode'}
-        >
-          <MonitorPlay size={18} />
-        </button>
-        {/* ★ ADITIVO 2026-10-11 — Nuevo Diseño: dispara guardar/descartar si hay módulos sin guardar */}
-        <button
-          onClick={onNewDesign}
-          className="p-2.5 rounded-full hover:bg-white/10 text-white transition-all flex items-center justify-center"
-          title={lang === 'ES' ? 'Nuevo Diseño' : lang === 'PT' ? 'Novo Projeto' : 'New Design'}
-        >
-          <FilePlus2 size={18} />
-        </button>
-        <div className="w-[1px] h-4 bg-white/10" />
         <button
           onClick={onAddModule}
           className="p-2.5 rounded-full hover:bg-primary bg-primary/10 text-primary hover:text-black transition-all flex items-center justify-center"
@@ -1967,6 +3054,23 @@ export default function Viewer3D({
             <Trash2 size={18} />
           </button>
         )}
+
+        {/* Celda 4 — Presentación */}
+        <button
+          onClick={() => setIsPresentationMode(true)}
+          className="p-2.5 rounded-xl transition-all duration-200 group/btn relative
+                     hover:bg-white/10 text-white/80 hover:text-white"
+          title="Modo Presentación (turntable)"
+          aria-label="Activar modo presentación"
+        >
+          <MonitorPlay size={18} />
+          <span className="absolute right-12 top-1/2 -translate-y-1/2 bg-black border border-white/10
+                           text-white text-[10px] font-bold py-1 px-2 rounded-md
+                           opacity-0 group-hover/btn:opacity-100 pointer-events-none
+                           transition-opacity whitespace-nowrap shadow-lg">
+            {lang === 'ES' ? 'Presentación' : lang === 'PT' ? 'Apresentação' : 'Presentation'}
+          </span>
+        </button>
       </div>
 
       {/* ★ Modo Presentación (cinematic turntable) — antes el botón no renderizaba nada.
@@ -1984,25 +3088,7 @@ export default function Viewer3D({
         />
       )}
 
-      {/* Export button */}
-      <button
-        onClick={handleExport}
-        className="absolute top-4 right-16 p-2.5 bg-surface/40 hover:bg-primary text-white hover:text-black rounded-xl backdrop-blur-md transition-all border border-white/5 shadow-lg z-20"
-        title="Export PNG"
-      >
-        <Download size={16} />
-      </button>
-
-      {/* AR Button */}
-      <button
-        onClick={handleViewInAR}
-        disabled={isExportingAR || isEmpty}
-        className="absolute top-16 right-16 px-4 py-2 bg-primary hover:bg-primary/90 text-black font-bold text-sm rounded-xl backdrop-blur-md transition-all shadow-[0_0_15px_rgba(245,166,35,0.4)] z-20 flex items-center gap-2 disabled:opacity-50"
-        title="Ver en mi espacio (Realidad Aumentada)"
-      >
-        {isExportingAR ? <Loader2 size={16} className="animate-spin" /> : <Scan size={16} />}
-        Ver en mi espacio
-      </button>
+      {/* ─── [2026-10-11] Old standalone right toolbar — fusionada en barra unificada ─── */}
 
       {/* ─── Zoom controls (+ / -) — right side, vertically centered ─── */}
       <div className="absolute top-1/2 -translate-y-1/2 right-4 flex flex-col gap-2 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20">
@@ -2042,6 +3128,99 @@ export default function Viewer3D({
 
         </div>
       )}
+
+      {/* ★ 2026-10-10 — Modal compacto "Guardar en Galería" (nombre + categoría) */}
+      {saveOpen && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => !saving && setSaveOpen(false)}>
+          <div className="w-[320px] max-w-[90%] bg-[#151518] border border-white/10 rounded-2xl p-5 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-[12px] font-black uppercase tracking-widest text-white flex items-center gap-2">
+                <BookmarkPlus size={15} className="text-emerald-300" />
+                {lang === 'PT' ? 'Salvar na Galeria' : lang === 'EN' ? 'Save to Gallery' : 'Guardar en Galería'}
+              </h3>
+              <button onClick={() => !saving && setSaveOpen(false)} className="text-white/50 hover:text-white p-1" aria-label="Cerrar"><X size={16} /></button>
+            </div>
+            <label className="block space-y-1">
+              <span className="text-[9px] font-black text-muted uppercase tracking-widest">{lang === 'PT' ? 'Nome do móvel' : lang === 'EN' ? 'Furniture name' : 'Nombre del mueble'}</span>
+              <input autoFocus value={saveName} onChange={e => setSaveName(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') doSaveToGallery() }}
+                placeholder="Balcão Cozinha 1200"
+                className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-[12px] text-white outline-none focus:border-emerald-400/60" />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[9px] font-black text-muted uppercase tracking-widest">{lang === 'PT' ? 'Categoria' : lang === 'EN' ? 'Category' : 'Categoría'}</span>
+              <select value={saveCat} onChange={e => setSaveCat(e.target.value)}
+                className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-[12px] text-white outline-none focus:border-emerald-400/60 cursor-pointer">
+                <option value="" className="bg-[#151518]">{lang === 'PT' ? 'Sem categoria' : lang === 'EN' ? 'Uncategorized' : 'Sin clasificar'}</option>
+                {GALLERY_CATEGORIES.map(c => <option key={c.value} value={c.value} className="bg-[#151518]">{c.label}</option>)}
+              </select>
+            </label>
+            <div className="flex gap-2 pt-1">
+              <button onClick={() => setSaveOpen(false)} disabled={saving}
+                className="flex-1 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-white/5 text-white/70 border border-white/5 hover:text-white disabled:opacity-40">
+                {lang === 'PT' ? 'Cancelar' : lang === 'EN' ? 'Cancel' : 'Cancelar'}
+              </button>
+              <button onClick={doSaveToGallery} disabled={saving || !saveName.trim()}
+                className="flex-1 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-40 flex items-center justify-center gap-2">
+                {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                {lang === 'PT' ? 'Salvar' : lang === 'EN' ? 'Save' : 'Guardar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ★ 2026-10-10 — Toast de confirmación / aviso de bloqueo */}
+      {toast && (
+        <div className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-[55] max-w-[92%] px-4 py-2.5 rounded-xl text-[11px] font-bold shadow-2xl border flex items-center gap-2
+          ${toast.type === 'ok' ? 'bg-emerald-500/15 text-emerald-200 border-emerald-400/40' : 'bg-rose-500/15 text-rose-200 border-rose-400/40'}`}>
+          {toast.type === 'ok' ? <Check size={14} /> : <ShieldAlert size={14} />}
+          <span>{toast.msg}</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+
+// ─── ★ 2026-10-10 — Panel compacto de coordenadas (mm) ─────────────────────────
+function TransformPanel({ info, lang, onCommit }) {
+  const [vals, setVals] = useState({ x: info.x, y: info.y, z: info.z })
+  const L = lang === 'PT'
+    ? { title: 'Posição (mm)', y: info.isAereo ? 'Y · instalação' : 'Y', rot: 'Giro' }
+    : lang === 'EN'
+      ? { title: 'Position (mm)', y: info.isAereo ? 'Y · mount' : 'Y', rot: 'Rotation' }
+      : { title: 'Posición (mm)', y: info.isAereo ? 'Y · instalación' : 'Y', rot: 'Giro' }
+  const commit = (axis) => {
+    const v = Number(vals[axis])
+    if (!Number.isFinite(v) || v === info[axis]) return
+    onCommit(axis, v)
+  }
+  const field = (axis, label, color) => (
+    <label className="flex items-center gap-1.5">
+      <span className={`text-[10px] font-black w-auto ${color}`}>{label}</span>
+      <input
+        type="number"
+        step={10}
+        value={vals[axis]}
+        onChange={e => setVals(v => ({ ...v, [axis]: e.target.value }))}
+        onBlur={() => commit(axis)}
+        onKeyDown={e => { if (e.key === 'Enter') { e.currentTarget.blur() } }}
+        className="w-20 bg-black/40 border border-white/10 rounded-lg px-2 py-1 text-[11px] font-mono text-white focus:border-primary/60 outline-none"
+      />
+    </label>
+  )
+  return (
+    <div className="absolute bottom-24 right-4 z-30 bg-black/70 backdrop-blur-xl border border-white/10 rounded-2xl p-3 shadow-2xl space-y-2">
+      <div className="flex items-center justify-between gap-4">
+        <span className="text-[9px] font-black uppercase tracking-widest text-muted">{L.title}</span>
+        <span className="text-[9px] font-black uppercase tracking-widest text-primary">{L.rot} {info.rotation}°</span>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {field('x', 'X', 'text-[#FF5A5A]')}
+        {field('y', L.y, 'text-[#5AFF7A]')}
+        {field('z', 'Z', 'text-[#5A9BFF]')}
+      </div>
     </div>
   )
 }

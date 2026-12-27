@@ -7,6 +7,20 @@ import { Link } from 'react-router-dom'
 export default function DisenoParametricoMuebles() {
   return (
     <div className="min-h-screen bg-[#0D0D0D]">
+      {/* JSON-LD Article — prerenderizado por scripts/prerender.mjs */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": "Diseño Paramétrico de Muebles: Qué es y Por qué los Mejores Carpinteros lo Usan",
+        "description": "El diseño paramétrico transforma la carpintería. Define las reglas y el software genera todo automáticamente.",
+        "author": { "@type": "Organization", "name": "Orbin Technologies", "url": "https://orbin.app" },
+        "publisher": { "@type": "Organization", "name": "Orbin Technologies", "logo": { "@type": "ImageObject", "url": "https://orbin.app/favicon-32.png" } },
+        "datePublished": "2026-05-31",
+        "dateModified": "2026-07-19",
+        "image": "https://orbin.app/og-image.png",
+        "url": "https://orbin.app/blog/diseno-parametrico-muebles-cocina",
+        "mainEntityOfPage": { "@type": "WebPage", "@id": "https://orbin.app/blog/diseno-parametrico-muebles-cocina" }
+      }) }} />
       <header className="border-b border-white/5 px-6 py-4 flex items-center justify-between max-w-4xl mx-auto">
         <Link to="/" className="flex items-center gap-2">
           <div className="w-7 h-7 bg-primary rounded-lg flex items-center justify-center">
@@ -73,7 +87,7 @@ export default function DisenoParametricoMuebles() {
                 ['Laterales al piso','Las laterales del armario van del piso al techo, definiendo la altura total del modulo.'],
                 ['Base y tapa interna = W - 2T','La base interna se calcula descontando el espesor (T) de cada lateral. Para MDF 18mm: W - 36mm.'],
                 ['Caja tecnica 13mm','Recuo automatico de 13mm por lado en modulos con correderas telescopicas.'],
-                ['Kerf 3.2mm incluido','Cada corte consume 3.2mm de material. El plano de corte ya lo considera.'],
+                ['Kerf 4mm incluido','Cada corte consume unos 4mm de material. El plano de corte ya lo considera.'],
                 ['Veio vertical en zocalos','Los zocalos y paneles frontales tienen el veio en direccion vertical por defecto.'],
               ].map(([t,d],i) => (
                 <div key={i} className="flex gap-4 p-4 bg-white/3 border border-white/5 rounded-xl">

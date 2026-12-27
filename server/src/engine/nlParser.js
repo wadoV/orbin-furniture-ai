@@ -67,39 +67,8 @@ const { RANGES, COMMERCIAL_DEFAULTS } = require('../ai/paramContract')
 //   descarta la frase si además nombra un ropero.
 const WARDROBE_WORDS = ['armario', 'armário', 'ropero', 'guarda-roupa', 'guarda roupa', 'closet', 'placard', 'wardrobe']
 const MODULE_TYPE_RULES = [
-  // ── Kitchen sub-types (ADITIVO 2026-10-11) ──────────────────────────────────
-  // Sub-tipos funcionales: deben ir ANTES de las reglas genéricas base/aereo
-  // para que "módulo bajo de horno" no caiga en el bucket genérico.
-  { moduleType: 'base',  type: 'kitchen_oven',
-    kw: ['horno', 'forno', 'oven', 'módulo horno', 'modulo horno', 'base horno',
-         'módulo forno', 'modulo forno', 'oven module', 'oven cabinet'],
-    defaults: { width: 640, height: 850, depth: 580 },
-    extra: { hasDoors: false, numDoors: 0, doorType: 'none', subType: 'oven_cavity' },
-    note: 'Tipo: Módulo Horno' },
-  { moduleType: 'base',  type: 'kitchen_sink',
-    kw: ['fregadero', 'pia', 'sink', 'lavaplatos', 'lava-louça', 'lava louça',
-         'módulo fregadero', 'modulo fregadero', 'sink module', 'sink cabinet',
-         'módulo pia', 'modulo pia'],
-    defaults: { width: 800, height: 850, depth: 580 },
-    extra: { subType: 'sink' },
-    note: 'Tipo: Módulo Fregadero' },
-  { moduleType: 'base',  type: 'kitchen_drawers',
-    kw: ['cajonera', 'gaveteiro', 'drawer bank', 'banco de cajones',
-         'módulo cajonera', 'modulo cajonera', 'módulo gaveteiro', 'modulo gaveteiro',
-         'drawer module', 'drawer unit', 'torre de cajones', 'torre de gavetas'],
-    defaults: { width: 500, height: 850, depth: 580 },
-    extra: { subType: 'drawer_bank', numDrawers: 3, numShelves: 0 },
-    note: 'Tipo: Módulo Cajonera' },
-  { moduleType: 'aereo', type: 'kitchen_niche',
-    kw: ['nicho', 'nicho abierto', 'nicho aberto', 'open niche', 'módulo nicho',
-         'modulo nicho', 'estante abierto', 'estante aberto', 'cubículo',
-         'microondas', 'micro-ondas'],
-    defaults: { width: 600, height: 400, depth: 350 },
-    extra: { hasDoors: false, numDoors: 0, doorType: 'none', subType: 'open_niche', numShelves: 0, baseboard: false },
-    note: 'Tipo: Nicho Abierto' },
-  // ── Generic kitchen base / aereo ────────────────────────────────────────────
   { moduleType: 'base',  type: 'kitchen_low',
-    kw: ['cocina baja', 'cozinha baixa', 'modulo bajo', 'módulo bajo', 'mueble bajo', 'bajo de cocina', 'mueble base', 'módulo base', 'modulo base', 'base de cocina', 'gabinete base', 'balcão', 'balcao'],
+    kw: ['cocina baja', 'cozinha baixa', 'modulo bajo', 'módulo bajo', 'mueble bajo', 'bajo de cocina', 'mueble base', 'módulo base', 'modulo base', 'base de cocina', 'cocina base', 'cozinha base', 'gabinete base', 'balcão', 'balcao'],
     defaults: { height: 900, depth: 600 }, extra: { hasCountertop: true }, note: 'Tipo: Módulo Bajo' },
   { moduleType: 'aereo', type: 'kitchen_high',
     kw: ['cocina alta', 'cozinha alta', 'aereo', 'aéreo', 'módulo aéreo', 'modulo aereo', 'módulo alto', 'modulo alto', 'suspendido'],
@@ -113,6 +82,20 @@ const MODULE_TYPE_RULES = [
     note: 'Tipo: Escritorio' },
   { moduleType: 'base',  type: 'kitchen_island',
     kw: ['isla', 'ilha', 'island'], note: 'Tipo: Isla' },
+  // ★ ADITIVO 2026-10-12 — vocabulario de cocina que antes caía a 'standard' (clóset):
+  //   "módulo pia de cocina" y "módulo para horno" salían como ropero con techo macizo.
+  { moduleType: 'base',  type: 'kitchen_low',
+    kw: ['pia de cocina', 'modulo pia', 'módulo pia', 'modulo de pia', 'módulo de pia', 'fregadero', 'horno', 'forno'],
+    not: WARDROBE_WORDS,
+    defaults: { height: 900, depth: 600 }, extra: { hasCountertop: true }, note: 'Tipo: Módulo Bajo' },
+  // Nicho = caja ABIERTA colgada (sin puertas, sin rodapié, sin repisas). Va último: si la
+  // frase ya nombra otro tipo ("módulo base con nicho") ese tipo gana y "nicho" es un detalle.
+  { moduleType: 'aereo', type: 'kitchen_high',
+    kw: ['nicho', 'niche'],
+    not: WARDROBE_WORDS,
+    defaults: { height: 400, depth: 350 },
+    extra: { hasDoors: false, numDoors: 0, doorType: 'none', baseboard: false, hasCountertop: false, numShelves: 0 },
+    note: 'Tipo: Nicho abierto' },
 ]
 function detectModuleRule(text) {
   for (const r of MODULE_TYPE_RULES) {
@@ -123,12 +106,17 @@ function detectModuleRule(text) {
   return null
 }
 
+// ★ 2026-10-18: contexto mm por petición. Si el texto trae un número de 4 cifras sin unidad
+//   (p.ej. "1050 de ancho"), los valores sin unidad de esa petición son mm, no metros.
+let _mmContext = false
+
 function resolveDimension(rawStr, hasMMSuffix, field, moduleType, specAdjustments) {
   const cleanStr = String(rawStr).replace(',', '.').trim()
   const n = parseFloat(cleanStr)
   if (!Number.isFinite(n)) return null
 
   if (hasMMSuffix) return Math.round(n)
+  if (_mmContext) return Math.round(n)
 
   const mm = n
   const cm = n * 10
@@ -197,8 +185,11 @@ function extractDimensionTriple(text, moduleType, specAdjustments) {
   const regex = /(\d+(?:[.,]\d+)?)\s*(mm|cm|m)?\s*[x*x×]\s*(\d+(?:[.,]\d+)?)\s*(mm|cm|m)?\s*[x*x×]\s*(\d+(?:[.,]\d+)?)\s*(mm|cm|m)?/i
   const m = text.match(regex)
   if (m) {
+    // ★ 2026-10-18: sin unidades y ancho ≥ 1000 → mm (un ancho de 1000 cm no existe): "1050 x 300 x 400" = mm
+    const groupMM = !m[2] && !m[4] && !m[6] && parseFloat(m[1].replace(',', '.')) >= 1000
     const parsePart = (valStr, partUnit, field) => {
       const val = parseFloat(valStr.replace(',', '.'))
+      if (groupMM) return Math.round(val)
       const unit = partUnit || m[6] || m[4] || m[2]
       if (unit) {
         if (unit === 'm') return Math.round(val * 1000)
@@ -273,10 +264,13 @@ function extractMountHeight(text) {
 
 // ─── Count Extractor ──────────────────────────────────────────────────────────
 
-function extractCount(text, keywords) {
+const NUM_WORDS = { un: 1, una: 1, uno: 1, um: 1, uma: 1, dos: 2, duas: 2, tres: 3, 'três': 3, cuatro: 4, quatro: 4, cinco: 5 }
+
+function extractCount(text, keywords, opts = {}) {
   // BUG FIX #10: deduplicate keywords before iterating
   const seen = new Set()
   const uniqueKws = keywords.filter(kw => { if (seen.has(kw)) return false; seen.add(kw); return true })
+  const numWordAlt = Object.keys(NUM_WORDS).join('|')
 
   for (const kw of uniqueKws) {
     const patterns = [
@@ -288,6 +282,20 @@ function extractCount(text, keywords) {
       const m = text.match(p)
       if (m) return parseInt(m[1])
     }
+    // ★ 2026-10-18: número en palabras ("una puerta", "dos gavetas")
+    const wm = text.match(new RegExp('\\b(' + numWordAlt + ')\\s+' + kw, 'i'))
+    if (wm) return NUM_WORDS[wm[1].toLowerCase()]
+  }
+  // ★ 2026-10-18: singular sin número ("gaveta pequeña arriba y puerta grande abajo") = 1,
+  //   salvo negado ("sin gaveta", "sem porta"). Solo si opts.singularDefault.
+  if (opts.singularDefault) {
+    for (const kw of uniqueKws) {
+      const sm = new RegExp('(?:^|[^a-záéíóúãõçñ])' + kw + '(?![a-záéíóúãõçñ])', 'i').exec(text)
+      if (!sm) continue
+      const before = text.slice(Math.max(0, sm.index - 12), sm.index + 1)
+      if (/\b(sin|sem|no|without)\s*$/i.test(before)) return 0
+      return 1
+    }
   }
   return 0
 }
@@ -298,7 +306,110 @@ function detectFeature(text, keywords) {
 
 // ─── Main Parser ──────────────────────────────────────────────────────────────
 
+// ─── Guardrail de intención (ADITIVO 2026-10-12) ─────────────────────────────
+const GREETING_REGEX = /^(hola|buenos?\s*d[ií]as?|buenas?\s*(tardes?|noches?)|ol[aá]|bom\s*dia|boa\s*(tarde|noite)|hi|hello|hey)[\s!.,?]*$/i
+const GREETING_REPLY = '¡Hola! Soy Orbin, tu asistente técnico de diseño. Contame qué mueble tenés en mente (armario, bajo mesada, alacena) y las medidas aproximadas en milímetros.'
+const NO_INTENT_REPLY = 'Soy Orbin, tu asistente técnico de diseño. No identifiqué un mueble ni medidas en tu mensaje: contame qué mueble tenés en mente (armario, bajo mesada, alacena) y las medidas aproximadas en milímetros.'
+// Vocabulario ES/PT de muebles, componentes y dimensiones. Un mensaje SIN dígitos y SIN ninguno
+// de estos términos no puede ser un pedido ni un refinamiento de diseño. Cualquier dígito cuenta
+// como intención (medidas, cantidades) para no bloquear refinamientos tipo "con 3 puertas".
+const DESIGN_INTENT_RE = new RegExp([
+  'arm[aá]rio|ropero|guarda.?roupa|closet|placard|wardrobe|vestidor|c[oô]moda|c[oó]moda|alacena|cocina|cozinha|escritorio|escrivaninha|\\bdesk\\b|\\bmesa\\b|bancada|isla|ilha|island',
+  'mueble|m[oó]vel|m[oó]dulo|gabinete|balc[aã]o|a[eé]reo|estante|repisa|prateleira|gaveta|caj[oó]n|cajones|gavetas',
+  'puerta|porta|corred|batiente|espejo|espelho|barra|colgar|cabide|divisor|z[oó]calo|rodap[eé]|tirador|puxador|encimera|tampo|pedestal|fald[oó]n|tamp[oó]n|tampo',
+  'ancho|alto|fondo|largo|largura|altura|profundidad|profundidade|\\b(?:mm|cm|metros?|mts?)\\b|medidas?|dimens',
+  'melamina|mdf|madera|madeira|tablero|chapa|color|cor\\b|blanco|branco|negro|preto|roble|carvalho|nogal',
+].join('|'), 'i')
+function hasDesignIntent(text) {
+  return /\d/.test(text) || DESIGN_INTENT_RE.test(text) || detectModuleRule(text) !== null
+}
+
+// ─── Carpintería avanzada (ADITIVO 2026-10-12) ───────────────────────────────
+// Antes de este bloque el parser IGNORABA por completo: cava 45°, "sin rodapié", rodapié
+// de N cm, fondo de N mm, horno/puerta falsa, tamponado inferior y travesaños. Con los
+// proveedores de IA caídos el fallback regex devolvía un mueble genérico que no
+// respetaba ninguna indicación del carpintero.
+
+// "fondo 15mm" = ESPESOR del fondo. Unidad obligatoria (sin unidad "fondo 60" es profundidad).
+// Typo frecuente: "fundo 15cm" por 15mm (150mm no es un espesor de panel) → se asume mm y
+// se declara en specAdjustments. Sólo para 15/18 (los espesores comerciales), para no
+// secuestrar profundidades reales tipo "fondo 20cm".
+const BACK_THICKNESS_RE = /(?:fondo|fundo)\s*(?:de\s*|:\s*)?(\d+(?:[.,]\d+)?)\s*(mm|cm)(?!\s*[x×*])/i
+function extractBackThickness(input) {
+  const m = input.match(BACK_THICKNESS_RE)
+  if (!m) return null
+  const n = parseFloat(m[1].replace(',', '.'))
+  if (!Number.isFinite(n)) return null
+  const unit = m[2].toLowerCase()
+  const mm = unit === 'cm' ? n * 10 : n
+  if (mm >= 3 && mm <= 18) return { value: Math.round(mm), assumed: false, raw: m[0].trim() }
+  if (unit === 'cm' && (n === 15 || n === 18)) return { value: n, assumed: true, raw: m[0].trim() }
+  return null
+}
+
+function applyCarpentryFlags(text, result, notes, specAdjustments) {
+  const has = (re) => re.test(text)
+  const isAereo = result.moduleType === 'aereo'
+
+  // Rodapié: "sin rodapié" / "no lleva rodapié" → false · "rodapié de 12cm" → altura.
+  if (has(/\b(?:sin|sem|no\s+(?:lleva|tiene|usa))\s+(?:el\s+|o\s+)?(?:rodap\w*|z[oó]calo|plinto)/i)) {
+    result.baseboard = false; notes.push('Sin rodapié')
+  } else {
+    const bh = text.match(/(?:rodap\w*[éêe]?s?|z[oó]calo|plinto)\s*(?:debe\s+ser\s+|ser\s+|es\s+|de\s+|:\s*)*(\d+(?:[.,]\d+)?)\s*(mm|cm)\b/i)
+    if (bh) {
+      let v = Math.round(parseFloat(bh[1].replace(',', '.')))
+      if (bh[2].toLowerCase() === 'cm') v = Math.round(v * 10)   // 12cm → 120mm
+      if (v >= 30 && v <= 300) { result.baseboard = true; result.baseboardHeight = v; notes.push('Rodapié ' + v + 'mm') }
+    }
+  }
+
+  // Cava 45°.
+  const cava = has(/\bcavas?\s*(?:de\s*)?45|\b(?:tirador(?:es)?|puxador(?:es)?)\s+(?:tipo\s+|en\s+)?cavas?\b/i)
+  if (cava) {
+    if (isAereo) { result.puxadorCavaAereo = true } else { result.puxadorCava45 = true }
+    if ((result.numDrawers || 0) > 0 && !isAereo) result.drawerFrontStyle = 'cava45'
+    notes.push('Cava 45°')
+    // "1.5cm de largura mayor que la altura" → voladizo explícito de la puerta del aéreo.
+    const ov = text.match(/(\d+(?:[.,]\d+)?)\s*mm\s*(?:de\s+)?(?:largura|largo|alto|altura)\s+(?:mayor|extra|adicional)/i)
+    if (ov && isAereo) result.cavaOverhang = Math.round(parseFloat(ov[1].replace(',', '.')))
+  }
+
+  // Tamponado inferior (aéreo): "tamponado abajo / inferior" vs "sin tamponado".
+  if (has(/\bsin\s+tamponad/i)) { result.tamponadoInferior = false }
+  else if (has(/tamponad[oa]s?\s+(?:abajo|inferior|debajo|en\s+la\s+base)|(?:abajo|inferior)\s+tamponad/i)) { result.tamponadoInferior = true; notes.push('Tamponado inferior') }
+
+  // Módulo de horno: puerta falsa sobrepuesta + repisa estructural (reemplaza repisas genéricas).
+  if (has(/\b(?:horno|forno)\b/i) && !isAereo) {
+    result.ovenPanel = true
+    result.hasDoors = true; result.doorType = 'hinged'; result.numDoors = 1
+    result.numShelves = 0
+    notes.push('Módulo de horno (puerta falsa + repisa estructural)')
+  }
+
+  // Travesaños de amarre superiores (en vez de techo macizo) en módulos bajos.
+  const tie = text.match(/tra[nv]*vesa[\wñ]*|travessa\w*/i)
+  if (tie && !isAereo && result.moduleType !== 'desk') {
+    result.topTieRails = true
+    const th = text.match(/tra[nv]*vesa[\wñ]*\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*mm/i)
+    if (th) { const v = Math.round(parseFloat(th[1].replace(',', '.'))); if (v >= 30 && v <= 200) result.tieRailHeight = v }
+    notes.push('Travesaños superiores')
+    const n = extractCount(text, ['tra[nv]*vesa[\\wñ]*'])
+    if (n > 1 && (result.numDrawers || 0) > 0) {
+      specAdjustments.push({
+        code: 'TIE_RAILS_BETWEEN_FRONTS_UNSUPPORTED', severity: 'warning', field: 'topTieRails', count: n,
+        message: `Pediste ${n} travesaños entre frentes de gaveta: esa disposición todavía no está soportada. Se generaron los travesaños de amarre superiores (frontal y trasero).`,
+      })
+    }
+  }
+}
+
 function parseNaturalLanguage(input) {
+  // ★ 2026-10-18: "2 metros" / "2.10 mts" se normalizan a mm antes de extraer medidas
+  if (typeof input === 'string') {
+    input = input.replace(/(\d+(?:[.,]\d+)?)\s*(?:metros?|mts?)\b/gi,
+      (_, n) => Math.round(parseFloat(n.replace(',', '.')) * 1000) + 'mm')
+    _mmContext = /\b\d{4}\b(?!\s*(?:mm|cm|m\b))/i.test(input)
+  }
   if (!input || typeof input !== 'string') {
     return { params: { ...DEFAULTS }, confidence: 0, interpreted: 'Entrada vazia — usando padroes.', specAdjustments: [] }
   }
@@ -306,8 +417,27 @@ function parseNaturalLanguage(input) {
   const rawInput = input.trim()
   const specAdjustments = []
 
+  // ★ ADITIVO 2026-10-12 — INTERCEPTOR DE SALUDOS / MENSAJES SIN INTENCIÓN DE DISEÑO.
+  //   Antes, "hola" caía a { ...DEFAULTS } (2400×2400×600) y el chat respondía
+  //   "¡Listo! Diseñé tu clóset…" + corría el motor. Sin intención de carpintería
+  //   NO se inventan parámetros: params:null + respuesta conversacional.
+  const greeting = GREETING_REGEX.test(rawInput)
+  if (greeting || !hasDesignIntent(rawInput)) {
+    return {
+      isGreeting: greeting,
+      noDesignIntent: true,
+      params: null,
+      reply: greeting ? GREETING_REPLY : NO_INTENT_REPLY,
+      confidence: 0,
+      interpreted: 'Sin intención de diseño — no se generan parámetros.',
+      specAdjustments: [],
+    }
+  }
+
   let text = rawInput
+  const backThickness = extractBackThickness(rawInput)
   text = normalizeMeasurements(text)
+  if (backThickness) text = text.replace(/(?:fondo|fundo)\s*(?:de\s*|:\s*)?\d+(?:[.,]\d+)?\s*(?:mm|cm)/i, ' ')
 
   // ★ 2026-07-26 (dedup): la detección de tipo estaba ESCRITA DOS VECES en este archivo
   //   (acá para la heurística de unidades, y más abajo para asignar el tipo). Dos listas
@@ -318,6 +448,17 @@ function parseNaturalLanguage(input) {
   const result = { ...DEFAULTS }
   const notes  = []
   let confidence = 0
+  if (backThickness) {
+    result.backThickness = backThickness.value
+    notes.push('Fondo ' + backThickness.value + 'mm')
+    if (backThickness.assumed) {
+      specAdjustments.push({
+        code: 'NLP_BACK_THICKNESS_ASSUMED', severity: 'warning', field: 'backThickness',
+        raw: backThickness.raw, value: backThickness.value, asDepth: backThickness.value * 10,
+        message: `"${backThickness.raw}" se interpretó como ${backThickness.value}mm de espesor de fondo (un fondo de ${backThickness.value * 10}mm no es un espesor de panel). Si querías ${backThickness.value} cm de profundidad, indicalo como "profundidad".`,
+      })
+    }
+  }
 
   // ★ FIX 2026-07-23 (bug demo aéreo): flags de "el usuario ESPECIFICÓ esta
   //   dimensión". La detección de tipo (abajo) forzaba height/depth de forma
@@ -405,20 +546,8 @@ function parseNaturalLanguage(input) {
   if (detectFeature(text, ['tirador gola', 'perfil gola', 'handle gola'])) {
     result.handleType = 'gola'; notes.push('Gola');
   }
-  // ★ ADITIVO 2026-10-11 — Tirador cava (routed / CNC groove handle)
-  if (detectFeature(text, ['cava', 'puxador cava', 'tirador cava', 'jaladera cava',
-                           'cava 45', 'cava_45', 'puerta extendida', 'porta estendida'])) {
-    result.handleType = detectFeature(text, ['cava 45', 'cava_45', '45 grados', '45 graus']) ? 'cava_45' : 'cava';
-    if (result.moduleType === 'aereo' || result.type === 'kitchen_high' || result.type === 'kitchen_niche') {
-      result.puxadorCavaAereo = true;
-      result.cavaOverhang = 30;
-      notes.push('Cava aéreo (overhang 30mm)');
-    } else {
-      notes.push('Cava');
-    }
-  }
 
-  const drawers = extractCount(text, ['gaveta', 'cajon', 'cajón', 'drawer', 'gavetao'])
+  const drawers = extractCount(text, ['gaveta', 'cajon', 'cajón', 'drawer', 'gavetao'], { singularDefault: true })
 
   // ★ 2026-07-26 — ESCRITORIO SIN GAVETAS = PEDESTAL VACÍO. Un "quiero un escritorio"
   //   a secas daba numDrawers 0, pero el motor igual construye el pedestal → salían
@@ -456,6 +585,15 @@ function parseNaturalLanguage(input) {
   const shelves = extractCount(text, ['prateleira', 'estante', 'shelf', 'shelves', 'repisa', 'prateleiras'])
   if (shelves > 0) { result.numShelves = shelves; notes.push(shelves + ' prateleira(s)'); confidence += 5 }
 
+  // ★ 2026-10-18: "gavetas horizontales/apaisadas" → layout horizontal (antes se perdía y quedaba vertical)
+  if (drawers > 1 && detectFeature(text, ['horizont', 'apaisad', 'acostad', 'deitad'])) {
+    result.drawerLayout = 'horizontal'; notes.push('Layout: Horizontal')
+  }
+  // ★ 2026-10-18: si pide gavetas y no menciona estantes, no se agregan estantes (el default del motor es 2)
+  if (drawers > 0 && shelves === 0 && result.height && result.height <= 1000 && !detectFeature(text, ['estante', 'prateleira', 'shelf', 'repisa'])) {
+    result.numShelves = 0
+  }
+
   const dividers = extractCount(text, ['divisor', 'divisória', 'divisoria', 'divider', 'lateral interno', 'separador'])
   if (dividers > 0) { result.numDividers = dividers; notes.push(dividers + ' divisor(es)'); confidence += 5 }
 
@@ -466,7 +604,7 @@ function parseNaturalLanguage(input) {
     result.hasDoors = true
     result.doorType = detectFeature(text, ['correr', 'corrediz', 'sliding', 'desliz', 'correderas']) ? 'sliding' : 'hinged'
     // Number of doors
-    const numDoors = extractCount(text, ['porta', 'puerta', 'door'])
+    const numDoors = extractCount(text, ['porta', 'puerta', 'door'], { singularDefault: true })
     if (numDoors > 0) result.numDoors = numDoors
     notes.push('Portas: ' + result.doorType)
     confidence += 5
@@ -481,85 +619,8 @@ function parseNaturalLanguage(input) {
   if (detectFeature(text, ['led', 'iluminação', 'iluminacion', 'lighting', 'luz'])) { result.hasLED = true; notes.push('LED'); confidence += 3 }
   if (detectFeature(text, ['push', 'push-to-open', 'toque', 'sem tirador', 'sin tirador', 'no handle'])) { result.handleType = 'push'; notes.push('Push') }
   if (detectFeature(text, ['gola', 'perfil gola', 'gola profile'])) { result.handleType = 'gola'; notes.push('Gola') }
-  if (detectFeature(text, ['sin tirador', 'sem puxador', 'no handle', 'sin manija'])) { result.handleType = 'none'; notes.push('Sin tirador') }
 
-  // ★ ADITIVO 2026-10-12 — Cava 45° en módulos base
-  if (detectFeature(text, ['cava 45', 'cava45', 'puxador cava', 'cava tirador', 'cava puxador', 'tirador cava', '45 graus'])) {
-    result.puxadorCava45 = true
-    notes.push('Puxador cava 45°')
-    confidence += 5
-  }
-
-  // ★ ADITIVO 2026-10-12 — Puerta falsa sobrepuesta
-  if (detectFeature(text, ['puerta falsa', 'porta falsa', 'sobrepuesta', 'sobrepuesto', 'false door', 'overlay door', 'fake door'])) {
-    result.doorType = 'false'
-    result.hasDoors = true    // ★ 2026-10-12 FIX: puerta falsa ES una puerta
-    result.numDoors = result.numDoors || 1
-    notes.push('Puerta falsa sobrepuesta')
-    confidence += 5
-    // ★ ovenPanel: si es módulo horno con puerta falsa
-    if (result.subType === 'oven_cavity') {
-      result.ovenPanel = true
-      notes.push('Oven panel')
-    }
-  }
-
-  // ★ ADITIVO 2026-10-12 — Puertas basculantes (aéreos)
-  if (detectFeature(text, ['basculante', 'pivote', 'swing door', 'bisagra superior', 'puerta oscilatoria', 'abatible'])) {
-    result.doorType = 'swing'
-    notes.push('Puerta basculante')
-    confidence += 5
-  }
-
-  // ★ ADITIVO 2026-10-12 — Baseboard/rodapié detection
-  if (detectFeature(text, ['sin rodapie', 'sin rodapié', 'no lleva rodapie', 'no lleva rodapié', 'sem rodapé', 'sem rodape', 'no baseboard', 'without baseboard'])) {
-    result.baseboard = false
-    notes.push('Sin rodapié')
-    confidence += 3
-  }
-
-  // ★ ADITIVO 2026-10-12 — baseboardHeight extraction
-  // NOTE: normalizeMeasurements() already converts cm→mm in text, so match both units
-  const baseboardHMatch = text.match(/rodapi[eé]?\s+(?:(?:debe\s+)?ser\s+(?:de\s+)?|de\s+)?(\d+(?:[.,]\d+)?)\s*(?:mm|cm)/i) || text.match(/baseboard\s+(\d+(?:[.,]\d+)?)\s*(?:mm|cm)/i)
-  if (baseboardHMatch) {
-    const rawVal = parseFloat(baseboardHMatch[1].replace(',', '.'))
-    const isMM = /mm/i.test(baseboardHMatch[0])
-    result.baseboardHeight = isMM ? Math.round(rawVal) : Math.round(rawVal * 10)
-    notes.push(`Rodapié ${result.baseboardHeight}mm`)
-    confidence += 3
-  }
-
-  // ★ ADITIVO 2026-10-12 — topTieRails + tieRailHeight (travesaños inter-gaveta)
-  // NOTE: normalizeMeasurements() already converts cm→mm in text, so match both units
-  const tieRailMatch = text.match(/tran?v(?:esa[ñn]os?|esanos?)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:mm|cm)/i)
-  if (tieRailMatch || detectFeature(text, ['travesaño entre gaveta', 'travesanos entre gaveta', 'tranvesaño entre', 'tranvesanos entre', 'tie rail', 'inter-drawer rail', 'travesaños entre', 'tranvesaños entre'])) {
-    result.topTieRails = true
-    if (tieRailMatch) {
-      const rawVal = parseFloat(tieRailMatch[1].replace(',', '.'))
-      const isMM = /mm/i.test(tieRailMatch[0])
-      result.tieRailHeight = isMM ? Math.round(rawVal) : Math.round(rawVal * 10)
-    }
-    notes.push(`Travesaños inter-gaveta${result.tieRailHeight ? ' ' + result.tieRailHeight + 'mm' : ''}`)
-    confidence += 3
-  }
-
-  // ★ ADITIVO 2026-10-12 — tamponadoInferior (cierre inferior aéreo)
-  if (detectFeature(text, ['tamponado abajo', 'tamponado inferior', 'tampon abajo', 'tampon inferior', 'cierre inferior', 'bottom tampon', 'tamponado embaixo'])) {
-    result.tamponadoInferior = true
-    notes.push('Tamponado inferior')
-    confidence += 3
-  }
-
-  // ★ ADITIVO 2026-10-12 — cavaOverhang from prompt (e.g., "1.5cm de largura mayor")
-  // NOTE: normalizeMeasurements() converts cm→mm, so match both
-  const cavaOhMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:mm|cm)\s+(?:de\s+)?(?:largura|extensi[oó]n|sobresalir|mayor|extend)/i)
-  if (cavaOhMatch && (result.puxadorCava45 || result.puxadorCavaAereo)) {
-    const rawVal = parseFloat(cavaOhMatch[1].replace(',', '.'))
-    const isMM = /mm/i.test(cavaOhMatch[0])
-    result.cavaOverhang = isMM ? Math.round(rawVal) : Math.round(rawVal * 10)
-    notes.push(`Cava overhang ${result.cavaOverhang}mm`)
-    confidence += 2
-  }
+  applyCarpentryFlags(text, result, notes, specAdjustments)
 
   const interpreted = notes.length > 0
     ? 'Interpretado: ' + notes.join(' | ')

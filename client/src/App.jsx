@@ -1,25 +1,30 @@
 // Orbin AI - Main App
-import { useState, useEffect, Suspense, Component, lazy, useRef, useCallback } from 'react'
+import { DEFAULTS as FORM_DEFAULTS } from './lib/formState.js'
+import { useState, useEffect, Suspense, Component, lazy, useRef, useCallback, useMemo } from 'react'
 import Header from './components/Header.jsx'
 import InputPanel from './components/InputPanel.jsx'
 import ResultPanel from './components/ResultPanel.jsx'
 import ChatPanel from './components/ChatPanel.jsx'
 import ProjectsPanel from './components/ProjectsPanel.jsx'
+import GalleryCatalog from './components/GalleryCatalog.jsx'
 import CarpentryAdvisor from './components/CarpentryAdvisor.jsx'
 const Viewer3D = lazy(() => import('./components/Viewer3D.jsx'))
 import ExportPanel from './components/ExportPanel.jsx'
 import MemoryPanel from './components/MemoryPanel.jsx'
 import DesignHealthPanel from './components/DesignHealthPanel.jsx'
+// ★ ADITIVO F3 2026-10-29 — árbol de capas DERIVADO de modules[] (no persiste nada).
+import LayerTree from './components/LayerTree.jsx'
 import WelcomeScreen from './components/WelcomeScreen.jsx'
-import UnsavedDesignModal from './components/UnsavedDesignModal.jsx'
-import OnboardingFlow from './components/OnboardingFlow.jsx'
 import OnboardingWizard from './components/OnboardingWizard.jsx'
 import MultiplayerLayer from './components/MultiplayerLayer.jsx'
 import ImageToParametricPanel from './components/ImageToParametricPanel.jsx'
 import { UpgradePrompt } from './components/UpgradePrompt.jsx'
 import { api } from './api/client.js'
 import { parseNaturalLanguage, buildOfflineReply } from './engine/offlineParser.js'
+import { useConnectionStatus } from './hooks/useConnectionStatus.js'
+import ConnectionBanner from './components/ConnectionBanner.jsx'
 import { initCollaboration, getSocket, disconnectCollaboration } from './engine/collaboration.js'
+import { planAlertFrom } from './engine/apiErrors.js'
 import {
   loadMemory, saveMemory, saveVersion, revertToVersion,
   getVersionHistory, logPrompt, logAction, logExport,
@@ -30,6 +35,13 @@ import { Sliders, MessageSquare, FolderOpen, Box, RotateCcw, Undo2, Redo2, Users
 import { usePreferences } from './context/PreferencesContext.jsx'
 import { useUser } from './context/UserContext.jsx'
 import { calculateAerialAlignment, findBaseForAerial, isAerialModule } from './lib/stackingMath.js'
+import { DEMO_MODE } from './config/demoMode.js'
+import DEMO_BASE_MODULE from './data/demoBaseModule.js'
+import { nextRotation, normalizeRotation } from './lib/dimensionLayout.js'
+import { getConfirmedView, isUnconfirmedProposal, applyConfirmedProposal, proposalReplacesDesign } from './lib/proposalView.js'
+import { computeDesignTotals } from './lib/designTotals.js'
+import { arePricesSettled } from './engine/PricingEngine.js'
+import { buildWorkshopModules } from './data/workshopTemplates.js'
 
 // ── Plan Upgrade Banner ────────────────────────────────────────────────────────
 // [2026-06-23] Inline PlanLimitAlert replaced by real UpgradePrompt component
@@ -69,9 +81,10 @@ class ErrorBoundary extends Component {
             </div>
             <div className="space-y-2">
               <h2 className="text-white text-xl font-bold tracking-tight">Error en el Motor Visual</h2>
-              <p className="text-muted text-sm leading-relaxed">
-                {this.state.error?.message || 'Algo salió mal durante el renderizado 3D.'}
-              </p>
+              <div className="text-left bg-black/60 border border-red-500/30 rounded-lg p-3 text-red-400 font-mono text-[11px] leading-relaxed overflow-auto max-h-60 select-text whitespace-pre-wrap">
+                <p className="font-bold text-red-300 mb-1">{this.state.error?.name}: {this.state.error?.message}</p>
+                {this.state.error?.stack}
+              </div>
             </div>
             <button
               onClick={() => window.location.reload()}
@@ -87,8 +100,57 @@ class ErrorBoundary extends Component {
   }
 }
 
+// ★ 2026-10-09: el flag `_demoSnapshot` sobrevive a ediciones por spread ({...mod}),
+//   así que NO basta para decidir la re-hidratación: se exige además que config y
+//   cantidad de piezas sigan idénticas al snapshot. Nunca se pisa trabajo del usuario.
+function isPristineDemoModule(m) {
+  if (!m?._demoSnapshot) return false
+  const a = m.configuration || {}, b = DEMO_BASE_MODULE.configuration
+  return ['moduleType', 'width', 'height', 'depth', 'thickness', 'numShelves', 'numDrawers', 'hasDoors']
+    .every(k => a[k] === b[k]) && (m.pieces?.length === DEMO_BASE_MODULE.pieces.length)
+}
+
+function sanitizeModulesPositions(mods) {
+  if (!Array.isArray(mods)) return []
+  // ★ 2026-10-10: X por defecto ACUMULATIVA y CONTIGUA (gap 0; antes 50 mm). El visor
+  //   ya ubicaba los módulos tocándose ("unificar encimera"); con 50 mm de hueco las
+  //   cotas corridas (tolerancia 5 mm) nunca se formaban. Dos pasadas: un módulo nuevo
+  //   se ubica a la derecha del borde más a la derecha de los que YA tienen posición
+  //   (antes podía caer encima de uno ubicado más adelante en el array).
+  const footX = (m) => {
+    const c = m?.configuration || {}
+    const rot = ((Math.round((Number(m?.rotation) || 0) / 90) * 90) % 360 + 360) % 360
+    return (rot === 90 || rot === 270) ? (c.depth || 580) : (c.width || 600)
+  }
+  let currentX = 0
+  for (const m of mods) {
+    if (m && typeof m === 'object' && m.position && typeof m.position.x === 'number' && !Number.isNaN(m.position.x)) {
+      // borde derecho real: position.x es el borde izq. del ancla SIN girar; girado,
+      // la huella (ancho fx) queda centrada en x + W/2 → derecha = x + (W + fx)/2
+      const W = m.configuration?.width || 600
+      currentX = Math.max(currentX, m.position.x + (W + footX(m)) / 2)
+    }
+  }
+  return mods.map((mod) => {
+    if (!mod || typeof mod !== 'object') return mod
+    if (!mod.position || typeof mod.position.x !== 'number' || Number.isNaN(mod.position.x)) {
+      const updated = {
+        ...mod,
+        position: {
+          x: currentX,
+          y: mod.position?.y || 0,
+          z: mod.position?.z || 0
+        }
+      }
+      currentX += footX(mod)
+      return updated
+    }
+    return mod
+  })
+}
+
 export default function App() {
-  const { t, lang } = usePreferences()
+  const { t, lang, clipboardModule } = usePreferences()
   const { isFree, canAddModule, canUseChat, planConfig, refreshPlan, user } = useUser()
   const [planAlert, setPlanAlert] = useState(null)   // { message, description }
   // RECOVERY [2026-06-26]: feedback post-checkout (Stripe/Mercado Pago redirige a
@@ -104,36 +166,75 @@ export default function App() {
   // ★ Captura CAD unificada (front/top/iso) para el Plano de Montaje
   const cadCaptureRef = useRef(null)
   const handleCadCaptureReady = useCallback(fn => { cadCaptureRef.current = fn }, [])
-  const [showWelcome, setShowWelcome] = useState(true)
-  // ★ ADITIVO 2026-10-11 — flujo "cerrar sesión" / "Nuevo Diseño": antes de
-  // limpiar el lienzo (desde WelcomeScreen o desde el botón del visor 3D),
-  // preguntar si hay módulos sin guardar. 'welcome' | 'viewer' | null
-  const [pendingNewDesign, setPendingNewDesign] = useState(null)
-  const [newDesignSaving, setNewDesignSaving] = useState(false)
-  const [newDesignError, setNewDesignError] = useState(null)
+  // DEMO_MODE: ni WelcomeScreen ni wizard — el taller abre directo al visor.
+  const [showWelcome, setShowWelcome] = useState(() => {
+    if (DEMO_MODE) return false
+    try { return !localStorage.getItem('orbin_onboarded') } catch { return false }
+  })
+  // ★ 2026-10-09 (piloto): el módulo base ya NO es una lista de piezas escrita a mano
+  //   (le faltaban las cajas de cajón y los frentes no respetaban la holgura). Ahora es
+  //   el snapshot real del motor (data/demoBaseModule.js) → despiece exacto desde el
+  //   primer frame, con o sin backend. Clon profundo: el estado nunca muta el import.
+  const DEFAULT_INITIAL_MODULE = JSON.parse(JSON.stringify(DEMO_BASE_MODULE))
+
   const [activeTab, setActiveTab] = useState('params')
   const [loading,   setLoading]   = useState(false)
+  // ★ 2026-10-11: arranque limpio — nunca inyecta mod-base-demo.
+  //   Si hay autosave válido → pendingRecovery=true via useEffect; modules=[] hasta decisión.
+  //   Si no hay autosave   → modules=[], visor vacío listo para recibir módulos.
   const [modules,   setModules]   = useState(() => {
     try {
-      const saved = localStorage.getItem('orbin-autosave')
-      return saved ? JSON.parse(saved) : []
+      // Botón de pánico: /app?reset borra autosave y arranca limpio (DEMO_MODE)
+      if (DEMO_MODE && new URLSearchParams(window.location.search).has('reset')) {
+        localStorage.removeItem('orbin-autosave')
+        localStorage.removeItem('orbin-autosave-ts')
+        localStorage.removeItem('orbin-project-id')
+        const url = new URL(window.location.href); url.searchParams.delete('reset')
+        window.history.replaceState({}, '', url)
+        return []
+      }
+      return []   // siempre vacío — el modal de recuperación carga si hay autosave
     } catch { return [] }
   })
   // ★ FIX: ref siempre actualizado para evitar stale closure en saveHistory/undo
   const modulesRef = useRef([])
   const [history,   setHistory]   = useState([])
   const [redoStack, setRedoStack] = useState([])
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  // ★ 2026-10-11: modal de recuperación — true cuando hay autosave pendiente de decidir
+  const [pendingRecovery, setPendingRecovery] = useState(false)
   const [selectedModuleId, setSelectedModuleId] = useState(null)
+
+  // ★ FIX [form-sync]: el formulario de InputPanel mantiene su propio estado local y
+  //   solo se sincroniza con el módulo seleccionado si editMode está activo (protección
+  //   deliberada contra edición accidental). Efecto colateral: tras generar un módulo
+  //   el panel seguía mostrando params viejos (ej. 15mm de un preset de cocina previo)
+  //   aunque el módulo real fuera de 18mm — parecía que "se perdía" la config.
+  //   Este seed hidrata el formulario SOLO al crear un módulo, sin activar editMode
+  //   ni propagar cambios al módulo existente.
+  const [formSeed, setFormSeed] = useState(null)   // { config, token, fromForm?, explicit? }
+  // ★ 2026-12-27 (Tarea 5b) — estado del formulario ELEVADO a App: InputPanel se desmonta al cambiar
+  //   de pestaña y antes volvía a DEFAULTS. `dirty` = campos que el usuario fijó en esta sesión;
+  //   `seedTokenRef` = última semilla ya consumida (evita re-hidratar al remontar). Regla en lib/formState.js.
+  const [formParams, setFormParams] = useState(() => ({ ...FORM_DEFAULTS }))
+  const formDirtyRef = useRef(new Set())
+  const formSeedTokenRef = useRef(null)
+  const formState = { params: formParams, setParams: setFormParams, dirty: formDirtyRef.current, seedTokenRef: formSeedTokenRef }
   const [selectedPieceIds, setSelectedPieceIds] = useState(new Set())
   const [error,     setError]     = useState(null)
   const [show3D,    setShow3D]    = useState(true)
   // ★ Server health tracking — enables offline fallback in handleSendMessage
-  const [serverOnline, setServerOnline] = useState(true)
+  // ★ 2026-12-21: ÚNICO estado de conexión (API / Supabase / Gemini) — ver hooks/useConnectionStatus.
+  //   serverOnline queda como alias derivado (API arriba) para no tocar la lógica que lo consume.
+  const connection = useConnectionStatus()
+  const serverOnline = connection.engineOnline
+  const healthTick = connection.tick
+  const setServerOnline = connection.report
   const [mobileView, setMobileView] = useState('panel')
-  const [showOnboarding, setShowOnboarding] = useState(() => {
-    try { return !localStorage.getItem('orbin-onboarding-done') } catch { return false }
-  })
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const [pasteToast, setPasteToast] = useState(null) // { type:'ok'|'error', msg }
   const [showOnboardingWizard, setShowOnboardingWizard] = useState(() => {
+    if (DEMO_MODE) return false
     try { return !localStorage.getItem('orbin_onboarded') } catch { return false }
   })
   const [showUndoToast, setShowUndoToast] = useState(false)
@@ -141,6 +242,14 @@ export default function App() {
   // BLOQUE 2 (HITL): módulo propuesto en espera de validación.
   // null = sin propuesta. NO es estado firme, NO se persiste en Supabase.
   const [volatileOverlay, setVolatileOverlay] = useState(null)
+  // ★ 2026-12-27 (Tarea 6 · B): la cotización espera a que la tabla de precios se resuelva (una vez).
+  const [pricesTick, setPricesTick] = useState(() => (arePricesSettled() ? 1 : 0))
+  useEffect(() => {
+    if (arePricesSettled()) { setPricesTick(t => t || 1); return }
+    const onSettled = () => setPricesTick(t => t + 1)
+    window.addEventListener('live-prices-settled', onSettled)
+    return () => window.removeEventListener('live-prices-settled', onSettled)
+  }, [])
   const [chatLoading, setChatLoading] = useState(false)
   const [lastPrompt, setLastPrompt] = useState('')
   const [aiStatus, setAiStatus] = useState('')
@@ -152,6 +261,34 @@ export default function App() {
   // Collaboration State
   const [roomId, setRoomId] = useState(null)
   const [socket, setSocket] = useState(null)
+
+  // TASK 3: UNSAVED CHANGES GUARD & SESSION CONTROLS
+  // ★ 2026-10-11: detectar autosave al montar y activar modal de recuperación
+  useEffect(() => {
+    try {
+      if (new URLSearchParams(window.location.search).has('reset')) {
+        return
+      }
+      const saved = localStorage.getItem('orbin-autosave')
+      if (!saved) return
+      const parsed = JSON.parse(saved)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setPendingRecovery(true)
+      }
+    } catch { /* autosave corrupto — ignorar */ }
+  }, [])  // solo al montar
+
+  useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      // Advertir al usuario si hay módulos en el lienzo o cambios sin guardar
+      if ((modules.length > 0 || hasUnsavedChanges) && !DEMO_MODE) {
+        e.preventDefault();
+        e.returnValue = '¿Desea guardar los cambios del diseño antes de salir?';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges, modules.length]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -206,25 +343,32 @@ export default function App() {
   const TABS = [
     { id: 'params', label: t('tab_parameters'), icon: Sliders },
     { id: 'chat',   label: t('tab_chat'),    icon: MessageSquare },
-    { id: 'vision', label: 'AI Vision',      icon: Camera },
+    // V2 FEATURE: Vision AI - Pending
+    // { id: 'vision', label: 'AI Vision',      icon: Camera },
     { id: 'projects', label: t('tab_projects'),  icon: FolderOpen },
     { id: 'export', label: t('tab_export'),    icon: Box },
   ]
 
-  // ★ Server health check — ping every 15s, enable offline fallback if unreachable
+  // ★ 2026-12-21: el ping a /api/health vive en useConnectionStatus (estado único).
+
+  // ★ 2026-10-09 (piloto): re-hidrata el módulo base contra el motor vivo.
+  //   Solo si sigue siendo el snapshot intacto (nunca pisa trabajo del usuario) y en
+  //   silencio: si el server no responde, el snapshot embebido ya es exacto.
   useEffect(() => {
-    let mounted = true
-    const ping = async () => {
-      try {
-        const res = await fetch('/api/health', { method: 'GET', signal: AbortSignal.timeout(3000) })
-        if (mounted) setServerOnline(res.ok)
-      } catch {
-        if (mounted) setServerOnline(false)
-      }
-    }
-    ping()
-    const interval = setInterval(ping, 15000)
-    return () => { mounted = false; clearInterval(interval) }
+    const only = modulesRef.current.length ? modulesRef.current : modules
+    if (only.length !== 1 || !isPristineDemoModule(only[0])) return
+    let cancelled = false
+    api.generateDesign({ params: { ...DEMO_BASE_MODULE.configuration } })
+      .then(data => {
+        const fresh = data?.design
+        if (cancelled || !fresh?.pieces?.length) return
+        setModules(cur => (cur.length === 1 && isPristineDemoModule(cur[0]))
+          ? [{ ...fresh, id: cur[0].id, position: cur[0].position, _demoSnapshot: true }]
+          : cur)
+      })
+      .catch(() => { /* offline → snapshot embebido */ })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -242,23 +386,25 @@ export default function App() {
   }, [modules])
 
   const saveHistory = (newModules, label, isRemote = false) => {
+    const sanitized = sanitizeModulesPositions(newModules)
     setHistory(prev => [...prev, modulesRef.current].slice(-20))  // ★ FIX: usar ref para evitar stale closure
     setRedoStack([])
-    setModules(newModules)
+    setModules(sanitized)
+    setHasUnsavedChanges(true)
 
     if (!isRemote) {
       const sock = getSocket()
-      if (sock) sock.emit('state-change', newModules)
+      if (sock) sock.emit('state-change', sanitized)
     }
 
     try {
       const mem = loadMemory()
-      saveVersion(mem, newModules, label || '')
+      saveVersion(mem, sanitized, label || '')
       refreshMemory()
     } catch {}
   }
 
-  const handleGenerate = async (payload) => {
+  const handleGenerate = async (payload, opts = {}) => {
     // ── PLAN RESTRICTION: Free plan max 3 modules ─────────────────────────
     // Un preset con replace:true reemplaza el diseño (resultado = 1 módulo),
     // así que nunca excede el límite y no debe bloquearse por él.
@@ -270,6 +416,12 @@ export default function App() {
       })
       return
     }
+    // ★ 2026-12-21: sin API no hay motor — no simular una generación que va a fallar.
+    if (!serverOnline) {
+      setError(t('conn_generate_blocked', 'Generar deshabilitado: API sin conexión'))
+      connection.retry()
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -279,6 +431,13 @@ export default function App() {
       // through to ResultPanel instead of relying on its hardcoded success message.
       if (design && data?.validation) {
         design = { ...design, validation: data.validation }
+      }
+      // ★ 2026-10-10: el guard de viabilidad (botón "Guardar en Galería" del visor y
+      //   ResultPanel) lee design.specAdjustments para bloquear piezas fuera de chapa
+      //   (severity 'critical'). Se asegura que viaje junto al módulo aunque el server
+      //   lo devuelva a nivel raíz del response.
+      if (design && (design.specAdjustments || data?.specAdjustments)) {
+        design = { ...design, specAdjustments: design.specAdjustments || data.specAdjustments }
       }
       if (design && design.pieces) {
         // ★ FIX: Ensure configuration wrapper exists so Viewer3D uses the parametric builder
@@ -299,7 +458,7 @@ export default function App() {
               hasDoors:       false,
               baseboard:      true,
               baseboardHeight: 100,
-              hasCountertop:  false,
+              hasCountertop:  FORM_DEFAULTS.hasCountertop,   // ★ Tarea 6 · A: paridad con el formulario
               materialBody:   'oak_light',
               materialFront:  'white',
             }
@@ -310,9 +469,17 @@ export default function App() {
         //   resultado limpio de 1 módulo, sin apilar. "Generar" manual y NL
         //   siguen AGREGANDO a la composición existente. Reversible con Ctrl+Z
         //   porque pasa por saveHistory.
-        const nextModules = payload?.replace ? [newModule] : [...modules, newModule]
+        // ★ FIX: usar modulesRef (igual que saveHistory) — con `modules` del estado,
+        //   un closure viejo apilaba sobre un array obsoleto y el módulo anterior
+        //   desaparecía: el usuario veía "reemplaza en vez de agregar".
+        const nextModules = payload?.replace ? [newModule] : [...modulesRef.current, newModule]
         saveHistory(nextModules, (payload?.replace ? 'Preset ' : 'Generated ') + (design.type || 'module'))
         setSelectedModuleId(newModule.id)
+        // ★ FIX [form-sync]: refleja en el formulario la config REAL del módulo recién
+        //   creado (el server es la fuente de verdad, ya aplicó defaults y clamps).
+        if (newModule.configuration) {
+          setFormSeed({ config: newModule.configuration, token: newModule.id + ':' + Date.now(), fromForm: !!opts.fromForm })
+        }
         try {
           const mem = loadMemory()
           logAction(mem, 'generate', {
@@ -323,6 +490,9 @@ export default function App() {
           refreshMemory()
         } catch {}
         setTimeout(() => {
+          // ★ 2026-10-10: en split-screen (≥1024 px) NO se desplaza: el scroll movía la
+          //   columna derecha y el visor 3D quedaba fuera de vista justo al generar.
+          if (window.innerWidth >= 1024) return
           const el = document.getElementById('results')
           if (el) el.scrollIntoView({ behavior: 'smooth' })
         }, 100)
@@ -335,7 +505,15 @@ export default function App() {
       }
     } catch (err) {
       console.error('[App/Generate] Connection Error:', err)
+      const quotaAlert = planAlertFrom(err, 'FEATURE_AI_GENERATION')
+      if (quotaAlert) setPlanAlert(quotaAlert)
       setError(err.message || 'Error connecting to server.')
+      // ★ FIX [presets-silenciosos] 2026-07-19: el banner de error vive debajo del
+      //   formulario; sin este scroll el fallo era invisible al clicar un preset.
+      setTimeout(() => {
+        const el = document.getElementById('generate-error')
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }, 100)
     } finally {
       setLoading(false)
     }
@@ -347,24 +525,25 @@ export default function App() {
         throw new Error('La IA no pudo detectar módulos válidos en la imagen.')
       }
 
-      // ★ FIX: Wrap in `configuration` object so Viewer3D can build geometry correctly
-      const newModules = analysisResult.modules.map(mod => ({
-        id: crypto.randomUUID(),
-        type: 'base',
-        configuration: {
-          moduleType:   'base',
-          width:        mod.width        || 600,
-          height:       analysisResult.height || 2000,
-          depth:        analysisResult.depth  || 600,
-          thickness:    18,
-          hasCountertop: analysisResult.hasCountertop || false,
-          numShelves:   mod.numShelves   || 0,
-          numDrawers:   mod.numDrawers   || 0,
-          numDividers:  mod.numDividers  || 0,
-          materialBody:  'oak_light',
-          materialFront: 'white',
-        }
-      }))
+      // ★ FIX: Intercept incoming design payload and hydrate preview entities to prevent crash
+      const newModules = (analysisResult.modules || []).map(mod => {
+        if (mod.configuration && mod.id) return mod; // Already hydrated
+        return {
+          id: mod.id || crypto.randomUUID(),
+          type: mod.type || 'base',
+          configuration: {
+            width: Number(mod.width) || 600,
+            height: Number(mod.height) || 900,
+            depth: Number(mod.depth) || 600,
+            moduleType: mod.moduleType || 'base',
+            numShelves: Number(mod.numShelves ?? 2),
+            numDrawers: Number(mod.numDrawers ?? 0),
+            numDividers: Number(mod.numDividers ?? 0),
+            showDoors: mod.showDoors !== false,
+            hasRodapie: mod.hasRodapie !== false
+          }
+        };
+      });
 
       saveHistory(newModules, 'Generado desde IA Vision')
       
@@ -410,7 +589,7 @@ export default function App() {
 
   // BLOQUE 2: normaliza un design crudo de IA -> módulo completo (shape de Viewer3D).
   // Extraído tal cual del cuerpo de handleChatDesign; MISMA salida, sin cambio de conducta.
-  const buildModuleFromDesign = (design) => {
+  function buildModuleFromDesign(design) {
     const configuration = design.configuration
       ? design.configuration
       : {
@@ -427,7 +606,8 @@ export default function App() {
           numDoors:     design.numDoors     ?? 2,
           baseboard:    design.baseboard    ?? true,
           baseboardHeight: design.baseboardHeight || 100,
-          hasCountertop:  design.hasCountertop ?? false,
+          // ★ Tarea 6 · A: mismo default que el formulario (antes false → otra topología en un base).
+          hasCountertop:  design.hasCountertop ?? FORM_DEFAULTS.hasCountertop,
           materialBody:  design.materialBody  || 'oak_light',
           materialFront: design.materialFront || 'white',
         }
@@ -459,7 +639,11 @@ export default function App() {
   const confirmVolatileModule = () => {
     const mod = volatileOverlay
     if (!mod) return
-    if (isFree && !canAddModule(modules.length)) {
+    // ★ 2026-12-27 (Tarea 6 · C): confirmar AGREGA al diseño confirmado MÁS RECIENTE (modulesRef, igual que
+    //   handleGenerate): con `modules` del closure se apilaba sobre un array viejo y el diseño cargado
+    //   desaparecía del lienzo. Reemplazar sólo si la propuesta lo pide (y la barra del chat lo avisa).
+    const current = modulesRef.current
+    if (!proposalReplacesDesign(mod) && isFree && !canAddModule(current.length)) {
       setPlanAlert({
         feature:     t('plan_module_limit_feature') || 'Módulos ilimitados',
         message:     t('plan_module_limit')     || 'Límite de módulos alcanzado',
@@ -467,12 +651,14 @@ export default function App() {
       })
       return
     }
-    saveHistory([...modules, mod], 'Chat — módulo confirmado')
+    saveHistory(applyConfirmedProposal(current, mod), 'Chat — módulo confirmado')
     setSelectedModuleId(mod.id)
     setActiveTab('params')
     setVolatileOverlay(null)
-    try { api.saveProject(mod, 'Chat — ' + (mod.type || 'módulo')) }
-    catch (e) { if (import.meta.env.DEV) console.warn('[HITL] saveProject', e) }
+    // ★ 2026-10-10: el try/catch no atrapaba el rechazo de la promesa (→ "Uncaught
+    //   (in promise)" en consola). Ahora el request realmente guarda (fix en client.js).
+    api.saveProject(mod, 'Chat — ' + (mod.type || 'módulo'))
+      .catch(e => { if (import.meta.env.DEV) console.warn('[HITL] saveProject', e?.message) })
     handleSendMessage(t('hitl_confirm_next') || 'Módulo confirmado. Continuá con los muebles aéreos alineados.')
   }
 
@@ -497,7 +683,8 @@ export default function App() {
     if (!design) return
     // BLOQUE 2: normalización extraída a buildModuleFromDesign (misma salida).
     const newModule = buildModuleFromDesign(design)
-    saveHistory([...modules, newModule], 'Chat — ' + (newModule.type || 'módulo'))
+    // ★ Tarea 6 · C: misma regla que confirmar — agrega sobre el estado confirmado más reciente.
+    saveHistory(applyConfirmedProposal(modulesRef.current, newModule), 'Chat — ' + (newModule.type || 'módulo'))
     setSelectedModuleId(newModule.id)
     setActiveTab('params')
   }
@@ -525,6 +712,7 @@ export default function App() {
           configuration: parsed.params,
           pieces: [],
           cutList: [],
+          _cutListStale: true,   // ★ se recalcula con el motor al volver el backend
         }
         handleChatDesign({ design: offlineDesign })
         try { const mem = loadMemory(); logPrompt(mem, text, reply, 'offline', true); refreshMemory() } catch {}
@@ -574,9 +762,12 @@ export default function App() {
           configuration: parsed.params,
           pieces: [],
           cutList: [],
+          _cutListStale: true,   // ★ se recalcula con el motor al volver el backend
         }
         handleChatDesign({ design: offlineDesign })
       } else {
+        const quotaAlert = planAlertFrom(err, 'FEATURE_AI_CHAT')
+        if (quotaAlert) setPlanAlert(quotaAlert)
         setChatMessages(prev => [...prev, {
           role: 'assistant',
           content: 'Error: ' + err.message,
@@ -590,10 +781,86 @@ export default function App() {
     }
   }
 
+  // ★ 2026-10-09 (piloto) — DESPIECE EN VIVO.
+  //   BUG: editar medidas solo fusionaba `configuration`. El 3D (que se construye desde
+  //   la config) cambiaba, pero `pieces/cutList/nesting` quedaban del tamaño ANTERIOR:
+  //   con ancho 1000 la tabla seguía mostrando frente 760 y caja 738. Para un taller
+  //   eso es un despiece falso. Ahora:
+  //     1. el módulo editado queda marcado `_cutListStale` (la UI lo avisa, nunca miente)
+  //     2. se recalcula contra el motor real con debounce de 350 ms
+  //     3. si el server no responde, queda marcado y se reintenta al volver online
+  //   Guardas anti-carrera: token por módulo + la config debe seguir siendo la misma.
+  const regenTimersRef = useRef({})
+  const regenTokensRef = useRef({})
+  const scheduleRegen = useCallback((id, cfg) => {
+    if (!id || !cfg) return
+    clearTimeout(regenTimersRef.current[id])
+    const token = (regenTokensRef.current[id] || 0) + 1
+    regenTokensRef.current[id] = token
+    const cfgKey = JSON.stringify(cfg)
+    regenTimersRef.current[id] = setTimeout(async () => {
+      try {
+        const data = await api.generateDesign({ params: { ...cfg } })
+        const fresh = data?.design
+        if (!fresh?.pieces || regenTokensRef.current[id] !== token) return
+        setModules(cur => cur.map(m => (m.id === id && JSON.stringify(m.configuration) === cfgKey)
+          ? { ...m, ...fresh, id: m.id, position: m.position, _cutListStale: false, _demoSnapshot: false }
+          : m))
+        setServerOnline(true)
+      } catch (err) {
+        console.warn('[App/regen] despiece pendiente (server no disponible):', err?.message)
+      } finally {
+        if (regenTokensRef.current[id] === token) delete regenTimersRef.current[id]
+      }
+    }, 350)
+  }, [])
+
+  // ★ 2026-10-10 — TRANSFORMACIONES en el modelo de datos (mm / grados).
+  //   `rotation` ∈ {0,90,180,270} sobre Y; `position` {x,y,z}. Pasan por saveHistory
+  //   (Ctrl+Z las deshace) y quedan en autosave + guardado local del proyecto.
+  //   No tocan `configuration` → no disparan recálculo de despiece (el corte no cambia
+  //   por girar o mover un mueble).
+  const handleRotateModule = (id) => {
+    if (!id) return
+    saveHistory(modulesRef.current.map(m => m.id === id ? { ...m, rotation: nextRotation(m.rotation) } : m), 'Girar módulo 90°')
+  }
+  const handleUpdateTransform = (id, { position } = {}) => {
+    if (!id || !position) return
+    saveHistory(modulesRef.current.map(m => m.id === id
+      ? { ...m, position: { x: 0, y: 0, z: 0, ...(m.position || {}), ...position } }
+      : m), 'Mover módulo')
+  }
+
   const handleUpdateModule = (id, newConfig) => {
     if (!id) return
-    saveHistory(modules.map(m => m.id === id ? { ...m, configuration: { ...m.configuration, ...newConfig } } : m))
+    const target = modulesRef.current.find(m => m.id === id) || modules.find(m => m.id === id)
+    if (!target) return
+    const merged = { ...target.configuration, ...newConfig }
+    // ★ 2026-10-10 — REFLUJO EN X: si cambia el ancho de un módulo sin girar, los módulos
+    //   a su derecha en la misma fila se corren el mismo delta (siguen contiguos y la cota
+    //   corrida se mantiene). Solo datos: el visor los recoloca desde `position`.
+    const oldW = Number(target.configuration?.width), newW = Number(merged.width)
+    const dW = Number.isFinite(oldW) && Number.isFinite(newW) ? newW - oldW : 0
+    const tp = target.position
+    const reflow = (m) => {
+      if (!dW || !tp || typeof tp.x !== 'number' || normalizeRotation(target.rotation) !== 0) return m
+      const p = m.position
+      if (m.id === id || !p || typeof p.x !== 'number') return m
+      const sameRow = Math.abs((p.z || 0) - (tp.z || 0)) < (Number(target.configuration?.depth) || 600)
+      return (sameRow && p.x >= tp.x + oldW - 5) ? { ...m, position: { ...p, x: p.x + dW } } : m
+    }
+    saveHistory(modules.map(m => m.id === id ? { ...m, configuration: merged, _cutListStale: true } : reflow(m)))
+    scheduleRegen(id, merged)
   }
+
+  // Reintento: módulos que quedaron desactualizados (server caído, undo/redo, reload
+  // con autosave viejo, diseño offline del chat) se recalculan al volver el backend.
+  useEffect(() => {
+    if (!serverOnline) return
+    modules.forEach(m => {
+      if (m?._cutListStale && m.configuration && !regenTimersRef.current[m.id]) scheduleRegen(m.id, m.configuration)
+    })
+  }, [modules, serverOnline, healthTick, scheduleRegen])
 
   // ★ Delete a single piece from a module — undoable with Ctrl+Z
   const handleDeletePiece = (moduleId, pieceId) => {
@@ -647,9 +914,140 @@ export default function App() {
     if (sock) sock.emit('state-change', next)
   }
 
+  // ── Pipeline paramétrico (Galería / Ctrl+V) ─────────────────────────────────
+  // Los params de una plantilla son la ENTRADA replayable del motor; hidratar =
+  // regenerar vía handleGenerate para que Viewer3D + despiece se reconstruyan.
+  const isLikelyEngineParams = (o) =>
+    o && typeof o === 'object' && !Array.isArray(o) &&
+    ['width', 'height', 'depth'].every(k => Number.isFinite(Number(o[k])) && Number(o[k]) > 0)
+
+  // ★ 2026-10-10 — GUARDADO LOCAL REAL. El botón "Guardar proyecto" solo hacía
+  //   console.log. Ahora persiste TODO el proyecto (todos los módulos con su despiece)
+  //   en el backend local → server/data/approved_projects/*.json (+ Supabase si existe).
+  //   El id es estable por navegador: re-guardar sobrescribe el mismo archivo.
+  const [savingProject, setSavingProject] = useState(false)
+  const getProjectId = () => {
+    try {
+      let pid = localStorage.getItem('orbin-project-id')
+      if (!pid) {
+        const d = new Date(), z = n => String(n).padStart(2, '0')
+        pid = `PRJ-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`
+        localStorage.setItem('orbin-project-id', pid)
+      }
+      return pid
+    } catch { return 'PRJ-' + Date.now() }
+  }
+  const buildProjectPayload = () => ({
+    id: getProjectId(),
+    modules: (modulesRef.current.length ? modulesRef.current : modules)
+      .map(({ _demoSnapshot, ...m }) => m),   // flags internos de UI fuera del archivo
+  })
+  const handleSaveProject = async () => {
+    if (savingProject) return
+    const project = buildProjectPayload()
+    if (!project.modules.length) return
+    if (project.modules.some(m => m?._cutListStale)) {
+      flashPaste('error', 'Despiece recalculándose — esperá un segundo y volvé a guardar.')
+      return
+    }
+    setSavingProject(true)
+    try {
+      const label = `${project.modules.length} módulo(s) — ${new Date().toLocaleString()}`
+      const r = await api.saveProject(project, label)
+      setHasUnsavedChanges(false)
+      flashPaste('ok', r?.local?.file
+        ? `Guardado en disco local: ${r.local.file}`
+        : `Guardado (${r?.storage || 'servidor'})`)
+    } catch (err) {
+      flashPaste('error', err?.message || 'No se pudo guardar el proyecto.')
+    } finally {
+      setSavingProject(false)
+    }
+  }
+
+  // ★ [2026-10-11] ADITIVO: Nuevo Proyecto + limpieza de estado
+  const handleNewProject = () => {
+    if (modules.length > 0) {
+      const confirmed = window.confirm(
+        lang === 'PT'
+          ? 'Descartar todas as mudanças e iniciar um novo projeto em branco? (Não pode ser desfeito.)'
+          : lang === 'EN'
+          ? 'Discard all changes and start a blank project? (Cannot be undone.)'
+          : '¿Descartar todos los cambios e iniciar un nuevo proyecto en blanco? (No se puede deshacer.)'
+      )
+      if (!confirmed) return
+    }
+    setModules([])
+    modulesRef.current = []
+    setHistory([])
+    setRedoStack([])
+    setSelectedModuleId(null)
+    setSelectedPieceIds(new Set())
+    setHasUnsavedChanges(false)
+    localStorage.removeItem('orbin-autosave')
+    localStorage.removeItem('orbin-autosave-ts')
+    localStorage.removeItem('orbin-project-id')
+    flashPaste('ok', lang === 'PT' ? 'Novo projeto em branco iniciado' : lang === 'EN' ? 'New blank project started' : 'Nuevo proyecto en blanco iniciado')
+  }
+  // Descarga el JSON completo (módulos + despiece + nesting + herrajes) con un clic.
+  const handleDownloadProjectJson = () => {
+    const project = buildProjectPayload()
+    const doc = { schema: 'orbin.project/v1', exportedAt: new Date().toISOString(), ...project }
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url; a.download = `${project.id}.json`
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  // ★ 2026-10-10 — Plantilla de TALLER (p. ej. Ilha Gosa 02): reemplaza la composición
+  //   por los módulos de la plantilla con su despiece LITERAL (sin motor, sin recálculo).
+  //   Pasa por saveHistory → Ctrl+Z vuelve al diseño anterior.
+  const handleLoadWorkshopTemplate = (templateId) => {
+    const mods = buildWorkshopModules(templateId)
+    if (!mods?.length) { flashPaste('error', 'Plantilla no disponible para el visor.'); return }
+    saveHistory(mods, 'Plantilla de taller')
+    setSelectedModuleId(mods[Math.floor(mods.length / 2)].id)
+    setGalleryOpen(false)
+    const n = mods.reduce((acc, m) => acc + (m.pieces || []).reduce((k, p) => k + (p.quantity || 0), 0), 0)
+    flashPaste('ok', `Plantilla de taller cargada · ${mods.length} módulos · ${n} piezas (despiece del taller)`)
+  }
+
+  const flashPaste = (type, msg) => {
+    setPasteToast({ type, msg })
+    setTimeout(() => setPasteToast(t => (t && t.msg === msg ? null : t)), 2600)
+  }
+
+  const handleUseTemplateParams = (params) => {
+    if (!isLikelyEngineParams(params)) {
+      flashPaste('error', t('paste_invalid') || 'El diseño copiado no es válido.')
+      return
+    }
+    // Apila la plantilla como un módulo nuevo (reversible con Ctrl+Z).
+    handleGenerate({ params })
+    setActiveTab('params')
+    flashPaste('ok', t('paste_ok') || 'Plantilla cargada en el lienzo.')
+  }
+
+  // Ctrl+V global: lee el portapapeles, valida el JSON y lo hidrata.
+  const handleClipboardPaste = async () => {
+    try {
+      const text = await navigator.clipboard.readText()
+      if (!text) return
+      let parsed
+      try { parsed = JSON.parse(text) } catch { return } // no era JSON nuestro → ignorar
+      const params = parsed?.parametric_json || parsed?.params || parsed
+      if (!isLikelyEngineParams(params)) return
+      handleUseTemplateParams(params)
+    } catch {
+      // Portapapeles inaccesible (permisos / contexto no seguro) → silencioso.
+    }
+  }
+
   useEffect(() => {
     const handleKeyDown = (e) => {
-      const isInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)
+      const isInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName) || document.activeElement.isContentEditable
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         if (isInput) return
         e.preventDefault()
@@ -659,6 +1057,12 @@ export default function App() {
         if (isInput) return
         e.preventDefault()
         redo()
+      }
+      // Ctrl+V / Cmd+V — pegar plantilla paramétrica. Nunca secuestra el paste
+      // nativo dentro de inputs/textarea/contentEditable.
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+        if (isInput) return
+        handleClipboardPaste()
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (isInput) return
@@ -705,73 +1109,32 @@ export default function App() {
     refreshMemory()
   }
 
-  // ★ ADITIVO 2026-10-11 — "Nuevo Diseño": punto de entrada único, llamado desde
-  // WelcomeScreen.onStart (source='welcome') y desde el botón del visor 3D
-  // (source='viewer'). Si no hay módulos no hay nada que perder: resuelve directo.
-  const requestNewDesign = (source) => {
-    if (modules.length > 0) {
-      setNewDesignError(null)
-      setPendingNewDesign(source)
-    } else if (source === 'welcome') {
-      setShowWelcome(false)
-    }
-    // source === 'viewer' con lienzo ya vacío: no hay nada que hacer.
-  }
-
-  const finalizeNewDesign = () => {
-    const wasWelcome = pendingNewDesign === 'welcome'
-    setModules([])
-    setSelectedModuleId(null)
-    setSelectedPieceIds(new Set())
-    setHistory([])
-    setRedoStack([])
-    setPendingNewDesign(null)
-    setNewDesignError(null)
-    if (wasWelcome) setShowWelcome(false)
-  }
-
-  const handleNewDesignSave = async () => {
-    setNewDesignSaving(true)
-    setNewDesignError(null)
-    try {
-      const label = `Proyecto Modular ${new Date().toLocaleDateString()}`
-      await api.saveProject({ modules }, label)
-      finalizeNewDesign()
-    } catch (err) {
-      // Si el servidor rechaza por diseño insano (gate VALIDADO), el error ya
-      // viene con el detalle de qué módulo falló — se muestra tal cual.
-      setNewDesignError(err.message || 'No pudimos guardar el diseño.')
-    } finally {
-      setNewDesignSaving(false)
-    }
-  }
-
-  const handleNewDesignDiscard = () => finalizeNewDesign()
-
-  const handleNewDesignCancel = () => {
-    setPendingNewDesign(null)
-    setNewDesignError(null)
-  }
-
   const memVersions = getVersionHistory(projectMemory)
   const memActions = getRecentActions(projectMemory, 8)
   const memSummary = modules.length > 0 ? generateProjectSummary(projectMemory, modules) : null
 
   const currentResult = (modules || []).find(m => m.id === selectedModuleId)
 
+  // BUGFIX 2026-07-22 (despiece flujo IA): el chat propone un módulo en `volatileOverlay`
+  // (previsualización HITL) que alimenta el Viewer3D pero NO entra a `modules`, así que
+  // `currentResult` queda undefined y ResultPanel (lista de cortes) no se renderiza.
+  // Aditivo: el despiece refleja el preview activo — overlay volátil si existe, si no el
+  // módulo confirmado. No altera la persistencia (Confirmar sigue siendo el único commit).
+  // ★ 2026-12-27 (Tarea 3): REVERTIDO el criterio de arriba. La propuesta pendiente de la IA NO es parte
+  //   del diseño: el despiece/totales salen sólo de lo CONFIRMADO (módulos). La propuesta se ve únicamente
+  //   como fantasma aparte en el visor, rotulado «propuesta no confirmada» (ver lib/proposalView.js).
+  const { shownResult } = getConfirmedView({ modules, selectedModuleId })
+  // ★ 2026-12-27 (Tarea 6 · B): UN total del diseño, calculado UNA vez desde la cotización sobre lo
+  //   confirmado; encabezado y Resumo leen este mismo objeto (antes cada vista recalculaba/animaba).
+  const designTotals = useMemo(
+    () => (pricesTick > 0 ? computeDesignTotals(modules) : null),
+    [modules, pricesTick]
+  )
+
   if (showWelcome) {
     return (
       <ErrorBoundary>
-        <WelcomeScreen onStart={() => requestNewDesign('welcome')} />
-        <UnsavedDesignModal
-          open={!!pendingNewDesign}
-          moduleCount={modules.length}
-          saving={newDesignSaving}
-          error={newDesignError}
-          onSave={handleNewDesignSave}
-          onDiscard={handleNewDesignDiscard}
-          onCancel={handleNewDesignCancel}
-        />
+        <WelcomeScreen onStart={() => setShowWelcome(false)} />
       </ErrorBoundary>
     )
   }
@@ -793,11 +1156,98 @@ export default function App() {
             }}
           />
         )}
+        {/* ★ 2026-10-11: Modal de Recuperación de Sesión (Charcoal) */}
+        {pendingRecovery && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm">
+            <div className="bg-[#0D0D0D] border border-white/10 rounded-2xl p-8 max-w-sm w-full mx-4 shadow-2xl">
+              <div className="flex items-center gap-3 mb-2">
+                <span className="text-2xl">🗂️</span>
+                <h2 className="text-white font-black text-lg tracking-tight">
+                  {lang === 'PT' ? '¿Continuar o último projeto?' : lang === 'EN' ? 'Continue your last project?' : '¿Continuar tu último proyecto?'}
+                </h2>
+              </div>
+              <p className="text-white/50 text-sm mb-6 leading-relaxed">
+                {lang === 'PT' ? 'Detectamos um design salvo na memória local.' : lang === 'EN' ? 'We detected a saved design in local memory.' : 'Detectamos un diseño guardado en la memoria local.'}
+              </p>
+              <div className="flex flex-col gap-3">
+                <button
+                  onClick={() => {
+                    try {
+                      const saved = localStorage.getItem('orbin-autosave')
+                      if (saved) {
+                        const parsed = JSON.parse(saved)
+                        const valid = Array.isArray(parsed)
+                          ? parsed.filter(m => m && typeof m === 'object' && (m.configuration || m.pieces))
+                          : []
+                        const loaded = valid.length > 0 ? sanitizeModulesPositions(valid) : []
+                        setModules(loaded)
+                        modulesRef.current = loaded
+                        if (loaded.length > 0) setSelectedModuleId(loaded[0].id)
+                      }
+                    } catch {}
+                    setPendingRecovery(false)
+                    flashPaste('ok', lang === 'PT' ? 'Projeto recuperado' : lang === 'EN' ? 'Project recovered' : 'Proyecto recuperado')
+                  }}
+                  className="w-full py-3 rounded-xl bg-primary text-black font-black text-sm uppercase tracking-widest hover:bg-primary/90 transition-all shadow-[0_0_20px_rgba(245,166,35,0.3)]"
+                >
+                  {lang === 'PT' ? 'Continuar Design' : lang === 'EN' ? 'Continue Design' : 'Continuar Diseño'}
+                </button>
+                <button
+                  onClick={() => {
+                    localStorage.removeItem('orbin-autosave')
+                    localStorage.removeItem('orbin-autosave-ts')
+                    localStorage.removeItem('orbin-project-id')
+                    setModules([])
+                    modulesRef.current = []
+                    setHistory([])
+                    setRedoStack([])
+                    setSelectedModuleId(null)
+                    setHasUnsavedChanges(false)
+                    setPendingRecovery(false)
+                    flashPaste('ok', lang === 'PT' ? 'Novo projeto em branco' : lang === 'EN' ? 'New blank project' : 'Nuevo proyecto en blanco')
+                  }}
+                  className="w-full py-3 rounded-xl border border-red-500/30 text-red-400 font-bold text-sm uppercase tracking-widest hover:bg-red-500/10 transition-all"
+                >
+                  {lang === 'PT' ? 'Começar do Zero' : lang === 'EN' ? 'Start Fresh' : 'Comenzar de Nuevo'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Header containing inline pricing dropdown */}
-        <Header modules={modules} serverOnline={serverOnline} />
-        <main className="max-w-screen-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6 pb-24 xl:pb-6">
+        <Header
+          modules={modules}
+          designTotals={designTotals}
+          serverOnline={serverOnline}
+          connection={connection}
+          onOpenGallery={() => setGalleryOpen(true)}
+          onPasteModule={m => {
+            saveHistory([...modules, m], 'Módulo pegado');
+            setSelectedModuleId(m.id);
+            setActiveTab('params');
+          }}
+        />
+
+        {/* ── Galería de plantillas verificadas ──────────────────────────── */}
+        {galleryOpen && (
+          <GalleryCatalog
+            onClose={() => setGalleryOpen(false)}
+            onUseTemplate={(params) => {
+              setGalleryOpen(false)
+              handleUseTemplateParams(params)
+            }}
+            onLoadWorkshopTemplate={handleLoadWorkshopTemplate}
+          />
+        )}
+        {/* ★ LAYOUT 2026-10-10 — split-screen restaurado desde `lg` (1024 px).
+            Antes el split arrancaba en `xl` (1280 px): con Windows al 125 % una laptop de
+            1366 px reporta ~1093 px CSS → la app caía al modo alternante "Ver 3D / Panel".
+            Desde lg: alto acotado bajo el Header (3.75rem), sin scroll global, y cada
+            columna con scroll interno propio. */}
+        <main className="max-w-screen-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6 pb-24 lg:py-4 lg:pb-4 lg:h-[calc(100vh-3.75rem)] lg:overflow-hidden lg:flex lg:flex-col">
           {/* Mobile view toggle */}
-          <div className="xl:hidden flex items-center justify-between mb-3">
+          <div className="lg:hidden flex items-center justify-between mb-3">
             <span className="text-[10px] font-black text-muted uppercase tracking-widest flex items-center gap-2">
               {mobileView === 'panel' ? <><PanelLeft size={13} className="text-primary" /> Panel</> : <><Eye size={13} className="text-primary" /> Visor 3D</>}
             </span>
@@ -806,8 +1256,8 @@ export default function App() {
               {mobileView === 'panel' ? <><Eye size={11} /> Ver 3D</> : <><PanelLeft size={11} /> Panel</>}
             </button>
           </div>
-          <div className="grid grid-cols-1 xl:grid-cols-[400px_1fr] gap-4 xl:gap-6">
-            <aside className={`xl:sticky xl:top-20 xl:self-start space-y-4 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:pr-1 pb-4 scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === "viewer" ? "hidden xl:block" : "block"}`}>
+          <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)] gap-4 xl:gap-6 lg:flex-1 lg:min-h-0">
+            <aside className={`space-y-4 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1 pb-4 scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === "viewer" ? "hidden lg:block" : "block"}`}>
               <div className="flex items-center justify-between border-b border-white/5 pb-3">
                 <h1 className="text-xl font-black text-white leading-tight">
                   {(t('title') || '').split('—')[0]}<br />
@@ -846,6 +1296,16 @@ export default function App() {
                     title="Rehacer">
                     <Redo2 size={14} />
                   </button>
+                  {clipboardModule && (
+                    <button onClick={() => {
+                      const newModule = { ...clipboardModule, id: crypto.randomUUID() };
+                      saveHistory([...modules, newModule]);
+                    }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all"
+                      title="Pegar">
+                      Pegar
+                    </button>
+                  )}
                   <button onClick={handleShareRoom}
                     className={`p-2 rounded-lg border transition-all ${roomId ? 'text-primary bg-primary/10 border-primary/20' : 'text-white/70 hover:text-white bg-white/5 border-white/5'}`}
                     title={roomId ? 'Copiar Enlace de Sala' : 'Crear Sala Compartida'}>
@@ -859,8 +1319,7 @@ export default function App() {
                   {TABS.map(({ id, label, icon: Icon }) => (
                     <button key={id} onClick={() => setActiveTab(id)}
                       className={'flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-[10px] sm:text-xs font-bold transition-all whitespace-nowrap ' +
-                        (activeTab === id ? 'bg-primary text-black shadow-sm' : 'text-muted hover:text-white hover:bg-surface-2') +
-                        (id === 'export' ? ' col-span-2' : '')}>
+                        (activeTab === id ? 'bg-primary text-black shadow-sm' : 'text-muted hover:text-white hover:bg-surface-2')}>
                       <Icon size={12} /> {label}
                     </button>
                   ))}
@@ -870,14 +1329,22 @@ export default function App() {
               <div id={'panel-' + activeTab}>
                 {activeTab === 'params' && (
                   <>
+                    {/* ★ FIX [presets-silenciosos] 2026-07-19: con el server caído, el clic en un
+                        preset moría en un banner renderizado DEBAJO del formulario (fuera de
+                        pantalla) → "los presets no funcionan". Aviso visible ARRIBA, aditivo. */}
+                    <ConnectionBanner connection={connection} className="mb-4" />
                     <InputPanel
-                      onGenerate={handleGenerate}
+                      onGenerate={(p) => handleGenerate(p, { fromForm: !!(p && p.params) })}
+                      formState={formState}
                       loading={loading}
+                      disabledReason={serverOnline ? null : t('conn_generate_blocked', 'Generar deshabilitado: API sin conexión')}
                       currentConfig={currentResult && currentResult.configuration}
+                      formSeed={formSeed}
+                      moduleId={selectedModuleId ?? null}
                       onUpdateConfig={(newConfig) => handleUpdateModule(selectedModuleId, newConfig)}
                     />
                     {error && (
-                      <div className="mt-4 bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 text-sm text-danger" role="alert">
+                      <div id="generate-error" className="mt-4 bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 text-sm text-danger" role="alert">
                         {error}
                       </div>
                     )}
@@ -889,21 +1356,30 @@ export default function App() {
                     onSendMessage={handleSendMessage}
                     loading={chatLoading}
                     aiStatus={aiStatus}
+                    connection={connection}
                     lastPrompt={lastPrompt}
                     currentDesign={currentResult}
                     planLocked={!canUseChat}
                     pendingValidation={!!volatileOverlay}
+                    pendingReplace={proposalReplacesDesign(volatileOverlay)}
                     onConfirmModule={confirmVolatileModule}
                     onUndoModule={discardVolatileModule}
                   />
                 )}
-                {activeTab === 'vision' && <ImageToParametricPanel onApplyDesign={handleGenerateFromVision} />}
+                {activeTab === 'vision' && <ImageToParametricPanel onApplyDesign={handleGenerateFromVision} onPlanLimit={setPlanAlert} />}
                 {activeTab === 'projects' && (
                   <ProjectsPanel
                     modules={modules}
                     onLoadDesign={(data) => {
                       if (data.modules) setModules(data.modules)
                       else if (data.design) setModules([data.design])
+                      // ★ Tarea 6 · C: la base sobre la que se confirma es ESTE diseño, ya (no tras el efecto).
+                      modulesRef.current = data.modules || (data.design ? [data.design] : modulesRef.current)
+                      // ★ 2026-12-27 (Tarea 5b · B4): abrir un proyecto es carga EXPLÍCITA → el formulario
+                      //   toma los valores del proyecto (último módulo con configuración).
+                      const loadedMods = data.modules || (data.design ? [data.design] : [])
+                      const lastCfg = [...loadedMods].reverse().find(m => m && m.configuration)
+                      if (lastCfg) setFormSeed({ config: lastCfg.configuration, token: 'load:' + (lastCfg.id || '') + ':' + Date.now(), explicit: true })
                     }}
                   />
                 )}
@@ -918,6 +1394,15 @@ export default function App() {
                 />
               )}
 
+              {modules.length > 0 && (
+                <LayerTree
+                  modules={modules}
+                  selectedModuleId={selectedModuleId}
+                  selectedPieceIds={selectedPieceIds}
+                  onSelectModule={setSelectedModuleId}
+                  onSelectPiece={setSelectedPieceIds}
+                />
+              )}
               {modules.length > 0 && <DesignHealthPanel modules={modules} />}
 
               <MemoryPanel
@@ -929,8 +1414,20 @@ export default function App() {
               />
             </aside>
 
-            <div className={`space-y-4 xl:space-y-6 ${mobileView === 'panel' ? 'hidden xl:block' : 'block'}`}>
-              <div className="card p-0 overflow-hidden border-primary/10 shadow-2xl shadow-primary/5 relative" style={{ minHeight: 'clamp(280px, 50vw, 600px)' }}>
+            <div className={`space-y-4 xl:space-y-6 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === 'panel' ? 'hidden lg:block' : 'block'}`}>
+              {/* ★ FIX 2026-10-09 (piloto): era `h-full` dentro de una columna de grid estirada →
+                  la tarjeta heredaba el alto de TODA la columna (visor + despiece ≈ 2800 px) y la
+                  cámara centraba el mueble fuera de la pantalla. Alto acotado al viewport. */}
+              {/* lg+: el visor ocupa TODO el alto de la columna derecha (el despiece queda
+                  debajo, con el scroll propio de la columna). Móvil: alto de viewport. */}
+              <div className="relative w-full h-[calc(100vh-7rem)] max-h-[900px] lg:h-full lg:max-h-none min-h-[500px] flex-1 overflow-hidden card p-0 border-primary/10 shadow-2xl shadow-primary/5" style={{ minHeight: 'clamp(500px, 50vw, 600px)' }}>
+                {/* ★ 2026-12-27 (Tarea 3): la propuesta del chat se ve como fantasma, FUERA del diseño. */}
+                {isUnconfirmedProposal(volatileOverlay, modules) && (
+                  <div role="status" data-testid="unconfirmed-proposal-badge" className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 text-sky-300 text-[10px] font-black uppercase tracking-widest backdrop-blur-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
+                    {t('hitl_unconfirmed_badge') || 'Propuesta no confirmada — fuera del diseño'}
+                  </div>
+                )}
                 {show3D ? (
                   <Suspense fallback={
                     <div className="flex items-center justify-center h-full min-h-[280px] gap-3 text-muted">
@@ -947,17 +1444,27 @@ export default function App() {
                     onSelectPiece={setSelectedPieceIds}
                     onDeleteModule={handleDeleteModule}
                     onUpdateModule={handleUpdateModule}
+                    onRotateModule={handleRotateModule}
+                    onUpdateTransform={handleUpdateTransform}
                     onCaptureReady={handleCaptureReady}
                     onIsoCaptureReady={handleIsoCaptureReady}
                     onCadCaptureReady={handleCadCaptureReady}
                     onAddModule={() => {
+                      // ★ FIX: el botón "+" decía "Agregar Módulo" pero solo cambiaba de
+                      //   pestaña y hacía scroll — no creaba nada. El usuario pulsaba
+                      //   después un preset (replace:true) y el módulo anterior se perdía.
+                      //   Aditivo: genera un módulo nuevo partiendo de la config actual y
+                      //   lo APILA (handleGenerate sin replace). Reversible con Ctrl+Z.
+                      const base = (currentResult && currentResult.configuration) || {}
+                      handleGenerate({ params: { ...base } })
                       setActiveTab('params')
                       setTimeout(() => {
                         const el = document.getElementById('panel-params')
                         if (el) el.scrollIntoView({ behavior: 'smooth' })
                       }, 80)
                     }}
-                    onNewDesign={() => requestNewDesign('viewer')}
+                    onNewProject={handleNewProject}
+                    onSaveProject={handleSaveProject}
                   />
                   </Suspense>
                 ) : (
@@ -971,13 +1478,22 @@ export default function App() {
 
               {showExports && (
                 <div id="results">
+                  {shownResult?._cutListStale && (
+                    <div role="status" className="mb-3 flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[11px] font-black uppercase tracking-widest">
+                      <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                      {serverOnline ? t('conn_cutlist_recalc', 'Recalculando despiece…') : t('conn_cutlist_stale_down', 'API sin conexión — despiece desactualizado, se recalcula al reconectar')}
+                    </div>
+                  )}
                   <ResultPanel
-                    design={currentResult}
+                    design={shownResult}
+                    designTotals={designTotals}
                     selectedPieceIds={selectedPieceIds}
                     onSelectPieces={setSelectedPieceIds}
                     onDeleteModule={handleDeleteModule}
                     onDeletePiece={handleDeletePiece}
-                    onSave={() => { if (import.meta.env.DEV) console.log('Saving module', currentResult.id) }}
+                    onSave={handleSaveProject}
+                    loadingSave={savingProject}
+                    onDownloadJson={handleDownloadProjectJson}
                   />
                 </div>
               )}
@@ -986,17 +1502,20 @@ export default function App() {
         </main>
 
         {/* ── Plan Limit Alert ──────────────────────────────────────────── */}
-        {planAlert && (
+        {/* DEMO_MODE: sin modales comerciales en la demo de taller */}
+        {planAlert && !DEMO_MODE && (
           <UpgradePrompt
             featureName={planAlert.feature}
+            featureCode={planAlert.featureCode}
             requiredPlan="Pro"
             price="R$99/mês"
+            details={planAlert}
             onClose={() => setPlanAlert(null)}
           />
         )}
 
         {showUndoToast && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-surface-4 border border-white/10 px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-4 animate-in slide-in-from-bottom-4 duration-300 z-50">
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-surface-3 border border-white/10 px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-4 animate-in slide-in-from-bottom-4 duration-300 z-50">
             <span className="text-sm text-white">Module deleted</span>
             <button onClick={undo} className="text-primary text-sm font-bold uppercase tracking-widest hover:underline flex items-center gap-1.5">
               <RotateCcw size={14} /> Undo
@@ -1004,27 +1523,24 @@ export default function App() {
           </div>
         )}
 
+        {pasteToast && (
+          <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 border px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-bottom-4 duration-300 z-[360] ${
+            pasteToast.type === 'ok' ? 'bg-emerald-500/10 border-emerald-400/30' : 'bg-danger/10 border-danger/30'
+          }`}>
+            <span className={`text-sm font-bold ${pasteToast.type === 'ok' ? 'text-emerald-300' : 'text-danger'}`}>{pasteToast.msg}</span>
+          </div>
+        )}
+
         {checkoutAlert && (
           <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 border px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-4 animate-in slide-in-from-bottom-4 duration-300 z-50 ${
-            checkoutAlert.type === 'success' ? 'bg-emerald-500/10 border-emerald-400/30' :
-            checkoutAlert.type === 'pending' ? 'bg-amber-500/10 border-amber-400/30' :
-            'bg-red-500/10 border-red-400/30'
+            checkoutAlert.type === 'success' ? 'bg-success/10 border-success/30' :   // C1 FIX: token Charcoal
+            checkoutAlert.type === 'pending' ? 'bg-warning/10 border-warning/30' :   // C1 FIX: token Charcoal
+            'bg-danger/10 border-danger/30'                                           // C1 FIX: token Charcoal
           }`}>
             <span className="text-sm text-white">{checkoutAlert.message}</span>
             <button onClick={() => setCheckoutAlert(null)} className="text-white/60 hover:text-white text-xs uppercase tracking-widest">✕</button>
           </div>
         )}
-
-        {/* ★ ADITIVO 2026-10-11 — guardar/descartar antes de "Nuevo Diseño" */}
-        <UnsavedDesignModal
-          open={!!pendingNewDesign}
-          moduleCount={modules.length}
-          saving={newDesignSaving}
-          error={newDesignError}
-          onSave={handleNewDesignSave}
-          onDiscard={handleNewDesignDiscard}
-          onCancel={handleNewDesignCancel}
-        />
 
       </div>
     </ErrorBoundary>

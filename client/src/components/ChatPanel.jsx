@@ -1,3 +1,4 @@
+import { MATERIAL } from '../engine/constants.js'
 import { useState, useRef, useEffect } from 'react'
 import { Send, Bot, User, Sparkles, Wand2, Hammer, Ruler, History, Zap, ChevronDown, ChevronUp, Lock, Crown, Check, X } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
@@ -42,8 +43,16 @@ function savePromptHistory(list) {
   catch { /* quota exceeded */ }
 }
 
-export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, lastPrompt, currentDesign, planLocked = false, pendingValidation = false, onConfirmModule = () => {}, onUndoModule = () => {} }) {
+export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, connection = null, lastPrompt, currentDesign, planLocked = false, pendingValidation = false, pendingReplace = false, onConfirmModule = () => {}, onUndoModule = () => {} }) {
   const { t } = usePreferences()
+  // ★ 2026-12-21: estado del agente derivado del health único (API → Gemini → OK)
+  const chatStatus = !connection || connection.api === 'checking'
+    ? { label: t('conn_checking', 'Verificando conexión…'), dot: 'bg-zinc-500', text: 'text-zinc-400' }
+    : connection.api === 'down'
+      ? { label: t('conn_offline_chat', 'API sin conexión · modo local'), dot: 'bg-danger', text: 'text-danger' }
+      : connection.gemini && !connection.gemini.ok
+        ? { label: t('conn_gemini_chat', 'Gemini sin conexión · intérprete local'), dot: 'bg-amber-400', text: 'text-amber-400' }
+        : { label: t('conn_online_ready', 'Online & Ready'), dot: 'bg-success animate-pulse', text: 'text-success' }
   const { user } = useUser()
   const [input, setInput] = useState('')
   const scrollRef = useRef(null)
@@ -100,13 +109,13 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
 
     prompt += `CURRENT DESIGN ANALYSIS:\n`
     prompt += `- ${totalPieces} pieces, ${types.length} types (${types.join(', ')})\n`
-    prompt += `- Total material area: ${totalArea.toFixed(2)}m² → ${sheetsNeeded} standard sheets (2440×1830mm)\n`
+    prompt += `- Total material area: ${totalArea.toFixed(2)}m² → ${sheetsNeeded} standard sheets (${MATERIAL.PLATE_WIDTH}×${MATERIAL.PLATE_HEIGHT}mm)\n`
     prompt += `- Estimated waste: ${wastePercent}%\n`
     prompt += `- Dimensions: ${config.width || '?'}×${config.height || '?'}×${config.depth || '?'}mm\n`
     prompt += `- Thicknesses: ${thicknesses.join('mm, ')}mm\n\n`
 
     prompt += `OPTIMIZE FOR:\n`
-    prompt += `1. REDUCE WASTE: ${wastePercent > 25 ? 'HIGH PRIORITY — ' + wastePercent + '% waste detected. ' : ''}Adjust piece dimensions to maximize nesting on standard 2440×1830mm sheets.\n`
+    prompt += `1. REDUCE WASTE: ${wastePercent > 25 ? 'HIGH PRIORITY — ' + wastePercent + '% waste detected. ' : ''}Adjust piece dimensions to maximize nesting on standard ${MATERIAL.PLATE_WIDTH}×${MATERIAL.PLATE_HEIGHT}mm sheets.\n`
     prompt += `2. STRUCTURAL INTEGRITY: Evaluate if any piece is undersized or oversized for its role.\n`
     prompt += `3. SIMPLIFY CUTS: ${totalPieces > 12 ? 'Merge similar-sized pieces where structurally possible. ' : ''}Reduce the number of unique dimensions.\n`
     prompt += `4. COST REDUCTION: Suggest material substitutions or thickness changes that maintain quality.\n`
@@ -160,9 +169,10 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
           <div>
             <h3 className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500">{t('design_assistant')}</h3>
             <div className="flex items-center gap-1.5">
-              <span className={`w-1.5 h-1.5 rounded-full ${loading ? 'bg-primary animate-pulse' : 'bg-success animate-pulse'}`} />
-              <span className={`text-[9px] font-black uppercase tracking-widest opacity-80 ${loading ? 'text-primary' : 'text-success'}`}>
-                {loading ? (aiStatus || 'Processing...') : 'Online & Ready'}
+              {/* ★ 2026-12-21: el estado sale del health único — nunca "Online" con la API caída */}
+              <span className={`w-1.5 h-1.5 rounded-full ${loading ? 'bg-primary animate-pulse' : chatStatus.dot}`} />
+              <span data-testid="chat-conn-status" className={`text-[9px] font-black uppercase tracking-widest opacity-80 ${loading ? 'text-primary' : chatStatus.text}`}>
+                {loading ? (aiStatus || 'Processing...') : chatStatus.label}
               </span>
             </div>
           </div>
@@ -264,6 +274,12 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
               {cleanTitle(t('hitl_pending_title') || 'Módulo propuesto — revisá el preview')}
             </p>
           </div>
+          {/* ★ Tarea 6 · C: confirmar AGREGA; sólo una propuesta que pide reemplazar lo avisa acá, antes. */}
+          {pendingReplace && (
+            <p role="alert" data-testid="hitl-replace-warning" className="mb-3 text-[11px] font-bold text-amber-300">
+              {t('hitl_replace_warning') || 'Atención: confirmar REEMPLAZA el diseño actual por esta propuesta.'}
+            </p>
+          )}
           <div className="flex gap-3">
             <button
               onClick={onConfirmModule}

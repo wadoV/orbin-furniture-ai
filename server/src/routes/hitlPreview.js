@@ -14,6 +14,8 @@
  *   es el echo del cliente.
  */
 
+const { shelfDroppedPhrase, findShelfDropped, findThicknessAdjustment, thicknessAdjustmentPhrase } = require('../ai/replyReconciler')
+
 // Señales de confirmación explícita por NLP (fallback; el flag action:'confirm'
 // del cliente es la fuente primaria y determinista).
 const CONFIRM_WORDS = [
@@ -49,11 +51,9 @@ const L = (lang) => (['ES', 'PT', 'EN'].includes(lang) ? lang : 'ES')
 
 const T = {
   ES: {
-    moduleName: { standard: 'Closet/Armario', base: 'Módulo bajo', aereo: 'Aéreo', desk: 'Escritorio',
-      kitchen_oven: 'Módulo Horno', kitchen_sink: 'Módulo Fregadero',
-      kitchen_drawers: 'Cajonera', kitchen_niche: 'Nicho Abierto' },
+    moduleName: { standard: 'Closet/Armario', base: 'Módulo bajo', aereo: 'Aéreo', desk: 'Escritorio' },
     propose: 'Propongo generar el siguiente diseño',
-    dims: 'Medidas', comps: 'Componentes', none: 'estructura simple',
+    dims: 'Medidas', thickness: 'Espesor', comps: 'Componentes', none: 'estructura simple',
     doors: 'puertas', drawers: 'cajones', shelves: 'estantes', dividers: 'divisores',
     hanging: 'colgador', counter: 'encimera', led: 'iluminación LED',
     assumptions: 'Supuestos aplicados',
@@ -63,11 +63,9 @@ const T = {
     fixFirst: 'Ajustá los datos y volvé a proponerlo.',
   },
   PT: {
-    moduleName: { standard: 'Guarda-roupa', base: 'Módulo baixo', aereo: 'Aéreo', desk: 'Escrivaninha',
-      kitchen_oven: 'Módulo Forno', kitchen_sink: 'Módulo Pia',
-      kitchen_drawers: 'Gaveteiro', kitchen_niche: 'Nicho Aberto' },
+    moduleName: { standard: 'Guarda-roupa', base: 'Módulo baixo', aereo: 'Aéreo', desk: 'Escrivaninha' },
     propose: 'Proponho gerar o seguinte projeto',
-    dims: 'Medidas', comps: 'Componentes', none: 'estrutura simples',
+    dims: 'Medidas', thickness: 'Espessura', comps: 'Componentes', none: 'estrutura simples',
     doors: 'portas', drawers: 'gavetas', shelves: 'prateleiras', dividers: 'divisórias',
     hanging: 'cabideiro', counter: 'tampo', led: 'iluminação LED',
     assumptions: 'Suposições aplicadas',
@@ -77,11 +75,9 @@ const T = {
     fixFirst: 'Ajuste os dados e proponha novamente.',
   },
   EN: {
-    moduleName: { standard: 'Closet/Wardrobe', base: 'Base cabinet', aereo: 'Wall cabinet', desk: 'Desk',
-      kitchen_oven: 'Oven Cabinet', kitchen_sink: 'Sink Cabinet',
-      kitchen_drawers: 'Drawer Bank', kitchen_niche: 'Open Niche' },
+    moduleName: { standard: 'Closet/Wardrobe', base: 'Base cabinet', aereo: 'Wall cabinet', desk: 'Desk' },
     propose: 'I propose generating the following design',
-    dims: 'Dimensions', comps: 'Components', none: 'simple structure',
+    dims: 'Dimensions', thickness: 'Thickness', comps: 'Components', none: 'simple structure',
     doors: 'doors', drawers: 'drawers', shelves: 'shelves', dividers: 'dividers',
     hanging: 'hanging rail', counter: 'countertop', led: 'LED lighting',
     assumptions: 'Assumptions applied',
@@ -110,10 +106,13 @@ function componentList(p, t) {
  * @param {object} args.params        params normalizados que se van a fabricar
  * @param {object} args.validation    salida de validateDesign(design)
  * @param {Array}  args.specAdjustments  supuestos de la capa NLP + motor
+ * @param {object} [args.design]      despiece FINAL (generateProject). Si viene, los componentes
+ *                                    se listan desde él y no desde el pedido (2026-12-27): una
+ *                                    repisa descartada NO puede figurar como componente.
  * @param {string} args.lang
  * @returns {{ text: string, viable: boolean }}
  */
-function buildPreviewMessage({ params, validation, specAdjustments = [], lang }) {
+function buildPreviewMessage({ params, validation, specAdjustments = [], lang, design = null }) {
   const t = T[L(lang)]
   const name = t.moduleName[params.moduleType] || t.moduleName.standard
   const viable = !validation || validation.status !== 'RECHAZADO'
@@ -126,13 +125,25 @@ function buildPreviewMessage({ params, validation, specAdjustments = [], lang })
   const lines = []
   lines.push(`${t.propose} — **${name}**:`)
   lines.push(`• ${t.dims}: ${params.width} × ${params.height} × ${params.depth} mm`)
-  lines.push(`• ${t.comps}: ${componentList(params, t)}`)
+  // ★ 2026-12-27 (Tarea 3): el espesor que el motor REALMENTE fabrica, siempre ecoado en la propuesta.
+  const finalThickness = Number((design && design.configuration && design.configuration.thickness) ?? params.thickness)
+  if (Number.isFinite(finalThickness)) lines.push(`• ${t.thickness}: ${finalThickness} mm`)
+  // ★ 2026-12-27 — componentes desde el despiece final: lo que el motor omitió no se promete.
+  const fin = (design && design.configuration) || null
+  const effective = fin
+    ? { ...params, numShelves: fin.numShelves, numDrawers: fin.numDrawers, numDividers: fin.numDividers }
+    : params
+  lines.push(`• ${t.comps}: ${componentList(effective, t)}`)
+  const droppedShelf = findShelfDropped({ specAdjustments })
+  if (droppedShelf) lines.push(`• ${shelfDroppedPhrase(droppedShelf, lang)}`)
 
   const assumed = specAdjustments.filter(a => a && (a.code === 'ASSUMED_DEFAULT' || a.code === 'NLP_VALUE_CLAMPED'))
   if (assumed.length) {
     lines.push('')
     lines.push(`${t.assumptions}:`)
-    for (const a of assumed) lines.push(`• ${a.message}`)
+    // ★ 2026-12-27: el ajuste de espesor se dice en el idioma de la interfaz (las demás conservan su `message`).
+    const thicknessAdj = findThicknessAdjustment(specAdjustments)
+    for (const a of assumed) lines.push(`• ${a === thicknessAdj ? thicknessAdjustmentPhrase(a, lang, finalThickness) : a.message}`)
   }
 
   const warns = (validation && validation.warnings) || []

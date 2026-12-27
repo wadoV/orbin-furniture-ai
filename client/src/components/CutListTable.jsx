@@ -3,6 +3,7 @@ import { Download, Filter, ArrowUpDown, FileText, X, Eye, EyeOff } from 'lucide-
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { usePreferences } from '../context/PreferencesContext.jsx'
+import { plateOverflow, plateOverflowLabel, plateOverflowTitle, PLATE_LONG_MM, PLATE_SHORT_MM } from '../engine/plateFit.js'
 
 const EDGE_LABEL = (eb) => {
   if (!eb) return '—'
@@ -25,6 +26,8 @@ const TYPE_COLOR = {
   standard_door: 'text-rose-400',
   drawer_box:    'text-purple-300',
   drawer_bottom: 'text-purple-200',
+  // ★ F4 2026-07-19 (aditivo): pieza nueva del engine (tampo desk / bancada MDF)
+  bancada:       'text-amber-300',
 }
 
 function exportCSV(cutList, getTypeLabel, t, lang, unit) {
@@ -62,16 +65,36 @@ function exportCSV(cutList, getTypeLabel, t, lang, unit) {
 
 function exportPDF(cutList, getTypeLabel, t, lang, unit) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  
+  // TAREA 1: Implement geometric separation and containment boxes
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const sectionHeight = pageHeight / 3;
+  const margin = 10; // TAREA 2: Minimum 10mm margin protection
+  
+  // Draw containment boxes with subtle lines (RGB 200)
+  doc.setDrawColor(200);
+  doc.setLineWidth(0.2);
+  
+  // Front Elevation section
+  doc.rect(margin, margin, pageWidth - 2*margin, sectionHeight - margin);
+  // Top Plan section
+  doc.rect(margin, sectionHeight, pageWidth - 2*margin, sectionHeight - margin);
+  // Isometric section
+  doc.rect(margin, 2*sectionHeight, pageWidth - 2*margin, sectionHeight - margin);
 
-  doc.setFontSize(18)
-  doc.setTextColor(245, 166, 35)
-  doc.text(`Orbin AI — ${t('cut_list')}`, 14, 18)
+  // TAREA 2: Ensure text elements respect minimum margins
+  const safeTextY = margin + 8; // 10mm margin + 8mm offset for first text
+  
+  doc.setFontSize(18);
+  doc.setTextColor(245, 166, 35);
+  doc.text(`Orbin AI — ${t('cut_list')}`, margin + 4, safeTextY);
 
-  doc.setFontSize(9)
-  doc.setTextColor(160, 160, 160)
-  const genLbl = lang === 'PT' ? 'Gerado' : lang === 'ES' ? 'Generado' : 'Generated'
-  const totPieces = lang === 'PT' ? 'Total de peças' : lang === 'ES' ? 'Total piezas' : 'Total pieces'
-  doc.text(`${genLbl}: ${new Date().toLocaleString()}  |  ${totPieces}: ${cutList.length}`, 14, 26)
+  doc.setFontSize(9);
+  doc.setTextColor(160, 160, 160);
+  const genLbl = lang === 'PT' ? 'Gerado' : lang === 'ES' ? 'Generado' : 'Generated';
+  const totPieces = lang === 'PT' ? 'Total de peças' : lang === 'ES' ? 'Total piezas' : 'Total pieces';
+  doc.text(`${genLbl}: ${new Date().toLocaleString()}  |  ${totPieces}: ${cutList.length}`, margin + 4, safeTextY + 8);
 
   const headers = [[
     'ID',
@@ -97,7 +120,13 @@ function exportPDF(cutList, getTypeLabel, t, lang, unit) {
   autoTable(doc, {
     startY: 32,
     head: headers,
-    body: rows,
+    body: rows.map(row => row.map(cell => {
+      // TAREA 2: Text truncation for overflow protection
+      if (typeof cell === 'string' && cell.length > 25) {
+        return cell.substring(0, 22) + '...';
+      }
+      return cell;
+    })),
     theme: 'grid',
     headStyles: {
       fillColor: [20, 20, 20],
@@ -169,6 +198,7 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
   const typeLabel = (type) => {
     if (type === 'drawer_front')  return t('drawer_front_label')
     if (type === 'standard_door') return t('standard_door_label')
+    if (type === 'bancada')       return t('bancada_label', 'Bancada')  // ★ F4 2026-07-19
     return type
   }
 
@@ -270,23 +300,37 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
             ) : filtered.map((p, i) => {
               const selected = isPieceSelected(p)
               const key = pieceKey(p)
+              const w = p.cutWidth ?? p.width
+              const h = p.cutHeight ?? p.height
+              const plateIssue = plateOverflow(w, h)
+              const exceedsMdfPlate = plateIssue !== null
               return (
               <tr
                 key={key + i}
                 onClick={() => onSelectPiece && onSelectPiece(new Set([key]))}
                 className={`group transition-all cursor-pointer ${
-                  selected
+                  exceedsMdfPlate
+                    ? 'bg-amber-500/15 border-l-4 border-amber-400 font-bold'
+                    : selected
                     ? 'bg-primary/15 border-l-2 border-primary shadow-[inset_0_0_8px_rgba(245,166,35,0.08)]'
                     : 'hover:bg-surface-2 border-l-2 border-transparent'
                 }`}
-                title={t('cl_row_title')}
+                title={exceedsMdfPlate ? plateOverflowTitle(plateIssue) : t('cl_row_title')}
               >
                 <td className={`px-3 py-2.5 font-mono text-xs ${selected ? 'text-primary font-bold' : 'text-muted'}`}>{p.id}</td>
-                <td className={`px-3 py-2.5 font-medium ${selected ? 'text-primary' : 'text-white'}`}>{p.name}</td>
+                <td className={`px-3 py-2.5 font-medium ${selected ? 'text-primary' : 'text-white'}`}>
+                  {p.name}
+                  {exceedsMdfPlate && (
+                    <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
+                      {plateOverflowLabel(plateIssue)}
+                    </span>
+                  )}
+                </td>
                 <td className={`px-3 py-2.5 text-xs font-mono ${TYPE_COLOR[p.type] || 'text-muted'}`}>{typeLabel(p.type)}</td>
-                <td className="px-3 py-2.5 font-mono text-right">{f(p.cutWidth ?? p.width)}</td>
-                <td className="px-3 py-2.5 font-mono text-right">{f(p.cutHeight ?? p.height)}</td>
-                <td className="px-3 py-2.5 font-mono text-right text-muted">{p.thickness}</td>
+                <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (w > PLATE_LONG_MM || (plateIssue === 'SHORT' && w > PLATE_SHORT_MM)) ? 'text-amber-400 font-black' : ''}`}>{f(w)}</td>
+                <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (h > PLATE_LONG_MM || (plateIssue === 'SHORT' && h > PLATE_SHORT_MM)) ? 'text-amber-400 font-black' : ''}`}>{f(h)}</td>
+
+                <td className="px-3 py-2.5 font-mono text-right text-muted">{p.thickness ?? '—'}</td>
                 <td className="px-3 py-2.5 text-xs text-muted capitalize">{p.grainDirection}</td>
                 <td className="px-3 py-2.5 font-mono text-xs text-primary">{EDGE_LABEL(p.edgeBanding)}</td>
                 {/* ── Botón Ojo ───────────────────────────────────── */}

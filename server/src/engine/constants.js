@@ -1,45 +1,147 @@
 /**
  * Orbin AI — Material & Hardware Constants
  * Source: rules/parametric_constraints.md
+ * ★ SINGLE SOURCE OF TRUTH — generador (closetEngine.js) y validador (validator.js)
+ *   leen ESTE archivo. No debe existir una segunda definición de MATERIAL en el motor.
  */
 
 const MATERIAL = {
   THICKNESS_STANDARD: 18,
   THICKNESS_THIN: 15,
   THICKNESS_BACK: 6,
-  PLATE_WIDTH: 2750,
-  PLATE_HEIGHT: 1840,
-  SAW_KERF: 4,
-  NESTING_MARGIN: 10,
+  // ★ RULES 2026-07-22 (diccionario paramétrico industrial):
+  //   Espesores de carcasa admitidos. Decisión explícita: se incluye 25 porque es
+  //   feature Pro del cliente (mdf_25) y la topología desk usa tampo de 25mm —
+  //   el {15,18} literal del diccionario habría matado ambos. Fuera de esta
+  //   lista el motor LANZA (basura tipo 12/30/NaN nunca llega al despiece).
+  THICKNESS_ALLOWED: [15, 18, 25],
+  // Fondo por tipología: aéreo = fondo ESTRUCTURAL atornillado (transmite la
+  //   carga al riel de pared) — mínimo 15mm. Muebles de piso = fondo ranurado 3–6mm.
+  BACK_AEREO_STRUCTURAL: 15,
+  BACK_GROOVED_MIN: 3,
+  BACK_GROOVED_MAX: 6,
+  // ★ AUDIT-FIX 2026-12-21 (SSOT §2). Placa DEFAULT: solo se usa si el material no
+  //   declara su propio `sheetSize` (ver resolvePlate). 1840 = regla dura CLAUDE.md.
+  //   NO se subió a 1850: los catálogos cargados no son uniformes (Duratex 1840,
+  //   Arauco 1830, Guararapes/Berneck/Eucatex 1850) y 1850 dejaría pasar piezas
+  //   que no se cortan en placa Duratex/Arauco.
+  PLATE_WIDTH: 2750,   // CAMPO: confirmar placa del proveedor real de Palhoça
+  PLATE_HEIGHT: 1840,  // CAMPO: confirmar placa del proveedor real de Palhoça
+  SAW_KERF: 4,         // CAMPO: kerf de la hoja real del taller (rules §4: 4mm por pasada)
+  NESTING_MARGIN: 10,  // refilado por lado (rules §4: 10mm en el perímetro)
+}
+
+// ★ AUDIT-FIX 2026-12-21 — placa efectiva para nesting/validación.
+//   Acepta el `sheetSize` de catálogo ({ width: corto, height: largo }) en cualquier
+//   orientación; sin él (o inválido) cae al default de la SSOT.
+function resolvePlate(sheetSize) {
+  const w = Number(sheetSize && sheetSize.width), h = Number(sheetSize && sheetSize.height)
+  if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+    return { width: Math.max(w, h), height: Math.min(w, h), source: 'material' }
+  }
+  return { width: MATERIAL.PLATE_WIDTH, height: MATERIAL.PLATE_HEIGHT, source: 'default' }
 }
 
 const EDGE_BANDING = {
   THIN_PVC: 0.45,
   THICK_PVC: 2.0,
   ABS: 2.0,
+  // ★ 2026-10-17 — espesor de cinta PARAMÉTRICO. El despiece descuenta, por cada lado
+  //   canteado, el espesor real de la cinta (la canteadora automática pega y refila a
+  //   ras: el tablero se corta ese tanto más chico). DEFAULT_MM = lo que usa el taller
+  //   de referencia (0,5). Rango aceptado: 0,1–5 mm (cubre 0,45 / 1 / 2 / 3).
+  DEFAULT_MM: 0.5,
+  MIN_MM: 0.1,
+  MAX_MM: 5,
 }
 
 const HARDWARE = {
-  DRAWER_SLIDE_PER_SIDE: 13,
-  DRAWER_SLIDE_TOTAL: 26,
+  // ── Corrediças telescópicas ──────────────────────────────────────────────
+  DRAWER_SLIDE_PER_SIDE: 13,   // usado por validator.js (folga por lado)
+  DRAWER_SLIDE_TOTAL: 26,      // usado por validator.js (13mm × 2 lados)
+  SLIDE_CLEARANCE: 13,         // alias usado por closetEngine.js (= DRAWER_SLIDE_PER_SIDE)
+  // ★ 2026-07-20 (auditoría estructural): longitudes comerciales de corredera
+  //   telescópica (mm). NO existe herraje por debajo de 250mm: si el fondo útil
+  //   no alcanza 250, la gaveta NO es fabricable (no se debe emitir caja).
+  // ★ RULES 2026-07-22: catálogo comercial real de correderas telescópicas (+270,
+  //   medida estándar de catálogo que faltaba).
+  SLIDE_LENGTHS: [250, 270, 300, 350, 400, 450, 500, 550, 600],
+  SLIDE_LENGTH_MIN: 250,
+  DRAWER_BOX_REAR_GAP: 20,     // holgura histórica (legacy, ver DRAWER_REAR_CLEARANCE)
+  // ★ RULES 2026-07-22 — despeje de profundidad PRECISO (sustituye al 20 mágico):
+  //   despeje = T(frente) + fondoEfectivo(Tb + ranura si grooved) + holgura trasera 10.
+  //   El modelo viejo (D − Tb − 20) IGNORABA el frente: caja 550 + fondo 6 + holgura +
+  //   frente 18 = 584 > 580 → la caja pisaba 4mm el frente. Interferencia real.
+  DRAWER_REAR_CLEARANCE: 10,
+  // ── Fondos ranurados ─────────────────────────────────────────────────────
   BACK_GROOVE_DEPTH: 6,
   BACK_GROOVE_FROM_EDGE: 20,
+  // ── Estantes ─────────────────────────────────────────────────────────────
   SHELF_CLEARANCE_PER_SIDE: 1,
   SHELF_FRONT_SETBACK: 5,
-  DRAWER_FRONT_GAP_PERIMETER: 2,
-  DOOR_GAP_W_TOTAL: 5,
-  DOOR_GAP_H: 4,
+  // ── Gavetas (frente) ─────────────────────────────────────────────────────
+  DRAWER_FRONT_GAP_PERIMETER: 2, // folga perimetral total (validator / referencia)
+  DRAWER_FRONT_GAP: 2,           // folga por lado del frente de gaveta (usado por closetEngine.js)
+  // ── Puertas ──────────────────────────────────────────────────────────────
+  DOOR_GAP_W_TOTAL: 5,         // folga horizontal TOTAL del vano de puerta (referencia)
+  DOOR_GAP_W: 2.5,             // folga por HOJA de puerta (usado por closetEngine.js) — NO es el total
+  DOOR_GAP_H: 4,               // folga vertical de puerta (compartida engine/validator)
+  // ── Otros ────────────────────────────────────────────────────────────────
+  RECESO_TECNICO: 50,          // receso técnico del motor (actualmente sin uso, conservado)
 }
 
 const STRUCTURAL_LIMITS = {
   MAX_SHELF_SPAN: 900,
+  // ★ AUDIT-FIX 2026-12-21: mínimo estructural de ancho interno, ÚNICO para motor y validador
+  //   (el motor rechazaba en 50 y el validador en 100).
+  MIN_INTERNAL_WIDTH: 100,
   MAX_MODULE_HEIGHT: 2600,
   BASEBOARD_MIN_HEIGHT: 60,
   BASEBOARD_MAX_HEIGHT: 150,
-  BASEBOARD_SETBACK_MIN: 30,
-  BASEBOARD_SETBACK_MAX: 50,
+  // ★ 2026-07-20: `BASEBOARD_SETBACK_MIN/MAX` eliminados — declarados y NUNCA
+  //   consumidos (mismo patrón que SLIDE_GAP). El recuo vive ahora en BASEBOARD.INSET,
+  //   que sí es la fuente única que lee el motor.
   DRAWER_TOP_CLEARANCE: 16,
   DRAWER_BACK_CLEARANCE: 50,
+  // ★ 2026-10-15: ancho máximo de UNA caja de gaveta sobre corredera telescópica comercial.
+  //   >1000 se desaconseja (flecha/alabeo del frente); >1200 no existe herraje que lo soporte.
+  DRAWER_BOX_WIDTH_WARN: 1000,
+  DRAWER_BOX_WIDTH_MAX: 1200,
+}
+
+// ── RODAPIÉ / ZÓCALO (sóculo) — SSOT universal de mueble de piso ─────────────
+// ★ 2026-07-20. Referencias de marcenaria confirmadas:
+//   · Altura del sóculo: 100–150mm (estándar BR). Toe kick US: 3.5–4" ≈ 89–100mm.
+//     → DEFAULT_HEIGHT 100mm cae en el consenso de ambos mercados.
+//   · Recuo (inset): estándar BR 10–15 CM = 100–150mm. Mínimo ergonómico US 3" = 76mm;
+//     por debajo de eso el toe kick deja de cumplir su función (el pie no entra).
+//     → INSET 100mm. El motor usaba 50mm, por DEBAJO del piso ergonómico.
+//   · Espesor: el del propio carcasa (T) — no se define aquí a propósito.
+// SEMÁNTICA DE ALTURA (decisión 2026-07-20): H es la altura TOTAL e INCLUYE el
+//   rodapié → structuralHeight = H − BH. Pedir 870mm devuelve un mueble de 870mm.
+//   El rodapié consume espacio interior, NO se suma a H. Cero regresión.
+// ── PANEL VISTA / FIJACIÓN (2026-07-22, diccionario paramétrico) ─────────────
+// SEPARACIÓN ORTOGONAL: `panelVista` es GEOMETRÍA (tapatornillos interiores de
+// 15mm que reducen el ancho neto Nw de las piezas horizontales); `fijacion` es
+// HERRAJE (minifix/espiga/tornillo visto) y NUNCA altera Nw. El vano interior
+// Vw = W − 2T es geometría pura y no depende de ninguno de los dos.
+const PANEL_VISTA = {
+  THICKNESS: 15,               // espesor del panel vista (diccionario: 30mm ambos / 15mm uno)
+  MODES: ['ninguno', 'uno', 'ambos'],
+  FIJACIONES: ['minifix', 'espiga', 'tornillo_visto'],
+}
+
+const BASEBOARD = {
+  DEFAULT_HEIGHT: 100,      // altura por defecto del zócalo (mm)
+  INSET: 100,               // recuo frontal/trasero desde la cara del mueble (mm)
+  INSET_ERGONOMIC_MIN: 76,  // 3" — por debajo el toe kick no funciona (referencia)
+  MIN_HEIGHT: 60,
+  MAX_HEIGHT: 150,
+  // Holgura mínima entre zócalo frontal y trasero. Si el fondo no da para
+  // 2×INSET + esto, el recuo se reduce (ver clampInset en closetEngine.js):
+  // sin este guard, en muebles poco profundos el zócalo frontal quedaba DETRÁS
+  // del trasero (geometría invertida).
+  MIN_INNER_GAP: 50,
 }
 
 // AEREO: Wall-mounted cabinet constraints (ABNT ergonomic guidelines). All values in mm.
@@ -69,6 +171,60 @@ const AEREO = {
   PLUG_SPACING_PER_MM: 600,
 }
 
+// ── GAVETAS: SISTEMA MAESTRO (PADRÃO BRASIL 2026-10-13) ────────────────────────
+// Constantes industriales para el sistema blindado de gavetas.
+const DRAWER_SYSTEM = {
+  // Holgura de correderas telescópicas (ya existe en HARDWARE, pero centralizado aquí también)
+  HARDWARE_CLEARANCE_PER_SIDE: 13,  // mm (13mm × 2 = 26mm total)
+  HARDWARE_CLEARANCE_TOTAL: 26,     // mm netos
+
+  // Profundidades comerciales de caja (snap al paso inferior más cercano)
+  BOX_DEPTH_STEPS: [250, 300, 350, 400, 450, 500, 550],
+
+  // Holgura mínima entre caja y fondo del mueble
+  BOX_REAR_CLEARANCE_MIN: 50,       // mm
+
+  // Holgura perimetral en frentes (junta/luz limpia entre frentes)
+  FRONT_GAP_PER_SIDE: 1.5,          // mm (3mm de junta neta entre frentes)
+
+  // Construcción de fondos de gaveta
+  BOTTOM_GROOVE_THICKNESS: 6,       // mm (fondo ranurado default)
+  BOTTOM_GROOVE_INSET: 10,          // mm (ranura a 10-12mm del borde inferior)
+  BOTTOM_GROOVE_DEPTH: 8,           // mm (entrada de ranura en laterales/testeras)
+  BOTTOM_SCREWED_THICKNESS: 15,     // mm (fondo estructural atornillado)
+
+  // Cava 45° en gavetas
+  CAVA_GRIP_CLEARANCE: 30,          // mm (luz libre de agarre)
+  CAVA_BACK_RAIL_MIN_HEIGHT: 50,    // mm (travesaño vertical de respaldo mínimo)
+
+  // Cava CNC (gavetas internas embutidas)
+  CNC_POCKET_WIDTH: 140,            // mm (rebajo central en U)
+  CNC_POCKET_DEPTH: 35,             // mm
+  CNC_POCKET_RADIUS: 20,            // mm (R de las esquinas)
+
+  // Retranqueos para gavetas internas tras puertas
+  SETBACK_HINGED_DOORS: 20,         // mm (puertas batientes)
+  SETBACK_SLIDING_DOORS: 80,        // mm (puertas de correr riel doble)
+
+  // Altura mínima de frente viable
+  MIN_FRONT_HEIGHT: 80,             // mm
+
+  // Altura de caja = frente - 40mm (snap a herraje comercial)
+  BOX_HEIGHT_DEDUCTION: 40,         // mm
+}
+
+// ── ALINEACIÓN DE GAVETAS POR TIPOLOGÍA ────────────────────────────────────────
+const DRAWER_STACK_ALIGNMENT = {
+  // Cocinas/Base: gavetas arriba, pegadas a la encimera
+  base: 'top',
+  // Clósets/Roperos: gavetas abajo
+  standard: 'bottom',
+  // Escritorios: confinadas al pedestal
+  desk: 'pedestal',
+  // Aéreos: no aplica (sin gavetas típicamente)
+  aereo: 'bottom',
+}
+
 const DEFAULTS = {
   type: 'closet',
   width: 2400,
@@ -91,7 +247,44 @@ const DEFAULTS = {
   hasCountertop: false,
   countertopMaterial: 'none',
   hasLED: false,
-  mountHeight: 1400,
+  // ★ 2026-07-26: era el literal 1400 (y AEREO.KITCHEN_MOUNT_HEIGHT decía 1450 → GET
+  //   /defaults servía un número y el motor generaba con otro). Ahora `null` = NO
+  //   ESPECIFICADO, igual que closetEngine.DEFAULTS.
+  //   NO poner acá el 1450: este objeto siembra el resultado de nlParser y de
+  //   GET /defaults para TODOS los tipos → un ropero heredaría altura de instalación
+  //   1450 y el plano de conjunto lo dibujaría FLOTANDO. El 1450 es exclusivo del
+  //   auto-default del aéreo (closetEngine, bloque INVARIANTE).
+  mountHeight: null,
+  drawerPrivacyPanel: true,
+  drawerRailHeight: 50,
+  // ★ ADITIVO 2026-10-13 — Sistema maestro de gavetas
+  drawerFrontStyle: 'flat',
+  drawerDistributionMode: 'equal',
+  drawerFrontHeights: null,         // Array mixto de enteros y 'rest', null = equal
+  drawerStackAlignment: 'auto',     // 'auto' | 'top' | 'bottom'
+  drawerBottomStyle: 'grooved_6mm', // 'grooved_6mm' | 'screwed_15mm'
 }
 
-module.exports = { MATERIAL, EDGE_BANDING, HARDWARE, STRUCTURAL_LIMITS, DEFAULTS, AEREO }
+
+// ★ ADITIVO 2026-12-06 — Etapa 0 · Piece Frame v1 (docs/ETAPA0_PIECE_FRAME_V1.md)
+//   Marco LOCAL del módulo (mm, Y-up): origen = esquina izquierda·inferior·TRASERA,
+//   +X derecha · +Y arriba · +Z FRENTE (z = D es la cara exterior de puertas/frentes).
+//   `orientation` = eje del ESPESOR: 'x' → (th, height, width) · 'y' → (width, th, height)
+//   · 'z' → (width, height, th). Valores = lo que exportAdapters.pieceToBox YA deducía
+//   por tipo (cero cambio geométrico); lo nuevo es que el motor lo DECLARA.
+const ENGINE_VERSION = '4.6.0'
+const PIECE_FRAME_VERSION = 'piece-frame/1'
+const ORIENTATION_BY_TYPE = Object.freeze({
+  lateral: 'x', divider: 'x', divisor: 'x', tamponado: 'x',
+  piso: 'y', base: 'y', techo: 'y', shelf: 'y', repisa: 'y', estante: 'y',
+  bancada: 'y', tampo: 'y', countertop: 'y', cubierta: 'y', drawer_bottom: 'y',
+  fondo: 'z', standard_door: 'z', door: 'z', sliding_door: 'z', drawer_front: 'z',
+  baseboard: 'z', tie_strip: 'z', travesano: 'z', panel: 'z',
+  // ★ Auditoría 2026-12-06: tapa inferior del aéreo cava = ACOSTADA (762×310×18, y = T/2).
+  //   Con 'z' los exports la dibujaban como pared de 310mm atravesando el piso.
+  tampon_bottom: 'y',
+  // drawer_box es ambiguo (lateral 'x' / frente-trasera 'z'): lo declara cada llamada.
+})
+
+module.exports = { resolvePlate, MATERIAL, EDGE_BANDING, HARDWARE, STRUCTURAL_LIMITS, BASEBOARD, PANEL_VISTA, DEFAULTS, AEREO, DRAWER_SYSTEM, DRAWER_STACK_ALIGNMENT,
+  ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE }

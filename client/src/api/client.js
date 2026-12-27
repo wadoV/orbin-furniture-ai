@@ -3,6 +3,7 @@
  * Adds chat, projects and billing endpoints.
  */
 import { supabase } from '../lib/supabase.js'
+import { DEMO_MODE, DEMO_TOKEN } from '../config/demoMode.js'
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api'
 
@@ -13,11 +14,15 @@ const BASE_URL = import.meta.env.VITE_API_URL || '/api'
 // `.code` / `.status` para que el código que llama pueda distinguir casos
 // (red caída vs. error de servidor) sin parsear el texto del mensaje.
 class ApiError extends Error {
-  constructor(message, { code, status } = {}) {
+  constructor(message, { code, status, serverCode, details } = {}) {
     super(message)
     this.name = 'ApiError'
     this.code = code     // 'NETWORK' | 'SERVER' | 'CLIENT'
     this.status = status // HTTP status, si aplica
+    // ★ 2026-07-26: código de DOMINIO del backend ('BAD_INPUT', 'NOT_VIABLE',
+    //   'ENGINE_FAIL', 'STORAGE_UNAVAILABLE', 'PLAN_LIMIT_REACHED').
+    this.serverCode = serverCode || null
+    this.details = details || null
   }
 }
 
@@ -40,10 +45,17 @@ async function request(method, path, body) {
     // con 401 silencioso. Se adjunta el access_token de la sesión activa si existe;
     // no afecta rutas con optionalAuth ni el fallback DEV_USER en local.
     const headers = { 'Content-Type': 'application/json' }
-    try {
+    if (DEMO_MODE) {
+      // Piloto: nunca tocar Supabase (sin red = sin latencia ni 401). El server
+      // acepta este token solo con DEMO_MODE=true o fuera de producción.
+      headers['Authorization'] = `Bearer ${DEMO_TOKEN}`
+    } else try {
       const { data: { session } } = await supabase.auth.getSession()
       if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`
     } catch {}
+    if (!headers['Authorization'] && import.meta.env?.DEV) {
+      headers['Authorization'] = 'Bearer dev-token'
+    }
 
     res = await fetch(`${BASE_URL}${path}`, {
       method,
@@ -65,7 +77,7 @@ async function request(method, path, body) {
     console.error(`[api] Request failed on ${method} ${path}: HTTP ${res.status}`, data)
     // data.error ya viene en español y apto para el usuario (lo garantiza el backend);
     // si no vino, usamos un mensaje genérico en vez de exponer "HTTP 500" crudo.
-    throw new ApiError(data?.error || friendlyMessageForStatus(res.status), { code: 'SERVER', status: res.status })
+    throw new ApiError(data?.error || friendlyMessageForStatus(res.status), { code: 'SERVER', status: res.status, serverCode: data?.code, details: data })
   }
   return data
 }
@@ -74,6 +86,8 @@ export const api = {
   // Design engine
   generateDesign: (payload)  => request('POST', '/design/generate', payload),
   parseNL:        (text)     => request('POST', '/design/parse', { text }),
+  // ★ 2026-12-27 — aviso en vivo del formulario: ¿los cajones dejan lugar a la repisa pedida?
+  preflightDesign: (params)  => request('POST', '/design/preflight', { params }),
   getDefaults:    ()         => request('GET',  '/design/defaults'),
   health:         ()         => request('GET',  '/health'),
 
@@ -82,17 +96,23 @@ export const api = {
   chatParse:      (text)     => request('POST', '/chat/parse', { text }),
 
   // Projects (persistence)
-  // ★ FIX 2026-10-11: la heurística previa (`design.modules ? design : { design }`)
-  // doble-envolvía un módulo suelto con id propio (p.ej. el flujo HITL de chat en
-  // App.jsx, que llama saveProject(mod, label)) en { design: mod }, perdiendo el
-  // id en el nivel que el servidor espera y garantizando un 400 silencioso.
-  // El servidor ya acepta ambas formas de `design` directamente — { id, modules:
-  // [...] } o un módulo único { id, configuration, pieces, ... } — así que no
-  // hace falta envolver nada acá.
   saveProject(design, label) {
+    // ★ FIX 2026-10-10: antes un módulo suelto se enviaba como { design: { design: mod } }
+    //   → el server no veía `design.id` y respondía 400 (todo guardado desde el chat se
+    //   perdía en silencio). El server ya acepta ambas formas: { id, modules:[…] } o un
+    //   módulo con `id` (lo envuelve en [design]). Se envía tal cual.
     return request('POST', '/projects/save', { design, label });
   },
   listProjects:   ()         => request('GET',  '/projects'),
+
+  // Biblioteca Verificada (viable_designs) — solo diseños VALIDADO.
+  // El server REGENERA y REVALIDA con closetEngine + validator antes de guardar:
+  // lo que se manda es la configuración paramétrica, no la geometría derivada.
+  saveViableDesign: (designName, params, category = null) =>
+    request('POST', '/designs/save-viable', { design_name: designName, params, category }),
+  listViableDesigns: ()      => request('GET',  '/designs/viable'),
+  deleteViableDesign: (id)   => request('DELETE', `/designs/viable/${encodeURIComponent(id)}`),
+
   getProject:     (id)       => request('GET',  `/projects/${id}`),
   deleteProject:  (id)       => request('DELETE', `/projects/${id}`),
 

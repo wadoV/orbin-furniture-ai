@@ -5,6 +5,7 @@
  * Stores: prompts, actions, optimizations, material history, versions
  * Enables: "Last changes", "Revert version", "Continue project", "Auto summary"
  */
+import { countPieces } from '../lib/pieceCount.js'
 
 const MEMORY_KEY = 'orbin-project-memory'
 const MAX_VERSIONS = 30
@@ -191,7 +192,7 @@ export function logExport(memory, format, moduleId) {
 
 export function generateProjectSummary(memory, modules) {
   const pieces = modules.flatMap(m => m.pieces || [])
-  const totalPieces = pieces.reduce((s, p) => s + (p.quantity || 1), 0)
+  const totalPieces = countPieces(modules)   // ★ Tarea 6 · B: mismo conteo que el árbol (lib/pieceCount.js)
   const totalArea = pieces.reduce((s, p) => s + (p.width * p.height) / 1e6, 0)
   const types = [...new Set(modules.map(m => m.type || m.configuration?.moduleType))]
   const thicknesses = [...new Set(pieces.map(p => p.thickness))]

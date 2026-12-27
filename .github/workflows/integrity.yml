@@ -4,13 +4,28 @@ jobs:
   blindaje:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
       - name: Blindaje de integridad (nulls / sintaxis / routers exportan)
         run: node scripts/verify-integrity.cjs
-      - name: Server deps + tests del motor
-        run: cd server && npm ci && npm test
+      # El cliente se instala PRIMERO: los tests del servidor que cruzan la frontera
+      # cliente/servidor (paridad de parsers, nombres de pieza, cutlistParity…) compilan el
+      # código del cliente con esbuild, que vive en client/node_modules. Sin esto fallan ~150 tests.
+      - name: Client deps
+        run: cd client && npm ci
+      - name: Client tests (candados Tareas 1–6)
+        run: cd client && npm test
       - name: Client build check
-        run: cd client && npm ci && npm run build
+        run: cd client && npm run build
+      - name: Server deps
+        run: cd server && npm ci
+      # `npm run test:ci` = node scripts/test-gate.cjs: falla ante cualquier test que NO esté en
+      # server/known-failures.json, y también si uno de esos ya pasa (hay que borrarlo de la lista).
+      - name: Server tests (motor) con candado de fallos conocidos
+        run: cd server && npm run test:ci

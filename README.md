@@ -69,10 +69,11 @@ Server: http://localhost:3003
 ### Mock Enterprise Test — Marcenaria Palhoça
 - **User:** Eduardo Ventura · plan: enterprise · company: Marcenaria Palhoça
 - **Module:** Base de cozinha 800×720×580mm | MDF 18mm | 3 gavetas | 1 prateleira | tampo
-- **Engine output:** 14 piezas | 13mm slide clearance applied | Frente Gaveta = 758mm neto
-- **CSV:** 14 rows, medidas líquidas com descontos de tapacanto ✅
+- **Engine output (re-verificado 2026-12-21, caso dorado `server/src/engine/golden.test.js`):** 19 piezas (25 filas de corte: laterales y testeras de cajón ×2) | 13mm slide clearance applied | Frente Gaveta = 760mm bruto → **759mm neto** con cinta default 0,5mm · **756mm neto** con ABS 2mm (`edgeBandingType: 'thick'`). El "14 piezas / 758" anterior no correspondía a este módulo.
+- **Corte:** placa 2750×1840 · kerf 4mm · margem de refilo 10mm/lado (SSOT `server/src/engine/constants.js`)
+- **CSV:** 25 rows, medidas líquidas com descontos de tapacanto ✅
 - **Plano Ejecutivo PDF:** A4 landscape, carátula técnica, crop marks ✅
-- **Etiquetas Térmicas:** 14 páginas 60×40mm, QR placeholder, white-label header ✅
+- **Etiquetas Térmicas:** 1 por fila de corte (25) 60×40mm, QR placeholder, white-label header ✅
 - **Plan matrix:** canExportBOM=true, canExportCNC=true, canExportPDF=true, canUseChat=true ✅
 
 ### Test Artifacts
@@ -558,15 +559,23 @@ npm run install:all
 cp server/.env.example server/.env
 # Edit server/.env and add your GEMINI_API_KEY
 
-# 3. Run (Windows)
-start-orbin.bat
+# 3. Run (Windows) — the ONLY official launcher (double-click)
+start-orbin.bat              # API :3003 (supervised, auto-restart) + client :5174
+start-orbin.bat --api-only   # API only
+# ARRANCAR.bat / START_BACKEND_ONLY.bat are thin aliases of start-orbin.bat
 
-# OR manually
-cd server && npm run dev     # Backend on :3003
-cd client && npm run dev     # Frontend on :5173
+# OR manually (no supervision)
+node scripts/supervise-api.cjs   # Backend on :3003, restarts on crash
+cd client && npm run dev         # Frontend on :5174 (strictPort)
 ```
 
-Open `http://localhost:5173` in your browser.
+Open `http://localhost:5174` in your browser (not `127.0.0.1` — CORS only allows `localhost`).
+
+**Crash log:** every API exit (time, exit code/signal, uptime, cause) is appended to
+`logs/api-supervisor.log`. **Health:** `GET /api/health` reports `services.api`,
+`services.supabase`, `services.gemini` separately (`?live=1` = liveness only,
+`?force=1` = skip probe cache). The client derives ONE connection state from it
+(`client/src/hooks/useConnectionStatus.js`) for chat, Parámetros, header and cut list.
 
 ### Environment Variables (server/.env)
 

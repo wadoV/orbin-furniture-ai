@@ -5,6 +5,9 @@
  * Evaluates: waste efficiency, structural stability, manufacturing complexity,
  * cost optimization, and generates actionable suggestions.
  */
+import { MATERIAL } from './constants.js'
+import { plateOverflow } from './plateFit.js'
+
 
 // ── Score Weights ──────────────────────────────────────────────────────────
 const WEIGHTS = {
@@ -16,8 +19,9 @@ const WEIGHTS = {
 }
 
 // ── Sheet Constants ────────────────────────────────────────────────────────
-const SHEET_W = 2440 // mm
-const SHEET_H = 1830 // mm
+// ★ AUDIT-FIX 2026-12-21: antes 2440×1830 (hoja imperial). Ahora SSOT del cliente.
+const SHEET_W = MATERIAL.PLATE_WIDTH // mm
+const SHEET_H = MATERIAL.PLATE_HEIGHT // mm
 const SHEET_AREA = SHEET_W * SHEET_H // mm2
 
 // ── Main Analyzer ──────────────────────────────────────────────────────────
@@ -228,7 +232,8 @@ function calcCostScore(pieces) {
   let score = Math.round(utilization * 100)
 
   // Check for oversized pieces that waste a full sheet
-  const oversized = pieces.filter(p => p.width > SHEET_W || p.height > SHEET_H)
+  // Con rotación libre (misma ley que plateFit): un lateral 600×2400 SÍ entra en 2750×1840.
+  const oversized = pieces.filter(p => plateOverflow(p.width, p.height) !== null)
   if (oversized.length > 0) {
     score -= 20
     suggestions.push({

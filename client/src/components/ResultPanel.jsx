@@ -1,9 +1,102 @@
-import { useState } from 'react'
-import { FileText, Download, Save, Trash2, Box, Wrench, DollarSign, Layers, Package, X } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { FileText, Download, Save, Trash2, Box, Wrench, DollarSign, Layers, Package, X, Copy, ShieldCheck, Lock } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
+import { api } from '../api/client.js'
 import CutListTable from './CutListTable.jsx'
 import ValidationReport from './ValidationReport.jsx'
 import { calculateCostEstimation } from '../data/materials.js'
+import { GALLERY_CATEGORIES, suggestCategory } from '../data/galleryCategories.js'
+import { localizeAdjustment } from '../engine/adjustmentMessages.js'
+import { localizeApiError } from '../engine/apiErrors.js'
+import { countPieces } from '../lib/pieceCount.js'
+import { plateOverflow, plateOverflowLabel, plateOverflowTitle } from '../engine/plateFit.js'
+// ★ 2026-10-10: guard de viabilidad extraído a módulo compartido (SSOT cliente).
+//   Lo usan ResultPanel (este botón) y el botón "Guardar en Galería" del visor 3D.
+import { evaluateViability } from '../engine/viabilityGate.js'
+
+// ─── Save as Viable Design ──────────────────────────────────────────────────
+function SaveViableButton({ design, t }) {
+  const [saving, setSaving] = useState(false)
+  const [status, setStatus] = useState(null) // { type: 'ok' | 'error', msg }
+  const [category, setCategory] = useState(() => suggestCategory(design?.configuration?.moduleType))
+
+  const { viable, reason } = useMemo(() => evaluateViability(design), [design])
+
+  const blockedMsg = {
+    validation_missing:    t('viable_blocked_novalidation') || 'Sin validación estructural del servidor. Regenerá el diseño.',
+    errors:                t('viable_blocked_errors')       || 'El diseño tiene errores estructurales. Corregilos antes de archivarlo.',
+    critical_adjustments:  t('viable_blocked_critical')     || 'Hay desviaciones críticas de fabricación (piezas fuera de chapa).',
+  }[reason]
+
+  async function handleSave() {
+    if (!viable || saving) return
+    const suggested = `${design.configuration?.moduleType || 'Módulo'} ${design.dimensions?.external?.width || ''}x${design.dimensions?.external?.height || ''}`.trim()
+    const name = window.prompt(t('viable_name_prompt') || 'Nombre del diseño verificado:', suggested)
+    if (!name || !name.trim()) return
+
+    setSaving(true)
+    setStatus(null)
+    try {
+      await api.saveViableDesign(name.trim(), design.configuration, category || null)
+      setStatus({ type: 'ok', msg: t('viable_saved') || 'Guardado en la Biblioteca Verificada.' })
+    } catch (err) {
+      // ★ 2026-07-26: se traduce por código de dominio del backend. Antes se mostraba
+      //   `err.message` tal cual — español a usuarios PT/EN.
+      setStatus({ type: 'error', msg: localizeApiError(err, lang) || 'No pudimos guardar el diseño verificado.' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {viable && (
+        <label className="flex items-center gap-2 bg-surface-3/40 px-3 py-2 rounded-xl border border-white/5">
+          <span className="text-[9px] font-black text-muted uppercase tracking-widest shrink-0">{t('gallery_category') || 'Categoría'}</span>
+          <select
+            value={category}
+            onChange={e => setCategory(e.target.value)}
+            className="flex-1 bg-transparent text-white text-[11px] font-bold outline-none cursor-pointer"
+          >
+            <option value="" className="bg-[#151518]">{t('gallery_uncategorized') || 'Sin clasificar'}</option>
+            {GALLERY_CATEGORIES.map(c => (
+              <option key={c.value} value={c.value} className="bg-[#151518]">{c.label}</option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      <button
+        onClick={handleSave}
+        disabled={!viable || saving}
+        title={viable ? (t('save_viable_hint') || 'Archivar en la Biblioteca Verificada') : blockedMsg}
+        aria-disabled={!viable || saving}
+        className={`w-full h-14 flex items-center justify-center gap-3 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] border transition-all
+          ${viable
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/25 hover:border-emerald-400/70 shadow-xl shadow-emerald-500/10 hover:shadow-emerald-500/25 active:scale-[0.98]'
+            : 'bg-surface-3/30 text-muted/50 border-white/5 cursor-not-allowed'}`}
+      >
+        {saving
+          ? <span className="w-5 h-5 border-3 border-emerald-300/30 border-t-emerald-300 rounded-full animate-spin" aria-hidden="true" />
+          : <>
+              {viable ? <ShieldCheck size={18} /> : <Lock size={16} />}
+              {t('save_viable_design') || 'Guardar como Diseño Viable'}
+            </>
+        }
+      </button>
+
+      {!viable && blockedMsg && (
+        <p className="text-[10px] text-muted/70 font-medium text-center leading-snug px-2">{blockedMsg}</p>
+      )}
+
+      {status && (
+        <p className={`text-[10px] font-bold text-center leading-snug px-2 ${status.type === 'ok' ? 'text-emerald-300' : 'text-error'}`}>
+          {status.msg}
+        </p>
+      )}
+    </div>
+  )
+}
 
 // ─── Cost Card ──────────────────────────────────────────────────────────────
 function CostCard({ label, value, accent = false, sub }) {
@@ -134,8 +227,8 @@ const TAB_ITEMS = [
 ]
 
 // ─── Main ResultPanel ───────────────────────────────────────────────────────
-export default function ResultPanel({ design, onSave, loadingSave, onDeleteModule, onDeletePiece, selectedPieceIds, onSelectPieces }) {
-  const { t, format, convert, unit } = usePreferences()
+export default function ResultPanel({ design, designTotals = null, onSave, loadingSave, onDeleteModule, onDeletePiece, selectedPieceIds, onSelectPieces, onDownloadJson }) {
+  const { lang, unit, format, t, convert, setClipboardModule } = usePreferences()
   const [activeTab, setActiveTab] = useState('summary')
 
   if (!design) return null
@@ -158,13 +251,25 @@ export default function ResultPanel({ design, onSave, loadingSave, onDeleteModul
           </div>
           <p className="text-[10px] text-muted font-bold tracking-tight opacity-60">ID: {design.id}</p>
         </div>
-        <button
-          onClick={() => onDeleteModule(design.id)}
-          className="p-2.5 text-muted hover:text-error bg-surface-3/50 hover:bg-error/10 rounded-xl transition-all border border-white/5"
-          title={t('delete_module')}
-        >
-          <Trash2 size={16} />
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => {
+              const { id, ...cleanModule } = design;
+              setClipboardModule(cleanModule);
+            }}
+            className="p-2.5 text-muted hover:text-white bg-surface-3/50 hover:bg-surface-4 rounded-xl transition-all border border-white/5"
+            title={t('copy') || 'Copiar Configuración'}
+          >
+            <Copy size={16} />
+          </button>
+          <button
+            onClick={() => onDeleteModule(design.id)}
+            className="p-2.5 text-muted hover:text-error bg-surface-3/50 hover:bg-error/10 rounded-xl transition-all border border-white/5"
+            title={t('delete_module')}
+          >
+            <Trash2 size={16} />
+          </button>
+        </div>
       </div>
 
       {/* ── Tab Bar ─────────────────────────────────────────────────────── */}
@@ -201,6 +306,44 @@ export default function ResultPanel({ design, onSave, loadingSave, onDeleteModul
             ))}
           </div>
 
+          {/* Desviaciones del pedido — va ANTES de la validación estructural: si el
+              motor tuvo que alterar lo que pidió el cliente (p. ej. menos gavetas de
+              las solicitadas), esa es la información más urgente de toda la pantalla.
+              Nunca debe corregirse en silencio. */}
+          {Array.isArray(design.specAdjustments) && design.specAdjustments.length > 0 && (
+            <div className="space-y-2">
+              {design.specAdjustments.map((a, i) => {
+                const critical = a.severity === 'critical'
+                const warning  = a.severity === 'warning'
+                const tone = critical
+                  ? 'bg-red-500/10 border-red-500/40'
+                  : warning ? 'bg-amber-500/10 border-amber-500/40'
+                            : 'bg-sky-500/10 border-sky-500/30'
+                const dot = critical ? 'bg-red-400' : warning ? 'bg-amber-400' : 'bg-sky-400'
+                const title = critical
+                  ? (t('spec_changed') || 'Se modificó tu pedido')
+                  : warning ? (t('spec_notice') || 'Aviso de fabricación')
+                            : (t('spec_adjusted') || 'Ajuste aplicado')
+                return (
+                  <div key={i} className={`p-4 rounded-2xl border flex items-start gap-3 ${tone}`}>
+                    <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${dot}`} />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-black text-white uppercase tracking-widest leading-none mb-1">
+                        {title}
+                        {a.requested !== undefined && a.applied !== undefined && (
+                          <span className="ml-2 font-mono text-[10px] text-white/70 tracking-normal">
+                            {String(a.requested)} → {String(a.applied)}
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-white/75 font-medium leading-snug">{localizeAdjustment(a, lang)}</p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
           {/* Validation — BUG FIX (Recovery item a): real structural validator output
               from the server, replacing the previous hardcoded "all checks passed" message. */}
           {design.validation
@@ -224,7 +367,7 @@ export default function ResultPanel({ design, onSave, loadingSave, onDeleteModul
               <FileText size={16} className="text-primary" />
               <h4 className="text-[10px] font-black text-white uppercase tracking-[0.2em]">{t('cut_list')}</h4>
               <span className="text-[9px] font-black text-muted uppercase tracking-widest bg-surface-3/50 px-2 py-0.5 rounded-full border border-white/5">
-                {pieces.length} {t('pieces')}
+                {countPieces(design)} {t('pieces')}
               </span>
             </div>
             <div className="overflow-x-auto -mx-1 px-1">
@@ -245,16 +388,20 @@ export default function ResultPanel({ design, onSave, loadingSave, onDeleteModul
                     const isSelected = selectedPieceIds instanceof Set
                       ? selectedPieceIds.has(pKey)
                       : Array.isArray(selectedPieceIds) && selectedPieceIds.includes(pKey)
+                    const plateIssue = plateOverflow(p.width, p.height)
+                    const exceedsMdf = plateIssue !== null
                     return (
                     <tr
                       key={idx}
                       onClick={() => onSelectPieces && onSelectPieces(new Set([pKey]))}
                       className={`group transition-all cursor-pointer border border-white/5 ${
-                        isSelected
+                        exceedsMdf
+                          ? 'bg-amber-500/15 border-l-4 border-amber-400 font-bold'
+                          : isSelected
                           ? 'bg-primary/20 border-primary/40 shadow-[0_0_12px_rgba(245,166,35,0.15)]'
                           : 'bg-surface-3/30 hover:bg-surface-3'
                       }`}
-                      title="Click para resaltar en 3D"
+                      title={exceedsMdf ? plateOverflowTitle(plateIssue) : 'Click para resaltar en 3D'}
                     >
                       <td className="py-3.5 pl-4 rounded-l-2xl">
                         <div className="flex items-center gap-3">
@@ -266,12 +413,18 @@ export default function ResultPanel({ design, onSave, loadingSave, onDeleteModul
                             'bg-muted/30'
                           }`} />
                           <span className={`text-[11px] font-black tracking-tight uppercase transition-colors ${isSelected ? 'text-primary' : 'text-white group-hover:text-primary'}`}>{p.name}</span>
+                          {exceedsMdf && (
+                            <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
+                              {plateOverflowLabel(plateIssue)}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-3.5 text-center text-[11px] font-black text-white/60">{p.quantity}</td>
-                      <td className="py-3.5 text-right text-[11px] font-mono font-bold text-white tracking-tighter">{convert(p.width)}</td>
-                      <td className="py-3.5 text-right text-[11px] font-mono font-bold text-white tracking-tighter">{convert(p.height)}</td>
-                      <td className="py-3.5 text-right pr-2 text-[10px] font-black text-muted">{p.thickness}mm</td>
+                      <td className={`py-3.5 text-right text-[11px] font-mono font-bold tracking-tighter ${exceedsMdf ? 'text-amber-400 font-black' : 'text-white'}`}>{convert(p.width)}</td>
+                      <td className={`py-3.5 text-right text-[11px] font-mono font-bold tracking-tighter ${exceedsMdf ? 'text-amber-400 font-black' : 'text-white'}`}>{convert(p.height)}</td>
+                      <td className="py-3.5 text-right pr-2 text-[10px] font-black text-muted">{p.thickness != null ? `${p.thickness}mm` : '—'}</td>
+
                       <td className="py-3.5 pr-3 rounded-r-2xl">
                         <button
                           onClick={e => { e.stopPropagation(); onDeletePiece && onDeletePiece(design.id, p.id) }}
@@ -313,11 +466,20 @@ export default function ResultPanel({ design, onSave, loadingSave, onDeleteModul
       )}
 
       {activeTab === 'cost' && (
-        <CostEstimationPanel design={design} t={t} />
+        <>
+          {/* ★ 2026-12-27 (Tarea 6 · B): el TOTAL del diseño es el mismo valor del encabezado (lib/designTotals). */}
+          <div data-testid="resumo-design-total" className="p-4 bg-surface-3/40 rounded-2xl border border-amber-500/30 flex items-center justify-between">
+            <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">{t('design_total_quote') || 'Total do design (cotação)'}</span>
+            <span className="text-sm font-mono font-black text-white tabular-nums">
+              {designTotals ? `$${designTotals.total.toFixed(2)} · ${designTotals.moduleCount} mód · ${designTotals.pieceCount} pç` : 'calculando…'}
+            </span>
+          </div>
+          <CostEstimationPanel design={design} t={t} />
+        </>
       )}
 
       {/* ── Save Button ─────────────────────────────────────────────────── */}
-      <div className="pt-6 border-t border-white/5">
+      <div className="pt-6 border-t border-white/5 space-y-3">
         <button
           onClick={onSave}
           disabled={loadingSave}
@@ -328,6 +490,21 @@ export default function ResultPanel({ design, onSave, loadingSave, onDeleteModul
             : <><Save size={18} /> {t('save_project')}</>
           }
         </button>
+
+        {/* ★ 2026-10-10: JSON completo del proyecto (módulos + despiece) con un clic */}
+        {typeof onDownloadJson === 'function' && (
+          <button
+            type="button"
+            onClick={onDownloadJson}
+            className="w-full h-11 flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-surface-3/40 text-[10px] font-black uppercase tracking-[0.2em] text-white/70 hover:text-primary hover:border-primary/30 transition-all"
+          >
+            <Download size={15} /> {t('download_project_json', 'Descargar JSON del proyecto')}
+          </button>
+        )}
+
+        {/* Biblioteca Verificada — solo se habilita con diseño VALIDADO sin
+            errores ni desviaciones críticas. El backend revalida igualmente. */}
+        <SaveViableButton design={design} t={t} />
       </div>
     </div>
   )

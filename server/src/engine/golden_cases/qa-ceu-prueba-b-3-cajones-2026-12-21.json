@@ -1,0 +1,191 @@
+{
+  "schema": "orbin.golden-case/v1",
+  "galleryName": "QA CÉU Prueba B 3 cajones 21/12/2026",
+  "verifiedBy": "Céu",
+  "exportedAt": "2026-12-21",
+  "input": {
+    "moduleType": "base",
+    "width": 800,
+    "height": 720,
+    "depth": 580,
+    "thickness": 18,
+    "backThickness": 6,
+    "numShelves": 0,
+    "baseboard": true,
+    "baseboardHeight": 100,
+    "numDrawers": 3,
+    "numDoors": 0,
+    "hasDoors": false,
+    "hasCountertop": true
+  },
+  "expected": {
+    "status": "VALIDADO",
+    "pieceCount": 19,
+    "cutList": [
+      {
+        "name": "Lateral Izquierdo",
+        "width": 580,
+        "height": 720,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Derecho",
+        "width": 580,
+        "height": 720,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Travesaño Trasero",
+        "width": 764,
+        "height": 70,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Base Inferior",
+        "width": 764,
+        "height": 580,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Fondo",
+        "width": 764,
+        "height": 532,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Frontal",
+        "width": 764,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Trasero",
+        "width": 764,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 1",
+        "width": 760,
+        "height": 193,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 1",
+        "width": 500,
+        "height": 192,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 1",
+        "width": 702,
+        "height": 192,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 1",
+        "width": 738,
+        "height": 500,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 2",
+        "width": 760,
+        "height": 193,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 2",
+        "width": 500,
+        "height": 192,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 2",
+        "width": 702,
+        "height": 192,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 2",
+        "width": 738,
+        "height": 500,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 3",
+        "width": 760,
+        "height": 193,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 3",
+        "width": 500,
+        "height": 192,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 3",
+        "width": 702,
+        "height": 192,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 3",
+        "width": 738,
+        "height": 500,
+        "thickness": 6,
+        "quantity": 1
+      }
+    ],
+    "adjustments": [
+      {
+        "code": "DRAWER_HEIGHT_ADJUSTED",
+        "severity": "info"
+      }
+    ]
+  },
+  "verified": {
+    "boxHeights": [
+      192,
+      192,
+      192
+    ],
+    "frontSize": [
+      760,
+      193
+    ],
+    "internalWidth": 764,
+    "boxBottom": {
+      "width": 738,
+      "height": 500,
+      "thickness": 6
+    },
+    "carcassBack": {
+      "width": 764,
+      "height": 532,
+      "thickness": 6
+    },
+    "forbiddenCodes": [
+      "DRAWER_BOX_CLAMPED_TIE_RAIL"
+    ]
+  }
+}

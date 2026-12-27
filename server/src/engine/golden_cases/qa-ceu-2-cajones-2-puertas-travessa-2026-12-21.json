@@ -1,0 +1,179 @@
+{
+  "schema": "orbin.golden-case/v1",
+  "galleryName": "QA CÉU 2 cajones 2 puertas travessa 21/12/2026",
+  "verifiedBy": "Céu",
+  "exportedAt": "2026-12-21",
+  "input": {
+    "moduleType": "base",
+    "width": 800,
+    "height": 720,
+    "depth": 580,
+    "thickness": 18,
+    "backThickness": 6,
+    "numShelves": 0,
+    "baseboard": true,
+    "baseboardHeight": 100,
+    "numDrawers": 2,
+    "numDoors": 2,
+    "hasDoors": true,
+    "hasCountertop": true,
+    "topTieRails": true
+  },
+  "expected": {
+    "status": "VALIDADO",
+    "pieceCount": 19,
+    "cutList": [
+      {
+        "name": "Lateral Izquierdo",
+        "width": 562,
+        "height": 720,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Derecho",
+        "width": 562,
+        "height": 720,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Travesaño Frontal",
+        "width": 764,
+        "height": 70,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Travesaño Trasero",
+        "width": 764,
+        "height": 70,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Base Inferior",
+        "width": 764,
+        "height": 562,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Fondo",
+        "width": 764,
+        "height": 532,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Frontal",
+        "width": 764,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Trasero",
+        "width": 764,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 1",
+        "width": 760,
+        "height": 173,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 1",
+        "width": 500,
+        "height": 172,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 1",
+        "width": 702,
+        "height": 172,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 1",
+        "width": 738,
+        "height": 500,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 2",
+        "width": 760,
+        "height": 173,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 2",
+        "width": 500,
+        "height": 106,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 2",
+        "width": 702,
+        "height": 106,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 2",
+        "width": 738,
+        "height": 500,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Repisa Separadora (encima gavetas)",
+        "width": 762,
+        "height": 536,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 1",
+        "width": 398,
+        "height": 253,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 2",
+        "width": 398,
+        "height": 253,
+        "thickness": 18,
+        "quantity": 1
+      }
+    ],
+    "adjustments": [
+      {
+        "code": "DRAWER_BOX_CLAMPED_TIE_RAIL",
+        "severity": "warning"
+      }
+    ]
+  },
+  "verified": {
+    "boxHeights": [
+      172,
+      106
+    ],
+    "requiredAdjustments": [
+      {
+        "code": "DRAWER_BOX_CLAMPED_TIE_RAIL",
+        "severity": "warning"
+      }
+    ]
+  }
+}

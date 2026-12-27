@@ -21,8 +21,9 @@
  * PROMO_CODES en billing.js) — ya no viven en este bundle.
  */
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
-import { supabase } from '../lib/supabase.js'
+import { supabase, signInWithGoogle } from '../lib/supabase.js'
 import { api } from '../api/client.js'
+import { DEMO_MODE, DEMO_TALLER_USER } from '../config/demoMode.js'
 
 // Código promocional ingresado ANTES de tener una sesión real (ej. durante el
 // formulario de registro, previo a confirmar el email). Solo guarda el texto
@@ -51,17 +52,28 @@ export const PLANS = {
   },
 }
 
-const defaultUser = {
+// ★ DEMO BYPASS CONDICIONAL [2026-10-09] — piloto industrial.
+// Antes (mismo día) el perfil demo estaba CABLEADO: defaultUser era siempre el demo
+// y planFromSession() caía a 'pro' sin sesión → en producción cualquier visitante
+// veía UI Pro. Ahora todo cuelga de DEMO_MODE (config/demoMode.js): con el flag
+// apagado se restaura el flujo Supabase real sin reconstruir nada.
+const _IS_DEV_BYPASS = DEMO_MODE
+
+const GUEST_USER = {
   id: null,
-  name: '',
   email: '',
+  name: '',
   plan: 'free',
   company_name: '',
   isLoggedIn: false,
-  isVerified: true,
-  loading: true
+  isVerified: false,
+  loading: true,
 }
+
+const defaultUser = DEMO_MODE ? DEMO_TALLER_USER : GUEST_USER
 const UserContext = createContext(null)
+
+const DEV_MOCK_USER = DEMO_TALLER_USER
 
 function planFromSession(session) {
   if (!session) return 'free'
@@ -70,18 +82,8 @@ function planFromSession(session) {
 }
 
 export function UserProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('orbin-user-session')
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (parsed.isLoggedIn) {
-          return { ...parsed, loading: false }
-        }
-      }
-    } catch {}
-    return defaultUser
-  })
+  const [user, setUser] = useState(defaultUser)
+
 
   useEffect(() => {
     try {
@@ -122,7 +124,14 @@ export function UserProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    // DEV BYPASS: skip Supabase entirely, stay logged-in as dev-local-user.
+    if (_IS_DEV_BYPASS) {
+      console.info('[UserContext] DEMO_MODE activo — sesión local "Demo Taller" (Pro), sin Supabase.')
+      setUser(DEV_MOCK_USER)
+      return  // no Supabase subscription needed
+    }
+
+    supabase.auth.getSession().then(({ data: { session } = {} }) => {
       if (session) {
         setUser({
           id: session.user.id,
@@ -134,13 +143,25 @@ export function UserProvider({ children }) {
           loading: false
         })
         redeemPendingPromo()
+      } else if (import.meta.env.DEV && localStorage.getItem('orbin-user-session')) {
+        try {
+          const local = JSON.parse(localStorage.getItem('orbin-user-session'))
+          if (local.isLoggedIn) {
+            setUser({ ...DEV_MOCK_USER, ...local, loading: false })
+            return
+          }
+        } catch {}
+        setUser({ ...defaultUser, loading: false })
       } else {
         localStorage.removeItem('orbin-user-session')
         setUser({ ...defaultUser, loading: false })
       }
+    }).catch(err => {
+      console.warn('[UserContext] Error al recuperar sesión de Supabase:', err?.message || err)
+      setUser({ ...defaultUser, loading: false })
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
+    const { data: { subscription } = {} } = supabase.auth.onAuthStateChange((_e, session) => {
       if (session) {
         setUser({
           id: session.user.id,
@@ -156,8 +177,10 @@ export function UserProvider({ children }) {
         localStorage.removeItem('orbin-user-session')
         setUser({ ...defaultUser, loading: false })
       }
-    })
-    return () => subscription.unsubscribe()
+    }) || {}
+    return () => {
+      if (subscription?.unsubscribe) subscription.unsubscribe()
+    }
   }, [redeemPendingPromo])
 
   const login = useCallback(async (email, password) => {
@@ -207,18 +230,26 @@ export function UserProvider({ children }) {
   // signInWithOAuth redirige fuera de la app; el retorno pasa por
   // supabase.auth.onAuthStateChange (ya registrado arriba), que crea la sesión
   // normalmente — no requiere lógica adicional de creación de usuario aquí.
-  const loginWithGoogle = useCallback(async () => {
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}/app` }
-    })
-    if (error) throw error
-    return data
+  const loginWithGoogle = useCallback(async (customRedirect) => {
+    try {
+      const redirectUrl = customRedirect || (typeof window !== 'undefined' ? `${window.location.origin}/app` : undefined)
+      const { data, error } = await signInWithGoogle(redirectUrl)
+      if (error) {
+        console.error('[UserContext] Error en loginWithGoogle:', error.message || error)
+        throw error
+      }
+      return data
+    } catch (err) {
+      console.error('[UserContext] Excepción capturada en loginWithGoogle:', err)
+      throw err
+    }
   }, [])
 
   const logout = useCallback(async () => {
     localStorage.removeItem('orbin-user-session')
     redeemedPendingRef.current = false
+    // DEMO_MODE: no hay sesión real que cerrar — el taller sigue dentro.
+    if (DEMO_MODE) { setUser(DEMO_TALLER_USER); return }
     await supabase.auth.signOut().catch(() => {})
     setUser({ ...defaultUser, loading: false })
   }, [])

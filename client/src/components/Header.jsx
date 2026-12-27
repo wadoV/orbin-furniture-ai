@@ -4,12 +4,14 @@
  */
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Ruler, Crown, LogOut, Settings, Zap, ChevronDown, Tag, Check, X, Globe, ArrowLeft, Loader2 } from 'lucide-react'
+import { Ruler, Crown, LogOut, Settings, Zap, ChevronDown, Tag, Check, X, Globe, ArrowLeft, Loader2, Clipboard, Lock, Unlock, LayoutGrid } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
 import { useUser, PLANS } from '../context/UserContext.jsx'
 import PricingDisplay from './PricingDisplay.jsx'
 import { api } from '../api/client.js'
 import OrbinLogo from './OrbinLogo.jsx'
+import { DEMO_MODE } from '../config/demoMode.js'
+import { issueLabel } from './ConnectionBanner.jsx'
 
 function UpgradeModal({ onClose }) {
   const { upgradePlan, applyPromoCode, plan } = useUser()
@@ -182,6 +184,14 @@ function UserDropdown({ onClose, onUpgrade, onSettings }) {
     onClose()
   }
 
+  const [keepSession, setKeepSession] = useState(() => localStorage.getItem('orbin_keep_session') !== 'false')
+
+  const toggleSession = () => {
+    const next = !keepSession
+    setKeepSession(next)
+    localStorage.setItem('orbin_keep_session', String(next))
+  }
+
   return (
     <div className="absolute right-0 top-full mt-2 w-[220px] bg-[#1A1A1A] border border-white/10 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden z-[200]">
       <div className="px-4 py-3 border-b border-white/5">
@@ -193,14 +203,21 @@ function UserDropdown({ onClose, onUpgrade, onSettings }) {
       <div className="py-1">
         <MenuItem icon={Settings} label="Configuracion" onClick={() => { onClose(); onSettings() }} />
         <MenuItem icon={Globe}    label={"Idioma: " + lang} onClick={cycleLang} />
-        <div className="h-px bg-white/5 my-1" />
-        <MenuItem icon={Crown}  label="Mejorar Plan"   accent  onClick={() => { onClose(); onUpgrade() }} />
+        <MenuItem 
+          icon={keepSession ? Lock : Unlock} 
+          label={keepSession ? "Mantener sesión abierta" : "Cerrar sesión al salir"} 
+          onClick={toggleSession} 
+        />
+        {/* DEMO BYPASS (condicional): upgrade oculto solo con DEMO_MODE */}
+        {!DEMO_MODE && <div className="h-px bg-white/5 my-1" />}
+        {!DEMO_MODE && <MenuItem icon={Crown}  label="Mejorar Plan"   accent  onClick={() => { onClose(); onUpgrade() }} />}
         <div className="h-px bg-white/5 my-1" />
         <MenuItem icon={LogOut} label="Cerrar Sesion"  danger  onClick={handleLogout} />
       </div>
     </div>
   )
 }
+
 
 function PlanBadge({ plan }) {
   const MAP = {
@@ -385,8 +402,9 @@ function SettingsModal({ onClose }) {
   )
 }
 
-export default function Header({ modules, serverOnline = true }) {
-  const { unit, setUnit, t } = usePreferences()
+export default function Header({ modules, designTotals = null, serverOnline = true, connection = null, onPasteModule, onOpenGallery }) {
+  const { unit, setUnit, t, clipboardModule } = usePreferences()
+  const connIssues = connection?.issues || []
   const { user, plan, logout, isLoading } = useUser()
   const navigate = useNavigate()
   const location = useLocation()
@@ -423,7 +441,7 @@ export default function Header({ modules, serverOnline = true }) {
                 <span className="hidden sm:block text-[8px] text-muted font-bold tracking-[0.28em] uppercase opacity-50 leading-none">Furniture Engine</span>
               </div>
             </button>
-            {location.pathname === '/app' && (
+            {!DEMO_MODE && location.pathname === '/app' && (
               <button onClick={() => navigate('/')}
                 className="flex items-center justify-center w-8 h-8 rounded-xl bg-white/5 backdrop-blur-md border border-white/10 hover:border-white/25 hover:bg-white/10 text-white transition-all duration-300 active:scale-95 shadow-sm"
                 title="Volver">
@@ -443,26 +461,45 @@ export default function Header({ modules, serverOnline = true }) {
               </select>
             </label>
 
+            {clipboardModule && typeof onPasteModule === 'function' && (
+              <button 
+                onClick={() => onPasteModule({ ...clipboardModule, id: crypto.randomUUID() })}
+                className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 hover:border-primary/40 hover:bg-primary/20 px-3 py-1.5 rounded-lg transition-all text-[9px] font-black uppercase tracking-widest shadow-lg"
+                title="Pegar módulo del portapapeles"
+              >
+                <Clipboard size={12} /> Pegar
+              </button>
+            )}
+
             {/* ★ Server status badge — switches between online/offline mode */}
             <div
-              title={serverOnline ? 'Backend conectado — IA completa ativa' : 'Backend offline — modo paramétrico local ativo'}
+              title={connIssues.length ? connIssues.map(i => issueLabel(t, i)).join(' · ') : 'Backend conectado — IA completa ativa'}
               className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full border transition-colors duration-500 ${
-                serverOnline
+                serverOnline && !connIssues.length
                   ? 'bg-primary/6 border-primary/18'
                   : 'bg-amber-500/10 border-amber-500/30'
               }`}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${serverOnline ? 'bg-primary animate-pulse' : 'bg-amber-400'}`} />
-              <span className={`text-[9px] font-black uppercase tracking-widest ${serverOnline ? 'text-primary' : 'text-amber-400'}`}>
-                {serverOnline ? 'NUBE ULTRA PRO' : 'MODO OFFLINE'}
+              <span className={`w-1.5 h-1.5 rounded-full ${serverOnline && !connIssues.length ? 'bg-primary animate-pulse' : 'bg-amber-400'}`} />
+              <span className={`text-[9px] font-black uppercase tracking-widest ${serverOnline && !connIssues.length ? 'text-primary' : 'text-amber-400'}`}>
+                {/* ★ 2026-12-21: nombra el servicio que falta (estado único) */}
+                {connIssues.length ? issueLabel(t, connIssues[0]) : (serverOnline ? 'NUBE ULTRA PRO' : 'MODO OFFLINE')}
               </span>
             </div>
           </div>
 
           {/* Right side: Dropdown & Logout button */}
           <div className="flex items-center gap-2 sm:gap-3">
+            {location.pathname === '/app' && typeof onOpenGallery === 'function' && (
+              <button onClick={onOpenGallery}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-3/60 border border-white/5 hover:border-primary/30 hover:bg-primary/10 text-white/70 hover:text-primary text-[10px] font-black uppercase tracking-widest transition-all"
+                title="Galería de plantillas verificadas">
+                <LayoutGrid size={13} /> <span className="hidden sm:inline">Galería</span>
+              </button>
+            )}
+
             {location.pathname === '/app' && (
-              <PricingDisplay modules={modules} currency="USD" />
+              <PricingDisplay modules={modules} totals={designTotals} currency="USD" />
             )}
 
             {!isLoading && user.isLoggedIn && (
@@ -481,14 +518,14 @@ export default function Header({ modules, serverOnline = true }) {
               </div>
             )}
 
-            {!isLoading && !user.isLoggedIn && (
+            {!DEMO_MODE && !isLoading && !user.isLoggedIn && (
               <button onClick={() => navigate('/login')}
                 className="flex items-center gap-1.5 bg-primary/10 text-primary border border-primary/25 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-primary/20 transition-all">
                 <Zap size={11} />Entrar
               </button>
             )}
 
-            {location.pathname === '/app' && (
+            {!DEMO_MODE && location.pathname === '/app' && (
               <button onClick={handleHeaderLogout}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-950/40 backdrop-blur-md border border-red-900/30 hover:border-red-500 hover:bg-red-500/10 text-[10px] font-black uppercase tracking-widest text-red-400 hover:text-white hover:shadow-[0_0_15px_rgba(239,68,68,0.2)] transition-all duration-300 active:scale-95"
                 title="Cerrar Sesión / Sair">
@@ -498,7 +535,7 @@ export default function Header({ modules, serverOnline = true }) {
           </div>
         </div>
       </header>
-      {upgradeOpen && <UpgradeModal onClose={() => setUpgradeOpen(false)} />}
+      {!DEMO_MODE && upgradeOpen && <UpgradeModal onClose={() => setUpgradeOpen(false)} />}
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
     </>
   )

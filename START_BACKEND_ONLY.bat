@@ -1,6 +1,3 @@
 @echo off
-title Orbin Backend - CANONICAL
-cd /d "%~dp0server"
-echo Carpeta: %cd%
-echo Arrancando backend canonico en :3003 ...
-npm run dev
+REM Alias historico. Solo API supervisada via start-orbin.bat (2026-12-21).
+call "%~dp0start-orbin.bat" --api-only

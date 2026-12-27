@@ -5,6 +5,22 @@
 
 const { FURNITURE_SYSTEM_PROMPT, CHAT_SYSTEM_PROMPT } = require('./systemPrompts')
 
+// ── Red de seguridad de transporte (aditivo 2026-08-02) ─────────────────────
+// fetch() sin señal NO tiene timeout: un socket que no responde cuelga la
+// petición para siempre. El orquestador ya impone un deadline, pero el cliente
+// debe cortar su propio socket para no filtrar conexiones.
+const FETCH_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 15000
+
+/** Lee el cuerpo de error sin asumir que es JSON (un 502 de proxy es HTML). */
+async function describeHttpError(response) {
+  try {
+    const data = await response.json()
+    return data?.error?.message || response.statusText
+  } catch {
+    return `HTTP ${response.status} ${response.statusText}`
+  }
+}
+
 async function callGemini(systemPrompt, userMessage) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
   if (!apiKey) throw new Error('GEMINI_API_KEY is missing')
@@ -22,18 +38,19 @@ async function callGemini(systemPrompt, userMessage) {
       topP: 0.8,
       topK: 40,
       maxOutputTokens: 2048,
+      thinkingConfig: { thinkingBudget: 0 },
     }
   }
 
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
   })
 
   if (!response.ok) {
-    const errorData = await response.json()
-    throw new Error(`Gemini API Error: ${errorData.error?.message || response.statusText}`)
+    throw new Error(`Gemini API Error: ${await describeHttpError(response)}`)
   }
 
   const data = await response.json()
@@ -71,30 +88,77 @@ async function callGeminiVision(systemPrompt, userPrompt, base64Image, mimeType)
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
   })
 
   if (!response.ok) {
-    const errorData = await response.json()
-    throw new Error(`Gemini API Error: ${errorData.error?.message || response.statusText}`)
+    throw new Error(`Gemini API Error: ${await describeHttpError(response)}`)
   }
 
   const data = await response.json()
   return data.candidates?.[0]?.content?.parts?.[0]?.text || ''
 }
 
+function extractParamsFromText(text) {
+  if (!text || typeof text !== 'string') return null;
+
+  const codeBlockMatch = text.match(/```(?:json)?\s*([\s\S]*?)(?:```|$)/i);
+  const jsonCandidate = codeBlockMatch ? codeBlockMatch[1] : text;
+
+  try {
+    const raw = JSON.parse(jsonCandidate.trim());
+    return raw.params || (raw.width ? raw : null);
+  } catch (err) {}
+
+  const paramsBlockMatch = jsonCandidate.match(/"params"\s*:\s*(\{(?:[^{}]|\{[^{}]*\})*\})/);
+  if (paramsBlockMatch) {
+    try {
+      return JSON.parse(paramsBlockMatch[1]);
+    } catch (err) {}
+  }
+
+  let clean = jsonCandidate.replace(/```(?:json)?/gi, '').trim();
+  const lastValidSeparator = Math.max(clean.lastIndexOf(','), clean.lastIndexOf('}'), clean.lastIndexOf('{'));
+  if (lastValidSeparator !== -1) {
+    clean = clean.slice(0, lastValidSeparator + 1).replace(/,\s*$/, '');
+    let openBraces = (clean.match(/\{/g) || []).length - (clean.match(/\}/g) || []).length;
+    let openBrackets = (clean.match(/\[/g) || []).length - (clean.match(/\]/g) || []).length;
+    while (openBrackets > 0) { clean += ']'; openBrackets--; }
+    while (openBraces > 0) { clean += '}'; openBraces--; }
+    try {
+      const raw = JSON.parse(clean);
+      if (raw.conceptualModules && Array.isArray(raw.conceptualModules)) {
+        const totalW = raw.conceptualModules.reduce((acc, m) => acc + (Number(m.width) || 0), 0);
+        if (totalW > 0) {
+          return {
+            moduleType: 'base',
+            width: totalW,
+            height: 850,
+            depth: 550,
+            thickness: 18,
+            hasDoors: true,
+            doorType: 'sliding',
+            baseboard: true,
+            baseboardHeight: 100,
+            numDrawers: 2,
+            numDividers: 2
+          };
+        }
+      }
+      return raw.params || (raw.width ? raw : null);
+    } catch (err) {}
+  }
+
+  return null;
+}
+
 async function parseDesignIntent(text) {
   try {
     const raw = await callGemini(FURNITURE_SYSTEM_PROMPT, text)
-    const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/) || raw.match(/(\{[\s\S]*\})/)
-    if (!jsonMatch) throw new Error('No JSON in Gemini response')
-    
-    let cleanStr = (jsonMatch[1] || jsonMatch[0]).trim()
-    // Remove trailing commas which break standard JSON.parse in Node
-    cleanStr = cleanStr.replace(/,\s*([\]}])/g, '$1')
-    
-    const parsed = JSON.parse(cleanStr)
-    return { ...parsed, source: 'gemini-fallback' }
+    const params = extractParamsFromText(raw)
+    if (!params) throw new Error('No JSON in Gemini response')
+    return { ...params, source: 'gemini-fallback' }
   } catch (err) {
     console.error('[geminiClient] Parse error:', err.message)
     throw err
@@ -103,23 +167,11 @@ async function parseDesignIntent(text) {
 
 async function chatDesign(history, userMessage, options = {}) {
   try {
-    // History needs to be formatted for Gemini if we wanted full context, 
-    // but for fallback we might just send the latest context or a simplified summary.
-    // For now, let's just send the user message with the system prompt.
     const context = history.map(h => `${h.role}: ${h.content}`).join('\n')
     const fullMessage = context ? `History:\n${context}\n\nUser: ${userMessage}` : userMessage
     
     const text = await callGemini(options.systemPrompt || CHAT_SYSTEM_PROMPT, fullMessage)
-    
-    const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/) || text.match(/(\{[\s\S]*\})/)
-    let params = null
-    if (jsonMatch) {
-      try {
-        const raw = JSON.parse(jsonMatch[1] || jsonMatch[0])
-        // Accept nested { params: {...} } OR flat root-level { width:..., height:... }
-        params = raw.params || (raw.width ? raw : null)
-      } catch {}
-    }
+    const params = extractParamsFromText(text)
 
     return { message: text, params, source: 'gemini-fallback' }
   } catch (err) {
@@ -148,9 +200,9 @@ Output strictly valid JSON with no markdown wrapping. The JSON must follow this 
 
 async function analyzeSpaceImage(base64Image, mimeType, userPrompt = "Analyze this space and suggest a furniture configuration.") {
   try {
-    const raw = await callGeminiVision(VISION_SYSTEM_PROMPT, userPrompt, base64Image, mimeType)
-    const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/) || raw.match(/(\{[\s\S]*\})/)
-    const parsed = JSON.parse(jsonMatch ? (jsonMatch[1] || jsonMatch[0]) : raw)
+    const rawAiText = await callGeminiVision(VISION_SYSTEM_PROMPT, userPrompt, base64Image, mimeType)
+    let cleanCleanText = rawAiText.replace(/```json/gi, '').replace(/```/g, '').trim()
+    const parsed = JSON.parse(cleanCleanText)
     return { ...parsed, source: 'gemini-vision' }
   } catch (err) {
     console.error('[geminiClient] analyzeSpaceImage error:', err.message)
