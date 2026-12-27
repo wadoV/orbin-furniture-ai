@@ -108,15 +108,42 @@ function thicknessAdjustmentPhrase(adj, lang, finalThickness) {
 }
 
 const THICKNESS_KW = '(?:MDF|MDP|espesor|espessura|grosor|grosura|thickness|esp\\.)'
-const THICKNESS_KW_AFTER = '(?:MDF|MDP|de\\s+espesor|de\\s+espessura|de\\s+grosor|de\\s+grosura|thick)'
+const THICKNESS_KW_AFTER = '(?:MDF|MDP|de\\s+MDF|de\\s+MDP|de\\s+espesor|de\\s+espessura|de\\s+grosor|de\\s+grosura|thick)'
+// Calificativos «de virtud» que la prosa ata al espesor pedido («MDF reforçado de 30 mm»): al corregir el número
+// se quitan, porque afirmarían una virtud del valor que ya no se fabrica. Hasta 2 palabras entre la palabra clave y «de N mm».
+const THICKNESS_VIRTUE = '(?:refor[cç]ad[oa]s?|reforzad[oa]s?|reinforced|especiales?|special|extra|grosso|gruesos?|thick|robust[oa]s?|total|final|nominal)'
 
 /** Reemplaza el espesor PEDIDO por el final sólo donde el texto lo usa como espesor (no otras medidas). */
 function replaceRequestedThickness(text, requested, final) {
   if (requested === final) return text
   const num = `(?<![\\d.,])${requested}(?![\\d]|[.,]\\d)`
+  // «MDF reforçado de 30 mm» → «MDF de 25 mm»; «espesor total de 30 mm» → «espesor de 25 mm»
+  const virtue = new RegExp(`(\\b${THICKNESS_KW})(?:\\s+${THICKNESS_VIRTUE}){1,2}(\\s*(?:de|of|:|=)\\s*)${num}`, 'gi')
   const before = new RegExp(`(\\b${THICKNESS_KW}\\s*(?:de|of|:|=)?\\s*)${num}`, 'gi')
   const after = new RegExp(`${num}(\\s*mm)?(\\s+${THICKNESS_KW_AFTER}\\b)`, 'gi')
-  return text.replace(before, `$1${final}`).replace(after, `${final}$1$2`)
+  return text
+    .replace(virtue, `$1$2${final}`)
+    .replace(before, `$1${final}`)
+    .replace(after, `${final}$1$2`)
+}
+
+// Cláusula subordinada que presenta el espesor pedido como virtud especial («Como você especificou essa espessura
+// especial, …»). No lleva número, así que no se puede «corregir»: se neutraliza quitando sólo la cláusula.
+const SPECIAL_CLAUSE = new RegExp(
+  '(^|[.!?]\\s+|\\n)' +
+  '(?:como|since|as|porque|ya\\s+que|dado\\s+que|visto\\s+que|j[aá]\\s+que)\\s+' +
+  '(?:voc[eê]|usted|t[uú]|you)?\\s*' +
+  '(?:especificou|especificaste|especific[oó]|pediu|pediste|pidi[oó]|solicitou|solicitaste|specified|requested|asked\\s+for)\\s+' +
+  '(?:essa|esa|ese|esta|esse|este|aquela|that|this|the)\\s+' +
+  '(?:espessura|espesor|thickness|grosor)(?:\\s+(?:especial|special|reforçada|reforzada|reinforced|extra|grossa|gruesa|thick))?\\s*,\\s*',
+  'gi'
+)
+// Si la cláusula no está seguida de nada que conservar, no se toca (queda para la regla general).
+function neutraliseSpecialClause(text) {
+  return text.replace(SPECIAL_CLAUSE, (_, lead, off, whole) => {
+    const rest = whole.slice(off + _.length)
+    return /^[a-zà-ÿ]/i.test(rest) ? lead + '\u0001' : _
+  }).replace(/\u0001([a-zà-ÿ])/g, (_, c) => c.toUpperCase())
 }
 
 /**
@@ -134,7 +161,7 @@ function reconcileThicknessInReply(text, specAdjustments, finalThickness, lang =
   const final = Number.isFinite(finalThickness) ? finalThickness : adj.params.applied
   const phrase = thicknessAdjustmentPhrase(adj, lang, final)
   if (text.includes(phrase)) return text
-  const body = replaceRequestedThickness(text, adj.params.requested, final).trim()
+  const body = neutraliseSpecialClause(replaceRequestedThickness(text, adj.params.requested, final)).trim()
   return body ? `${body}\n\n${phrase}` : phrase
 }
 
