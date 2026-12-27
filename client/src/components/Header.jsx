@@ -448,7 +448,7 @@ export default function Header({ modules, designTotals = null, serverOnline = tr
         {/* Layout de tres grupos con espacio reservado (sin posicionamiento absoluto):
             izquierda = marca · centro = estado del proyecto (módulos/total) · derecha = conexión, unidades, galería, idioma, usuario.
             <lg el centro baja a una segunda línea; nunca se superpone. */}
-        <div className="max-w-screen-2xl mx-auto px-3 sm:px-6 py-2 min-h-[3.75rem] flex flex-wrap lg:flex-nowrap items-center gap-x-3 gap-y-2 lg:gap-x-4">
+        <div className="max-w-screen-2xl desktop:max-w-none mx-auto px-3 sm:px-6 py-2 min-h-[3.75rem] flex flex-wrap lg:flex-nowrap items-center gap-x-3 gap-y-2 lg:gap-x-4">
 
           {/* Izquierda: marca */}
           <div data-testid="hdr-left" className="order-1 flex items-center gap-3 shrink-0">

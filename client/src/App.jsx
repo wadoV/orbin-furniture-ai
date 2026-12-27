@@ -1245,9 +1245,9 @@ export default function App() {
             1366 px reporta ~1093 px CSS → la app caía al modo alternante "Ver 3D / Panel".
             Desde lg: alto acotado bajo el Header (3.75rem), sin scroll global, y cada
             columna con scroll interno propio. */}
-        <main className="max-w-screen-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6 pb-24 lg:py-4 lg:pb-4 lg:h-[calc(100vh-3.75rem)] lg:overflow-hidden lg:flex lg:flex-col">
+        <main className="max-w-screen-2xl desktop:max-w-none mx-auto px-3 sm:px-4 py-4 sm:py-6 pb-24 tablet:py-4 tablet:pb-4 tablet:h-[calc(100dvh-var(--hdr-h,3.75rem))] tablet:overflow-hidden tablet:flex tablet:flex-col">
           {/* Mobile view toggle */}
-          <div className="lg:hidden flex items-center justify-between mb-3">
+          <div className="desktop:hidden flex items-center justify-between mb-3">
             <span className="text-[10px] font-black text-muted uppercase tracking-widest flex items-center gap-2">
               {mobileView === 'panel' ? <><PanelLeft size={13} className="text-primary" /> Panel</> : <><Eye size={13} className="text-primary" /> Visor 3D</>}
             </span>
@@ -1256,8 +1256,9 @@ export default function App() {
               {mobileView === 'panel' ? <><Eye size={11} /> Ver 3D</> : <><PanelLeft size={11} /> Panel</>}
             </button>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)] gap-4 xl:gap-6 lg:flex-1 lg:min-h-0">
-            <aside className={`space-y-4 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1 pb-4 scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === "viewer" ? "hidden lg:block" : "block"}`}>
+          <div className="grid grid-cols-1 desktop:grid-cols-[400px_minmax(0,1fr)] gap-4 desktop:gap-6 tablet:flex-1 tablet:min-h-0">
+            {/* Panel de trabajo: móvil = vista conmutada · tablet = cajón superpuesto (se conmuta con el botón) · desktop = columna fija ~400 px */}
+            <aside aria-label="Panel de trabajo" className={`flex-col gap-4 pb-4 scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent tablet:fixed tablet:left-0 tablet:top-[var(--hdr-h,3.75rem)] tablet:bottom-0 tablet:w-[380px] tablet:max-w-[85vw] tablet:z-40 tablet:bg-[#0D0D0D] tablet:border-r tablet:border-white/10 tablet:px-4 tablet:pt-4 tablet:shadow-2xl tablet:overflow-y-auto desktop:static desktop:w-auto desktop:max-w-none desktop:z-auto desktop:bg-transparent desktop:border-0 desktop:px-0 desktop:pt-0 desktop:shadow-none desktop:h-full desktop:min-h-0 desktop:overscroll-contain desktop:pr-1 ${mobileView === "viewer" ? "hidden desktop:flex" : "flex"}`}>
               <div className="flex items-center justify-between border-b border-white/5 pb-3">
                 <h1 className="text-xl font-black text-white leading-tight">
                   {(t('title') || '').split('—')[0]}<br />
@@ -1326,7 +1327,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div id={'panel-' + activeTab}>
+              <div id={'panel-' + activeTab} className={activeTab === 'projects' ? 'order-last' : undefined}>
                 {activeTab === 'params' && (
                   <>
                     {/* ★ FIX [presets-silenciosos] 2026-07-19: con el server caído, el clic en un
@@ -1414,13 +1415,14 @@ export default function App() {
               />
             </aside>
 
-            <div className={`space-y-4 xl:space-y-6 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === 'panel' ? 'hidden lg:block' : 'block'}`}>
+            <div className={`space-y-4 desktop:space-y-6 tablet:h-full tablet:min-h-0 tablet:overflow-y-auto tablet:overscroll-contain scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === 'panel' ? 'hidden tablet:block' : 'block'}`}>
               {/* ★ FIX 2026-10-09 (piloto): era `h-full` dentro de una columna de grid estirada →
                   la tarjeta heredaba el alto de TODA la columna (visor + despiece ≈ 2800 px) y la
                   cámara centraba el mueble fuera de la pantalla. Alto acotado al viewport. */}
               {/* lg+: el visor ocupa TODO el alto de la columna derecha (el despiece queda
                   debajo, con el scroll propio de la columna). Móvil: alto de viewport. */}
-              <div className="relative w-full h-[calc(100vh-7rem)] max-h-[900px] lg:h-full lg:max-h-none min-h-[500px] flex-1 overflow-hidden card p-0 border-primary/10 shadow-2xl shadow-primary/5" style={{ minHeight: 'clamp(500px, 50vw, 600px)' }}>
+              {/* Alto del visor = alto de ventana − header − franja que deja asomar el panel de resultados (sin mínimo fijo de 600 px) */}
+              <div data-testid="viewer-card" className="relative w-full h-[calc(100dvh-7rem)] max-h-[900px] min-h-[420px] tablet:h-[calc(100dvh-var(--hdr-h,3.75rem)-8.5rem)] tablet:max-h-none tablet:min-h-[360px] overflow-hidden card p-0 border-primary/10 shadow-2xl shadow-primary/5">
                 {/* ★ 2026-12-27 (Tarea 3): la propuesta del chat se ve como fantasma, FUERA del diseño. */}
                 {isUnconfirmedProposal(volatileOverlay, modules) && (
                   <div role="status" data-testid="unconfirmed-proposal-badge" className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 text-sky-300 text-[10px] font-black uppercase tracking-widest backdrop-blur-sm">

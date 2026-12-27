@@ -1,7 +1,19 @@
+import { BREAKPOINTS } from './src/config/breakpoints.js'
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
+    // Mismas utilidades por defecto (sm/md/lg/xl/2xl) + alias semánticos tablet/desktop desde breakpoints.js
+    screens: {
+      sm: '640px',
+      md: '768px',
+      tablet: BREAKPOINTS.tablet + 'px',
+      lg: '1024px',
+      xl: '1280px',
+      desktop: BREAKPOINTS.desktop + 'px',
+      '2xl': '1536px',
+    },
     extend: {
       colors: {
         // Escala de superficies (de más oscura a más clara): 1 = DEFAULT #1A1A1A · 2 #212121 · 3 #2A2A2A · 4 #333333 (hover/relieve sobre 3)

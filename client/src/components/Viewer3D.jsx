@@ -2717,8 +2717,10 @@ export default function Viewer3D({
   }, [arModelUrl])
 
   return (
-    <div className="orbin-viewer-root relative w-full h-full group select-none overflow-hidden" style={{ minHeight: 'clamp(260px, 45vw, 600px)' }}>
-      <canvas ref={mountRef} className="absolute inset-0 w-full h-full block" style={{ minHeight: 'clamp(260px, 45vw, 600px)' }} />
+    <div className="orbin-viewer-root relative w-full h-full group select-none overflow-hidden" style={{ minHeight: '260px' }}>
+      {/* Franja superior reservada (4.5 rem) para la barra de vistas/acciones: el lienzo 3D empieza debajo,
+          así la píldora de vistas nunca tapa la cota superior. */}
+      <canvas ref={mountRef} className="absolute inset-x-0 bottom-0 top-[4.5rem] w-full block" style={{ height: 'calc(100% - 4.5rem)' }} />
 
       {/* ★ PROTECTED: Drag-to-move indicator */}
       {isDragMoving && (
@@ -2731,6 +2733,7 @@ export default function Viewer3D({
 
       {/* Box selection overlay */}
       {isDragging && selectionBox && (
+        <div className="absolute inset-x-0 bottom-0 top-[4.5rem] pointer-events-none z-30">
         <div
           className="absolute border-2 border-primary bg-primary/10 pointer-events-none z-30"
           style={{
@@ -2740,6 +2743,7 @@ export default function Viewer3D({
             height: Math.abs(selectionBox.start.y - selectionBox.end.y),
           }}
         />
+        </div>
       )}
 
       {/* Loading */}
@@ -2760,7 +2764,7 @@ export default function Viewer3D({
 
       {/* Hover tooltip */}
       {hoveredInfo && (
-        <div className="absolute top-4 left-4 bg-surface/90 backdrop-blur-xl border border-border/50 p-4 rounded-2xl pointer-events-none shadow-2xl z-10">
+        <div data-testid="piece-card" className="absolute bottom-[5.5rem] desktop:bottom-4 left-4 max-w-[15rem] bg-surface/95 backdrop-blur-xl border border-border/50 p-4 rounded-2xl pointer-events-none shadow-2xl z-40">
           <div className="flex items-center gap-2 mb-1">
             <div className={`w-2 h-2 rounded-full ${pieceSet.size > 0 ? 'bg-primary animate-pulse' : 'bg-subtle'}`} />
             <span className="text-[10px] font-bold text-muted uppercase tracking-wider">
@@ -2895,7 +2899,7 @@ export default function Viewer3D({
       </div>
 
       {/* ─── PROFESSIONAL CAD TOOLBAR (SketchUp style - Always Visible) ─── */}
-      <div className="absolute top-1/2 -translate-y-1/2 left-4 flex flex-col gap-3 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20">
+      <div data-testid="left-rail" className="absolute top-[4.75rem] left-4 max-h-[calc(100%-19rem)] desktop:max-h-[calc(100%-13.5rem)] flex flex-col flex-wrap content-start gap-3 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20">
         {/* Selection Mode */}
         <button
           onClick={() => { setOrbitMode(false); setRulerMode(false); }}
