@@ -21,3 +21,14 @@ export const AEREO_MOUNT = {
   MIN: 400,
   MAX: 2400,
 }
+
+// Espejo explícito de `server/src/engine/constants.js` → STRUCTURAL_LIMITS (solo los umbrales
+// que usan los avisos de dimensiones del formulario). Si cambiás uno, cambialo también en el servidor.
+export const STRUCTURAL_LIMITS = {
+  MAX_SHELF_SPAN: 900,      // vano libre máximo sin apoyo central (mm)
+  MAX_MODULE_HEIGHT: 2600,  // alto máximo recomendado de módulo (mm)
+}
+
+// Política de los avisos de dimensiones. false = SOLO AVISO: el botón de generar nunca se
+// deshabilita por ellos. Pasar a true solo con decisión de producto de los socios.
+export const DIMENSION_WARNINGS_BLOCK = false

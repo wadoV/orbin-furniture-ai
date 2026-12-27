@@ -4,7 +4,8 @@ import { usePreferences } from '../context/PreferencesContext.jsx'
 import { useUser } from '../context/UserContext.jsx'
 import { MATERIALS_DB } from '../data/materials.js'
 import { trackEvent, EVENTS } from '../lib/analytics.js'
-import { AEREO_MOUNT } from '../engine/domainConstants.js'
+import { AEREO_MOUNT, DIMENSION_WARNINGS_BLOCK } from '../engine/domainConstants.js'
+import { getDimensionWarnings, WARNING_CODES } from '../engine/dimensionWarnings.js'
 import { api } from '../api/client.js'
 
 // ─── FIELD ────────────────────────────────────────────────────────────────────
@@ -436,6 +437,15 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
     }, 350)
     return () => { cancelled = true; clearTimeout(timer) }
   }, [preflightKey])
+  // ★ 2026-12-27 — avisos de vano/alto (SOLO AVISO). Cálculo puro: se recalcula con cada cambio de
+  //   medidas, divisores o tipo, sin red. Los divisores ocultos (desk, regrueso) no cuentan.
+  const dimWarnings = isPanel ? [] : getDimensionWarnings(params, { hasDividers: !isDesk && !isRegrueso })
+  const warnSpan = dimWarnings.find(w => w.code === WARNING_CODES.SPAN)
+  const warnHeight = dimWarnings.find(w => w.code === WARNING_CODES.HEIGHT)
+  const dimWarnText = (w) => t(w.code === WARNING_CODES.SPAN ? 'dim_warn_span' : 'dim_warn_height')
+    .replace('{v}', String(w.value)).replace('{l}', String(w.limit))
+  // Con DIMENSION_WARNINGS_BLOCK=false (política actual) esto es siempre false: nunca bloquea.
+  const blocksByWarnings = DIMENSION_WARNINGS_BLOCK && dimWarnings.length > 0
   const handleModuleTypeChange = useCallback((name, val) => {
     if (val === 'base_regrueso') {
       const patch = {
@@ -952,6 +962,16 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 ⚠ {t('width_too_small')}
               </p>
             )}
+            {warnSpan && (
+              <p data-testid="warn-span" role="status" className="px-3 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-[11px] leading-snug text-amber-300">
+                {dimWarnText(warnSpan)}
+              </p>
+            )}
+            {warnHeight && (
+              <p data-testid="warn-height" role="status" className="px-3 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-[11px] leading-snug text-amber-300">
+                {dimWarnText(warnHeight)}
+              </p>
+            )}
           </fieldset>
 
           {/* ── Interior & Dividers ───────────────────────────────────────── */}
@@ -1181,6 +1201,16 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
         </div>
       )}
 
+      {/* ★ 2026-12-27 — resumen de avisos justo antes de «Adicionar módulo». Solo aviso. */}
+      {dimWarnings.length > 0 && (
+        <div data-testid="dimension-warnings-summary" role="status" className="mb-4 px-3 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10">
+          <p className="text-[10px] font-black uppercase tracking-widest text-amber-300 mb-1">{t('dim_warn_summary')}</p>
+          <ul className="space-y-1 text-[11px] leading-snug text-amber-300">
+            {dimWarnings.map(w => <li key={w.code}>{dimWarnText(w)}</li>)}
+          </ul>
+        </div>
+      )}
+
       {/* ── Actions ──────────────────────────────────────────────────────── */}
       <div className="flex gap-3 pt-6 border-t border-white/5">
         <button
@@ -1192,7 +1222,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
         </button>
         <button
           onClick={handleSubmit}
-          disabled={loading || !!disabledReason || (mode === 'nl' && !nlText.trim()) || editMode}
+          disabled={loading || !!disabledReason || (mode === 'nl' && !nlText.trim()) || editMode || blocksByWarnings}
           title={disabledReason || undefined}
           className="btn-primary flex-1 flex items-center justify-center gap-3 text-xs font-black uppercase tracking-[0.2em] h-14 shadow-2xl shadow-primary/20 hover:shadow-primary/40 transition-all active:scale-[0.98]"
           aria-busy={loading}
