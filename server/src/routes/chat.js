@@ -11,6 +11,7 @@ const { buildOrbinChatPrompt } = require('../ai/systemPrompts')
 const { generateProject } = require('../engine/closetEngine')
 const { validateDesign } = require('../engine/validator')
 const { detectConfirmation, buildPreviewMessage } = require('./hitlPreview')
+const { reconcileReplyWithDesign } = require('../ai/replyReconciler')
 const { TTLStore } = require('./ttlStore')
 const { requireAuth } = require('../middleware/auth')
 const { checkPlanLimit } = require('../middleware/planLimits')
@@ -264,6 +265,7 @@ router.post('/design', checkPlanLimit('chat.design', { when: consumesAI }), asyn
 
         const preview = buildPreviewMessage({
           params: safeParams, validation, specAdjustments: mergedAdjustments, lang: validContext.lang,
+          design: probe,   // ★ 2026-12-27: componentes desde el despiece FINAL, no desde el pedido
         })
 
         if (preview.viable && sessionId) pendingProposals.set(sessionId, safeParams)
@@ -300,6 +302,16 @@ router.post('/design', checkPlanLimit('chat.design', { when: consumesAI }), asyn
           response.design.specAdjustments = [...nlpAdjustments, ...(response.design.specAdjustments || [])]
           response.design.hasSpecAdjustments = response.design.specAdjustments.length > 0
           response.specAdjustments = response.design.specAdjustments
+          // ★ 2026-12-27 — el texto de la IA sólo puede afirmar lo que el despiece contiene:
+          //   si el motor descartó la repisa, se quita la promesa y se dice «sin repisa: …».
+          const reconciled = reconcileReplyWithDesign(response.reply, response.design, validContext.lang)
+          if (reconciled !== response.reply) {
+            response.reply = reconciled
+            if (sessionId) {   // el historial no puede conservar la promesa que se corrigió
+              const h = sessions.get(sessionId)
+              if (Array.isArray(h) && h.length && h[h.length - 1].role === 'assistant') h[h.length - 1] = { role: 'assistant', content: reconciled }
+            }
+          }
           // ★ FIX 2026-07-23 (Galería): el chat no adjuntaba `validation`, así que el
           //   guard fail-closed de la Biblioteca Verificada bloqueaba SIEMPRE el guardado
           //   ("validation_missing"). Se corre el validador y se adjunta, igual que

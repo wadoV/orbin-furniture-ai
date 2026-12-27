@@ -162,10 +162,16 @@ const ADJUSTMENT_TEMPLATES = {
     'A peça {pieceId} não admite {type}: {errors}',
     'Piece {pieceId} cannot take {type}: {errors}'
   ],
-  SHELVES_OMITTED_DRAWERS_FILL: [
-    'Las gavetas ocupan todo el frente: se omitieron {requested} estante(s) y el separador (no hay vano).',
-    'As gavetas ocupam toda a frente: {requested} prateleira(s) e o separador foram omitidos (não há vão).',
-    'Drawers fill the whole front: {requested} shelf(ves) and the separator were omitted (no bay available).'
+  // ★ 2026-12-27 — reemplaza a SHELVES_OMITTED_DRAWERS_FILL (info). Warning visible + frase explícita.
+  SHELF_DROPPED_DRAWERS_FULL: [
+    'Sin repisa: los {drawers} cajones ocupan toda la altura. Se omitieron {requested} repisa(s) y el separador (no hay vano).',
+    'Sem prateleira: as {drawers} gavetas ocupam toda a altura. {requested} prateleira(s) e o separador foram omitidos (não há vão).',
+    'No shelf: the {drawers} drawers fill the full height. {requested} shelf(ves) and the separator were omitted (no bay available).'
+  ],
+  SHELF_DROPPED_DRAWERS_FULL_ONE: [
+    'Sin repisa: el cajón ocupa toda la altura. Se omitieron {requested} repisa(s) y el separador (no hay vano).',
+    'Sem prateleira: a gaveta ocupa toda a altura. {requested} prateleira(s) e o separador foram omitidos (não há vão).',
+    'No shelf: the drawer fills the full height. {requested} shelf(ves) and the separator were omitted (no bay available).'
   ],
   DRAWER_BOX_CLAMPED_TIE_RAIL: [
     'Gaveta {drawer}: la caja se redujo de {requested} a {applied} mm para no chocar con el travesaño de {tieH} mm.',
@@ -216,6 +222,8 @@ export function localizeAdjustment(adj, lang) {
     templateKey = 'ASSUMED_DEFAULT_DOORS'
   } else if (code === 'DRAWER_COUNT_REDUCED' && p.drawerZone !== undefined) {
     templateKey = 'DRAWER_COUNT_REDUCED_DESK'
+  } else if (code === 'SHELF_DROPPED_DRAWERS_FULL' && Number(p.drawers) === 1) {
+    templateKey = 'SHELF_DROPPED_DRAWERS_FULL_ONE'
   } else if (code === 'DRAWER_BOX_CLAMPED_TIE_RAIL' && p.belowMin === true) {
     templateKey = 'DRAWER_BOX_CLAMPED_TIE_RAIL_LOW'
   }

@@ -14,6 +14,8 @@
  *   es el echo del cliente.
  */
 
+const { shelfDroppedPhrase, findShelfDropped } = require('../ai/replyReconciler')
+
 // Señales de confirmación explícita por NLP (fallback; el flag action:'confirm'
 // del cliente es la fuente primaria y determinista).
 const CONFIRM_WORDS = [
@@ -104,10 +106,13 @@ function componentList(p, t) {
  * @param {object} args.params        params normalizados que se van a fabricar
  * @param {object} args.validation    salida de validateDesign(design)
  * @param {Array}  args.specAdjustments  supuestos de la capa NLP + motor
+ * @param {object} [args.design]      despiece FINAL (generateProject). Si viene, los componentes
+ *                                    se listan desde él y no desde el pedido (2026-12-27): una
+ *                                    repisa descartada NO puede figurar como componente.
  * @param {string} args.lang
  * @returns {{ text: string, viable: boolean }}
  */
-function buildPreviewMessage({ params, validation, specAdjustments = [], lang }) {
+function buildPreviewMessage({ params, validation, specAdjustments = [], lang, design = null }) {
   const t = T[L(lang)]
   const name = t.moduleName[params.moduleType] || t.moduleName.standard
   const viable = !validation || validation.status !== 'RECHAZADO'
@@ -120,7 +125,14 @@ function buildPreviewMessage({ params, validation, specAdjustments = [], lang })
   const lines = []
   lines.push(`${t.propose} — **${name}**:`)
   lines.push(`• ${t.dims}: ${params.width} × ${params.height} × ${params.depth} mm`)
-  lines.push(`• ${t.comps}: ${componentList(params, t)}`)
+  // ★ 2026-12-27 — componentes desde el despiece final: lo que el motor omitió no se promete.
+  const fin = (design && design.configuration) || null
+  const effective = fin
+    ? { ...params, numShelves: fin.numShelves, numDrawers: fin.numDrawers, numDividers: fin.numDividers }
+    : params
+  lines.push(`• ${t.comps}: ${componentList(effective, t)}`)
+  const droppedShelf = findShelfDropped({ specAdjustments })
+  if (droppedShelf) lines.push(`• ${shelfDroppedPhrase(droppedShelf, lang)}`)
 
   const assumed = specAdjustments.filter(a => a && (a.code === 'ASSUMED_DEFAULT' || a.code === 'NLP_VALUE_CLAMPED'))
   if (assumed.length) {

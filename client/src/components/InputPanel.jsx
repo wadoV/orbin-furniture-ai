@@ -5,12 +5,13 @@ import { useUser } from '../context/UserContext.jsx'
 import { MATERIALS_DB } from '../data/materials.js'
 import { trackEvent, EVENTS } from '../lib/analytics.js'
 import { AEREO_MOUNT } from '../engine/domainConstants.js'
+import { api } from '../api/client.js'
 
 // ─── FIELD ────────────────────────────────────────────────────────────────────
 // Flexible numeric input: allows clearing and re-typing without state locking.
 // Uses a local string state; syncs to model only on blur or valid entry.
 
-const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step = 1, suffix = '' }) => {
+const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step = 1, suffix = '', disabled = false, describedBy = undefined }) => {
   const id = useId()
   const hintId = useId()
   const isFocused = useRef(false)
@@ -80,7 +81,7 @@ const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step =
       </label>
       <input
         id={id}
-        className={"input-field w-full focus-visible:ring-2 focus-visible:ring-primary focus:outline-none" + (notice ? ' ring-1 ring-amber-400/60' : '')}
+        className={"input-field w-full focus-visible:ring-2 focus-visible:ring-primary focus:outline-none" + (notice ? ' ring-1 ring-amber-400/60' : '') + (disabled ? ' opacity-50 cursor-not-allowed' : '')}
         type={type === 'number' ? 'text' : type}
         inputMode={type === 'number' ? 'decimal' : undefined}
         name={name}
@@ -88,7 +89,9 @@ const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step =
         min={min}
         max={max}
         step={step}
-        aria-describedby={notice ? hintId : undefined}
+        aria-describedby={notice ? hintId : describedBy}
+        disabled={disabled}
+        aria-disabled={disabled || undefined}
         onChange={handleChange}
         onFocus={() => { isFocused.current = true; setNotice(null); if (noticeTimer.current) clearTimeout(noticeTimer.current) }}
         onBlur={handleBlur}
@@ -414,6 +417,25 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
   //   espesor en 15mm (el regrueso de 30mm son 2 capas). El usuario sólo elige
   //   el lado del regrueso y, si quiere, ajusta medidas/puertas.
   const isRegrueso = params.moduleType === 'base_regrueso'
+
+  // ★ 2026-12-27 — la repisa no puede desaparecer en silencio. Con cajones + repisas se consulta al
+  //   motor real (POST /design/preflight, debounce) si los cajones dejan vano. Si no hay lugar, el
+  //   campo se deshabilita y el motivo queda visible ANTES de «Adicionar módulo». Si la consulta
+  //   falla no se bloquea nada (el aviso del resumen y la tarjeta ámbar siguen cubriendo el caso).
+  const [shelfBlock, setShelfBlock] = useState(null)
+  const preflightKey = (!isDesk && !isPanel && !isRegrueso && params.numShelves > 0 && params.numDrawers > 0)
+    ? JSON.stringify(params) : null
+  useEffect(() => {
+    if (!preflightKey) { setShelfBlock(null); return undefined }
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const r = await api.preflightDesign(JSON.parse(preflightKey))
+        if (!cancelled) setShelfBlock(r && r.shelfDropped ? r.shelfDropped : null)
+      } catch (e) { if (!cancelled) setShelfBlock(null) }
+    }, 350)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [preflightKey])
   const handleModuleTypeChange = useCallback((name, val) => {
     if (val === 'base_regrueso') {
       const patch = {
@@ -939,10 +961,18 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             <div className="grid grid-cols-2 gap-4">
               {/* ★ F1 2026-07-19: en desk se OCULTAN estantes/divisores (sin sentido en
                   esa topología) — renderizado condicional, el estado no se toca. */}
-              {!isDesk && <FIELD label={t('fixed_shelves')} name="numShelves"  value={params.numShelves}  onChange={setParam} type="number" min={0} max={10} />}
+              {!isDesk && <FIELD label={t('fixed_shelves')} name="numShelves"  value={shelfBlock ? 0 : params.numShelves}  onChange={setParam} type="number" min={0} max={10}
+                  disabled={!!shelfBlock} describedBy={shelfBlock ? 'shelf-blocked-hint' : undefined} />}
               {!isDesk && <FIELD label={t('num_dividers')}  name="numDividers" value={params.numDividers} onChange={setParam} type="number" min={0} max={10} />}
               {!deskNoPedestal && <FIELD label={t('drawers')}        name="numDrawers"  value={params.numDrawers}  onChange={setParam} type="number" min={0} max={10} />}
             </div>
+
+            {shelfBlock && (
+              <p id="shelf-blocked-hint" role="status" aria-live="polite" data-testid="shelf-blocked-hint"
+                className="px-3 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-[11px] leading-snug text-amber-300">
+                ⚠ {t('shelf_blocked_drawers_full').replace('{n}', String(shelfBlock.drawers))}
+              </p>
+            )}
 
             {params.numDividers > 0 && (
               <div className="px-3 py-2 bg-primary/5 rounded-xl border border-primary/10 animate-in zoom-in-95 duration-200">

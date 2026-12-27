@@ -1283,10 +1283,15 @@ function generateFurniture(params) {
   const shelvesToBuild = drawersFillFront ? 0 : numShelves
   if (drawersFillFront && numShelves > 0) {
     cfg.numShelves = 0
+    // ★ 2026-12-27 (la repisa no puede desaparecer en silencio): código propio y severidad 'warning'
+    //   (tarjeta ámbar visible). Antes: 'SHELVES_OMITTED_DRAWERS_FILL' en 'info' (celeste, perdido en
+    //   el resumen) y ni la propuesta de la IA ni Gemini lo reflejaban. 'critical' queda descartado:
+    //   bloquearía «Guardar» por un descarte que el motor ya resolvió de forma segura. SOLO
+    //   comunicación y registro: la geometría no cambia.
     cfg.specAdjustments = [...(cfg.specAdjustments || []), {
-      code: 'SHELVES_OMITTED_DRAWERS_FILL', severity: 'info', field: 'numShelves',
-      requested: numShelves, applied: 0, params: { requested: numShelves },
-      message: `Las gavetas ocupan todo el frente: se omitieron ${numShelves} estante(s) y el separador (no hay vano).`
+      code: 'SHELF_DROPPED_DRAWERS_FULL', severity: 'warning', field: 'numShelves',
+      requested: numShelves, applied: 0, params: { requested: numShelves, drawers: numDrawers },
+      message: `Sin repisa: ${numDrawers === 1 ? 'el cajón ocupa' : 'los ' + numDrawers + ' cajones ocupan'} toda la altura. Se omitieron ${numShelves} repisa(s) y el separador (no hay vano).`
     }]
   }
   const shelfSpacing = shelvesToBuild > 0 ? Math.floor(shelfZoneH / (shelvesToBuild + 1)) : 0

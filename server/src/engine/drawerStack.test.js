@@ -107,7 +107,7 @@ describe('Base + tampo + gavetas al tope con numShelves por defecto (2)', () => 
     assert.equal(d.configuration.numShelves, 0)
   })
   it('lo registra como ajuste (transparencia)', () => {
-    assert.ok(d.specAdjustments.some(a => a.code === 'SHELVES_OMITTED_DRAWERS_FILL'))
+    assert.ok(d.specAdjustments.some(a => a.code === 'SHELF_DROPPED_DRAWERS_FULL'))
   })
 })
 

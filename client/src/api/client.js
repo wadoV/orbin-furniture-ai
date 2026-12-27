@@ -86,6 +86,8 @@ export const api = {
   // Design engine
   generateDesign: (payload)  => request('POST', '/design/generate', payload),
   parseNL:        (text)     => request('POST', '/design/parse', { text }),
+  // ★ 2026-12-27 — aviso en vivo del formulario: ¿los cajones dejan lugar a la repisa pedida?
+  preflightDesign: (params)  => request('POST', '/design/preflight', { params }),
   getDefaults:    ()         => request('GET',  '/design/defaults'),
   health:         ()         => request('GET',  '/health'),
 

@@ -7,6 +7,7 @@
 const express = require('express')
 const router  = express.Router()
 const { generateProject } = require('../engine/closetEngine')
+const { preflightShelves } = require('../engine/shelfPreflight')
 const { parseDesignIntent, chatDesign } = require('../ai/aiOrchestrator')
 const { parseNaturalLanguage } = require('../engine/nlParser')
 const { validateDesign } = require('../engine/validator')
@@ -193,6 +194,14 @@ router.post('/parse', requireAuth, (req, res) => {
   if (!text) return res.status(400).json({ success: false, error: 'El campo "text" es obligatorio.' })
   const result = parseNaturalLanguage(text)
   res.json({ success: true, ...result })
+})
+
+// ─── POST /api/design/preflight ──────────────────────────────────────────────
+// ★ 2026-12-27 — aviso en vivo del formulario ANTES de «Adicionar módulo». Sólo calcula (motor
+//   determinista, sin IA ni consumo de plan). Devuelve { shelfDropped: {requested, drawers}|null }.
+router.post('/preflight', requireAuth, (req, res) => {
+  const params = req.body && typeof req.body === 'object' ? req.body.params : null
+  res.json({ success: true, shelfDropped: preflightShelves(params) })
 })
 
 // ─── GET /api/design/defaults ────────────────────────────────────────────────
