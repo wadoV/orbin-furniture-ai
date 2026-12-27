@@ -293,6 +293,7 @@ export const translations = {
 
     // ── ResultPanel & ValidationReport ──────────────────────────────────────
     design_summary:           'Resumo do Design',
+    design_total_quote:       'Total do design (cotação)',
     cut_list:                 'Lista de Corte',
     d_view:                   'Visualização 3D',
     pieces:                   'peças',
@@ -945,6 +946,7 @@ export const translations = {
 
     // ── ResultPanel & ValidationReport ──────────────────────────────────────
     design_summary:           'Resumen del Diseño',
+    design_total_quote:       'Total del diseño (cotización)',
     cut_list:                 'Lista de Corte',
     d_view:                   'Vista 3D',
     pieces:                   'piezas',
@@ -1597,6 +1599,7 @@ export const translations = {
 
     // ── ResultPanel & ValidationReport ──────────────────────────────────────
     design_summary:           'Design Summary',
+    design_total_quote:       'Design total (quote)',
     cut_list:                 'Cut List',
     d_view:                   '3D View',
     pieces:                   'pieces',

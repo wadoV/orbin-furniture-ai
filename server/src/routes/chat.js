@@ -12,7 +12,7 @@ const { generateProject } = require('../engine/closetEngine')
 const { completeSpec } = require('../engine/specCompletion')
 const { validateDesign } = require('../engine/validator')
 const { detectConfirmation, buildPreviewMessage } = require('./hitlPreview')
-const { reconcileReplyWithDesign, reconcileThicknessInReply } = require('../ai/replyReconciler')
+const { reconcileReplyWithDesign, reconcileThicknessInReply, stripInventedPrices } = require('../ai/replyReconciler')
 const { TTLStore } = require('./ttlStore')
 const { requireAuth } = require('../middleware/auth')
 const { checkPlanLimit } = require('../middleware/planLimits')
@@ -357,6 +357,16 @@ router.post('/design', checkPlanLimit('chat.design', { when: consumesAI }), asyn
     // se marca pending_validation y el cliente NO persiste nada hasta que el usuario
     // confirme. No depende de que el modelo emita el flag por su cuenta.
     if (result.params && typeof result.params === 'object') response.status = 'pending_validation'
+
+    // ★ 2026-12-27 (Tarea 6 · B): la prosa de la IA no puede mostrar un total propio (inventado).
+    const unpriced = stripInventedPrices(response.reply, validContext.lang)
+    if (unpriced !== response.reply) {
+      response.reply = unpriced
+      if (sessionId) {
+        const h = sessions.get(sessionId)
+        if (Array.isArray(h) && h.length && h[h.length - 1].role === 'assistant') h[h.length - 1] = { role: 'assistant', content: unpriced }
+      }
+    }
 
     res.json(response)
   } catch (err) {

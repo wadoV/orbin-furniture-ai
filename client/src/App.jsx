@@ -1,6 +1,6 @@
 // Orbin AI - Main App
 import { DEFAULTS as FORM_DEFAULTS } from './lib/formState.js'
-import { useState, useEffect, Suspense, Component, lazy, useRef, useCallback } from 'react'
+import { useState, useEffect, Suspense, Component, lazy, useRef, useCallback, useMemo } from 'react'
 import Header from './components/Header.jsx'
 import InputPanel from './components/InputPanel.jsx'
 import ResultPanel from './components/ResultPanel.jsx'
@@ -39,6 +39,8 @@ import { DEMO_MODE } from './config/demoMode.js'
 import DEMO_BASE_MODULE from './data/demoBaseModule.js'
 import { nextRotation, normalizeRotation } from './lib/dimensionLayout.js'
 import { getConfirmedView, isUnconfirmedProposal } from './lib/proposalView.js'
+import { computeDesignTotals } from './lib/designTotals.js'
+import { arePricesSettled } from './engine/PricingEngine.js'
 import { buildWorkshopModules } from './data/workshopTemplates.js'
 
 // ── Plan Upgrade Banner ────────────────────────────────────────────────────────
@@ -240,6 +242,14 @@ export default function App() {
   // BLOQUE 2 (HITL): módulo propuesto en espera de validación.
   // null = sin propuesta. NO es estado firme, NO se persiste en Supabase.
   const [volatileOverlay, setVolatileOverlay] = useState(null)
+  // ★ 2026-12-27 (Tarea 6 · B): la cotización espera a que la tabla de precios se resuelva (una vez).
+  const [pricesTick, setPricesTick] = useState(() => (arePricesSettled() ? 1 : 0))
+  useEffect(() => {
+    if (arePricesSettled()) { setPricesTick(t => t || 1); return }
+    const onSettled = () => setPricesTick(t => t + 1)
+    window.addEventListener('live-prices-settled', onSettled)
+    return () => window.removeEventListener('live-prices-settled', onSettled)
+  }, [])
   const [chatLoading, setChatLoading] = useState(false)
   const [lastPrompt, setLastPrompt] = useState('')
   const [aiStatus, setAiStatus] = useState('')
@@ -1109,6 +1119,12 @@ export default function App() {
   //   del diseño: el despiece/totales salen sólo de lo CONFIRMADO (módulos). La propuesta se ve únicamente
   //   como fantasma aparte en el visor, rotulado «propuesta no confirmada» (ver lib/proposalView.js).
   const { shownResult } = getConfirmedView({ modules, selectedModuleId })
+  // ★ 2026-12-27 (Tarea 6 · B): UN total del diseño, calculado UNA vez desde la cotización sobre lo
+  //   confirmado; encabezado y Resumo leen este mismo objeto (antes cada vista recalculaba/animaba).
+  const designTotals = useMemo(
+    () => (pricesTick > 0 ? computeDesignTotals(modules) : null),
+    [modules, pricesTick]
+  )
 
   if (showWelcome) {
     return (
@@ -1197,6 +1213,7 @@ export default function App() {
         {/* Header containing inline pricing dropdown */}
         <Header
           modules={modules}
+          designTotals={designTotals}
           serverOnline={serverOnline}
           connection={connection}
           onOpenGallery={() => setGalleryOpen(true)}
@@ -1461,6 +1478,7 @@ export default function App() {
                   )}
                   <ResultPanel
                     design={shownResult}
+                    designTotals={designTotals}
                     selectedPieceIds={selectedPieceIds}
                     onSelectPieces={setSelectedPieceIds}
                     onDeleteModule={handleDeleteModule}

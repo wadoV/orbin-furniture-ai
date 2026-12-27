@@ -173,7 +173,25 @@ function reconcileReplyWithDesign(text, design, lang = 'ES') {
   return reconcileThicknessInReply(afterShelf, design.specAdjustments, final, lang)
 }
 
+// ★ 2026-12-27 (Tarea 6 · B) — UN SOLO TOTAL. El servidor no tiene tabla de precios: cualquier monto en la
+//   prosa de la IA («R$ 3.190,00») es inventado y contradice la cotización única del cliente (encabezado).
+//   Se quitan las oraciones con montos y se remite al total del encabezado. Idempotente.
+const MONEY = /(?:R\$|US\$|USD|BRL|€|\$)\s?\d|\d[\d.,]*\s?(?:reais|reales|d[óo]lares|dollars|USD|BRL)\b/i
+const PRICE_NOTE = {
+  ES: 'El precio no lo calcula el chat: el total único del diseño está en el encabezado (cotización).',
+  PT: 'O preço não é calculado pelo chat: o total único do design está no cabeçalho (cotação).',
+  EN: 'The chat does not price designs: the single design total is in the header (quote).',
+}
+function stripInventedPrices(text, lang = 'ES') {
+  if (typeof text !== 'string' || !MONEY.test(text)) return text
+  const note = PRICE_NOTE[lang] || PRICE_NOTE.ES
+  const kept = text.split(/(?<=[.!?\n])\s+/).filter(sentence => !MONEY.test(sentence)).join(' ').trim()
+  if (kept.includes(note)) return kept
+  return kept ? `${kept}\n\n${note}` : note
+}
+
 module.exports = {
+  stripInventedPrices,
   reconcileReplyWithDesign, shelfDroppedPhrase, findShelfDropped, SHELF_DROPPED_CODE: CODE,
   reconcileThicknessInReply, thicknessAdjustmentPhrase, findThicknessAdjustment, THICKNESS_REASONS,
 }

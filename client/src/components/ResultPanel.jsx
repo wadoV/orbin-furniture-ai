@@ -8,6 +8,7 @@ import { calculateCostEstimation } from '../data/materials.js'
 import { GALLERY_CATEGORIES, suggestCategory } from '../data/galleryCategories.js'
 import { localizeAdjustment } from '../engine/adjustmentMessages.js'
 import { localizeApiError } from '../engine/apiErrors.js'
+import { countPieces } from '../lib/pieceCount.js'
 import { plateOverflow, plateOverflowLabel, plateOverflowTitle } from '../engine/plateFit.js'
 // ★ 2026-10-10: guard de viabilidad extraído a módulo compartido (SSOT cliente).
 //   Lo usan ResultPanel (este botón) y el botón "Guardar en Galería" del visor 3D.
@@ -226,7 +227,7 @@ const TAB_ITEMS = [
 ]
 
 // ─── Main ResultPanel ───────────────────────────────────────────────────────
-export default function ResultPanel({ design, onSave, loadingSave, onDeleteModule, onDeletePiece, selectedPieceIds, onSelectPieces, onDownloadJson }) {
+export default function ResultPanel({ design, designTotals = null, onSave, loadingSave, onDeleteModule, onDeletePiece, selectedPieceIds, onSelectPieces, onDownloadJson }) {
   const { lang, unit, format, t, convert, setClipboardModule } = usePreferences()
   const [activeTab, setActiveTab] = useState('summary')
 
@@ -366,7 +367,7 @@ export default function ResultPanel({ design, onSave, loadingSave, onDeleteModul
               <FileText size={16} className="text-primary" />
               <h4 className="text-[10px] font-black text-white uppercase tracking-[0.2em]">{t('cut_list')}</h4>
               <span className="text-[9px] font-black text-muted uppercase tracking-widest bg-surface-3/50 px-2 py-0.5 rounded-full border border-white/5">
-                {pieces.length} {t('pieces')}
+                {countPieces(design)} {t('pieces')}
               </span>
             </div>
             <div className="overflow-x-auto -mx-1 px-1">
@@ -465,7 +466,16 @@ export default function ResultPanel({ design, onSave, loadingSave, onDeleteModul
       )}
 
       {activeTab === 'cost' && (
-        <CostEstimationPanel design={design} t={t} />
+        <>
+          {/* ★ 2026-12-27 (Tarea 6 · B): el TOTAL del diseño es el mismo valor del encabezado (lib/designTotals). */}
+          <div data-testid="resumo-design-total" className="p-4 bg-surface-3/40 rounded-2xl border border-amber-500/30 flex items-center justify-between">
+            <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">{t('design_total_quote') || 'Total do design (cotação)'}</span>
+            <span className="text-sm font-mono font-black text-white tabular-nums">
+              {designTotals ? `$${designTotals.total.toFixed(2)} · ${designTotals.moduleCount} mód · ${designTotals.pieceCount} pç` : 'calculando…'}
+            </span>
+          </div>
+          <CostEstimationPanel design={design} t={t} />
+        </>
       )}
 
       {/* ── Save Button ─────────────────────────────────────────────────── */}

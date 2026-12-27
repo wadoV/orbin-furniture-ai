@@ -13,15 +13,14 @@
  * canónicas se localizan en la capa de presentación (LayerTree.jsx).
  */
 
+import { piecesOf as sharedPiecesOf, countListUnits } from '../lib/pieceCount.js'
+
 export const LAYER_LEVEL = { PROJECT: 1, MODULE: 2, PIECE: 3 }
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
-function piecesOf(mod) {
-  if (Array.isArray(mod?.pieces)) return mod.pieces
-  if (Array.isArray(mod?.cutList)) return mod.cutList // respaldo para payloads sin pieces
-  return []
-}
+// ★ 2026-12-27 (Tarea 6 · B): misma lista y mismo conteo que el Resumo (lib/pieceCount.js).
+const piecesOf = sharedPiecesOf
 
 /**
  * Proyecta `modules[]` a un árbol Proyecto → Capas → Subcapas.
@@ -47,7 +46,7 @@ export function buildLayerTree(modules = [], opts = {}) {
         width: num(cfg.width),
         height: num(cfg.height),
         thickness: num(cfg.thickness),
-        pieceCount: pieces.length,
+        pieceCount: countListUnits(pieces),   // unidades a cortar (antes: filas)
       },
       children: pieces.map((p, j) => ({
         id: p.id || `${moduleId}-P${j + 1}`,
@@ -72,7 +71,7 @@ export function buildLayerTree(modules = [], opts = {}) {
     label: opts.projectLabel || '',
     meta: {
       moduleCount: moduleNodes.length,
-      pieceCount: moduleNodes.reduce((sum, m) => sum + m.children.length, 0),
+      pieceCount: moduleNodes.reduce((sum, m) => sum + m.meta.pieceCount, 0),
     },
     children: moduleNodes,
   }

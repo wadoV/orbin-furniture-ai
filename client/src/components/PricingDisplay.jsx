@@ -11,76 +11,22 @@
  *   currency {string}  - 'USD' | 'BRL' | 'CLP' (default: 'USD')
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react'
-import { calculateQuote, getLatestPriceUpdateDate } from '../engine/PricingEngine.js'
+import { useState, useEffect, useRef } from 'react'
+import { getLatestPriceUpdateDate } from '../engine/PricingEngine.js'
 import { ChevronDown, ChevronUp, DollarSign, Package, Wrench, Layers } from 'lucide-react'
 import { trackEvent, EVENTS } from '../lib/analytics.js'
-
-// ─── HOOK: CountUp animado ────────────────────────────────────────
-/**
- * Anima un número desde el valor anterior al nuevo.
- * Usa requestAnimationFrame para máxima suavidad (60fps).
- *
- * @param {number} target  - Valor destino
- * @param {number} duration - ms de animación (default 600ms)
- */
-function useCountUp(target, duration = 600) {
-  const [display, setDisplay]   = useState(target)
-  const prevRef                 = useRef(target)
-  const frameRef                = useRef(null)
-  const startRef                = useRef(null)
-
-  useEffect(() => {
-    const from = prevRef.current
-    const to   = target
-
-    if (from === to) return
-
-    // Cancela cualquier animación previa
-    if (frameRef.current) cancelAnimationFrame(frameRef.current)
-    startRef.current = null
-
-    const animate = (timestamp) => {
-      if (!startRef.current) startRef.current = timestamp
-      const elapsed  = timestamp - startRef.current
-      const progress = Math.min(elapsed / duration, 1)
-
-      // Easing: easeOutExpo — se desacelera suavemente al final
-      const eased = progress === 1
-        ? 1
-        : 1 - Math.pow(2, -10 * progress)
-
-      setDisplay(from + (to - from) * eased)
-
-      if (progress < 1) {
-        frameRef.current = requestAnimationFrame(animate)
-      } else {
-        prevRef.current = to
-        setDisplay(to)
-      }
-    }
-
-    frameRef.current = requestAnimationFrame(animate)
-
-    return () => {
-      if (frameRef.current) cancelAnimationFrame(frameRef.current)
-    }
-  }, [target, duration])
-
-  return display
-}
 
 // ─── FORMATEADOR ─────────────────────────────────────────────────
 const CURRENCY_SYMBOLS = { USD: '$', BRL: 'R$', CLP: '$' }
 const CURRENCY_LOCALES = { USD: 'en-US', BRL: 'pt-BR', CLP: 'es-CL' }
 
-function formatPrice(value, currency = 'USD') {
+function formatPrice(value, currency = 'USD', decimals = 0) {
   try {
     return new Intl.NumberFormat(CURRENCY_LOCALES[currency] || 'en-US', {
       style:    'currency',
       currency: currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
     }).format(value)
   } catch {
     return `${CURRENCY_SYMBOLS[currency] || '$'}${Math.round(value).toLocaleString()}`
@@ -89,7 +35,8 @@ function formatPrice(value, currency = 'USD') {
 
 // ─── FILA DE DETALLE ─────────────────────────────────────────────
 function DetailRow({ label, value, currency, sub = false, highlight = false }) {
-  const animated = useCountUp(value, 400)
+  // ★ 2026-12-27 (Tarea 6 · B): sin animación (mostraba montos intermedios falsos) y en CENTAVOS, para
+  //   que el desglose cuadre a la vista: componentes = costo base; costo base + margen = total.
   return (
     <div
       className={`flex justify-between items-center py-0.5 ${
@@ -98,7 +45,7 @@ function DetailRow({ label, value, currency, sub = false, highlight = false }) {
     >
       <span>{label}</span>
       <span className={sub ? 'tabular-nums' : 'tabular-nums font-medium'}>
-        {formatPrice(animated, currency)}
+        {formatPrice(value, currency, 2)}
       </span>
     </div>
   )
@@ -117,34 +64,17 @@ function HardwareChip({ icon, label, qty, unit }) {
 }
 
 // ─── COMPONENTE PRINCIPAL ─────────────────────────────────────────
-export default function PricingDisplay({ modules = [], margin, currency = 'USD' }) {
-  const [quote,    setQuote]    = useState(() => calculateQuote(modules, margin))
+// ★ 2026-12-27 (Tarea 6 · B): NO calcula. Recibe `totals` (lib/designTotals.js) calculado UNA vez en App.
+//   `totals === null` ⇒ la tabla de precios aún no se resolvió ⇒ «calculando…», nunca un número provisorio.
+export default function PricingDisplay({ modules = [], totals = null, currency = 'USD' }) {
+  const quote = totals ? totals.quote : null
   const [expanded, setExpanded] = useState(false)
   const [flash,    setFlash]    = useState(false)
   const [updateDate, setUpdateDate] = useState(() => getLatestPriceUpdateDate())
-  const prevPriceRef            = useRef(0)
+  const prevPriceRef            = useRef(null)
   const dropdownRef             = useRef(null)
 
-  // Listen for live-prices-loaded event from PricingEngine
-  useEffect(() => {
-    const handlePricesLoaded = () => {
-      setUpdateDate(getLatestPriceUpdateDate())
-      setQuote(calculateQuote(modules, margin))
-    }
-
-    window.addEventListener('live-prices-loaded', handlePricesLoaded)
-
-    // In case prices loaded before mount
-    const currentUpdateDate = getLatestPriceUpdateDate()
-    if (currentUpdateDate && currentUpdateDate !== updateDate) {
-      setUpdateDate(currentUpdateDate)
-      setQuote(calculateQuote(modules, margin))
-    }
-
-    return () => {
-      window.removeEventListener('live-prices-loaded', handlePricesLoaded)
-    }
-  }, [modules, margin, updateDate])
+  useEffect(() => { setUpdateDate(getLatestPriceUpdateDate()) }, [totals])
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -164,21 +94,17 @@ export default function PricingDisplay({ modules = [], margin, currency = 'USD' 
     }
   }, [expanded, currency])
 
-  // Recalcula cotización cuando cambian los módulos
+  // Flash visual cuando el total REAL cambia (no en el primer cálculo)
   useEffect(() => {
-    const newQuote = calculateQuote(modules, margin)
-    setQuote(newQuote)
-
-    // Dispara flash visual si el precio cambió
-    if (newQuote.finalPrice !== prevPriceRef.current) {
+    if (!quote) return
+    if (prevPriceRef.current !== null && quote.finalPrice !== prevPriceRef.current) {
       setFlash(true)
-      setTimeout(() => setFlash(false), 800)
-      prevPriceRef.current = newQuote.finalPrice
+      const id = setTimeout(() => setFlash(false), 800)
+      prevPriceRef.current = quote.finalPrice
+      return () => clearTimeout(id)
     }
-  }, [modules, margin])
-
-  // Animación CountUp del precio principal
-  const animatedPrice = useCountUp(quote.finalPrice, 700)
+    prevPriceRef.current = quote.finalPrice
+  }, [quote])
 
   // No renderiza si no hay módulos
   if (!modules || modules.length === 0) return null
@@ -201,14 +127,15 @@ export default function PricingDisplay({ modules = [], margin, currency = 'USD' 
           <DollarSign size={12} className="text-amber-500" />
         </div>
 
-        {/* Precio animado */}
-        <span className="text-xs font-mono text-amber-500 font-bold leading-none tabular-nums">
-          {formatPrice(animatedPrice, currency)}
+        {/* Total único (sin animación: nunca un número intermedio) */}
+        <span data-testid="design-total" className="text-xs font-mono text-amber-500 font-bold leading-none tabular-nums">
+          {quote ? formatPrice(quote.finalPrice, currency) : 'calculando…'}
         </span>
 
-        {/* Módulos Count Badge */}
+        {/* Módulos Count Badge — mismo contador que el árbol y el Resumo */}
         <span className="text-[8px] bg-primary/10 text-primary border border-primary/20 px-1.5 py-0.5 rounded font-black uppercase tracking-wider scale-90 shrink-0">
-          {quote.moduleCount} {quote.moduleCount !== 1 ? 'móds' : 'mód'}
+          {totals ? totals.moduleCount : modules.length} {(totals ? totals.moduleCount : modules.length) !== 1 ? 'móds' : 'mód'}
+          {totals ? ` · ${totals.pieceCount} pç` : ''}
         </span>
 
         {/* Toggle expand */}
@@ -216,7 +143,7 @@ export default function PricingDisplay({ modules = [], margin, currency = 'USD' 
       </button>
 
       {/* ── Desglose expandible en formato Dropdown absoluto ───────────────────────────── */}
-      {expanded && (
+      {expanded && quote && (
         <div
           className="absolute right-0 top-full mt-2 w-64 bg-zinc-950/95 backdrop-blur-md border border-zinc-800 rounded-xl shadow-2xl p-3 space-y-2 text-white z-[200] animate-in zoom-in-95 duration-200"
         >
@@ -288,7 +215,7 @@ export default function PricingDisplay({ modules = [], margin, currency = 'USD' 
           <div className="border-t border-white/8" />
 
           {/* Subtotal y margen */}
-          <DetailRow label="Costo base"        value={quote.subtotal}     currency={currency} />
+          <DetailRow label="Costo base"        value={quote.costBase}     currency={currency} />
           <DetailRow
             label={`Margen (${Math.round(quote.marginRate * 100)}%)`}
             value={quote.marginAmount}
@@ -302,7 +229,7 @@ export default function PricingDisplay({ modules = [], margin, currency = 'USD' 
           >
             <span className="text-sm font-bold text-white">PRECIO VENTA</span>
             <span className="text-base font-mono text-amber-500 font-bold tabular-nums">
-              {formatPrice(quote.finalPrice, currency)}
+              {formatPrice(quote.finalPrice, currency, 2)}
             </span>
           </div>
 

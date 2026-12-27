@@ -402,7 +402,7 @@ function SettingsModal({ onClose }) {
   )
 }
 
-export default function Header({ modules, serverOnline = true, connection = null, onPasteModule, onOpenGallery }) {
+export default function Header({ modules, designTotals = null, serverOnline = true, connection = null, onPasteModule, onOpenGallery }) {
   const { unit, setUnit, t, clipboardModule } = usePreferences()
   const connIssues = connection?.issues || []
   const { user, plan, logout, isLoading } = useUser()
@@ -499,7 +499,7 @@ export default function Header({ modules, serverOnline = true, connection = null
             )}
 
             {location.pathname === '/app' && (
-              <PricingDisplay modules={modules} currency="USD" />
+              <PricingDisplay modules={modules} totals={designTotals} currency="USD" />
             )}
 
             {!isLoading && user.isLoggedIn && (
