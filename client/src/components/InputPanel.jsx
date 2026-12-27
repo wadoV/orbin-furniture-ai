@@ -245,6 +245,22 @@ const DrawerPresets = ({ onChange, t }) => (
   </div>
 )
 
+// ─── Sincronía espesor/material (2026-12-27, Tarea 5 · Problema A) ────────────
+// Un material admite un espesor si lo lista en `thicknesses` (catálogo) o si su espesor único coincide.
+// Antes, los MDF sin `thicknesses` caían en el fallback [15,18,25] y aceptaban cualquier espesor.
+const materialSupportsThickness = (mat, t) =>
+  mat.thicknesses ? mat.thicknesses.includes(t) : mat.thickness === t
+
+// Material equivalente para el nuevo espesor: misma familia y mismo acabado (textureLabel), luego mdf_<t>.
+// (MATERIALS_DB no copia `manufacturer` de los tableros de catálogo: no se usa como criterio.)
+const findEquivalentMaterial = (from, t) => {
+  const ok = MATERIALS_DB.filter(m => materialSupportsThickness(m, t))
+  return ok.find(m => m.category === from.category && m.textureLabel === from.textureLabel)
+    || ok.find(m => m.id === `mdf_${t}`)
+    || ok.find(m => m.category === from.category)
+    || ok[0]
+}
+
 // ─── DEFAULTS ─────────────────────────────────────────────────────────────────
 
 const DEFAULTS = {
@@ -323,6 +339,9 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
         { value: 25, label: '25mm' },
       ]
 
+  // ★ 2026-12-27 — aviso inline cuando el material se ajusta al cambiar el espesor (nunca en silencio).
+  const [syncNotice, setSyncNotice] = useState(null)
+
   // Sync from parent module selection ONLY when entering edit mode
   useEffect(() => {
     if (editMode && currentConfig) {
@@ -373,6 +392,24 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
       onUpdateConfig({ [k]: v })
     }
   }, [editMode, currentConfig, onUpdateConfig])
+
+  // ★ 2026-12-27 — Tarea 5 (Problema A). Cambiar el espesor a uno que el material actual no admite
+  //   reemplaza el material por el equivalente de ese espesor, en el mismo cambio, y lo avisa.
+  //   Opción elegida: autoajuste + aviso (no se bloquea). El precio sale del materialId resultante.
+  const handleThicknessChange = useCallback((name, val) => {
+    const nextT = Number(val)
+    const cur = MATERIALS_DB.find(m => m.id === params.materialId) || MATERIALS_DB[1]
+    if (materialSupportsThickness(cur, nextT)) {
+      setSyncNotice(null)
+      setParam('thickness', nextT)
+      return
+    }
+    const eq = findEquivalentMaterial(cur, nextT)
+    const patch = { thickness: nextT, materialId: eq.id }
+    setParams(prev => ({ ...prev, ...patch }))
+    if (editMode && currentConfig && onUpdateConfig) onUpdateConfig(patch)
+    setSyncNotice(`⚠ Material ajustado a ${eq.fallback} por el cambio de espesor.`)
+  }, [params.materialId, editMode, currentConfig, onUpdateConfig, setParam])
 
   const reset = () => { setParams({ ...DEFAULTS }); setNlText('') }
 
@@ -573,7 +610,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   label={t('material_thickness')}
                   name="thickness"
                   value={params.thickness}
-                  onChange={setParam}
+                  onChange={handleThicknessChange}
                   options={thicknessOptions}
                 />
               )}
@@ -636,22 +673,20 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               value={isRegrueso ? 'mdf_15' : isFree ? 'mdf_18' : params.materialId}
               onChange={(name, val) => {
                 if (isFree && !isRegrueso) return   // locked
-                setParam(name, val)
-                const mat = MATERIALS_DB.find(m => m.id === val)
-                if (mat) {
-                  const available = mat.thicknesses || [15, 18, 25]
-                  if (!available.includes(params.thickness)) {
-                    setParam('thickness', available[0])
-                  }
-                }
+                setSyncNotice(null)
+                setParam(name, val)   // la lista ya solo ofrece materiales compatibles con el espesor
               }}
               options={isRegrueso
                 ? [{ value: 'mdf_15', label: t('base_regrueso_material', 'MDF 15mm (plantilla)') }]
                 : isFree
                   ? [{ value: 'mdf_18', label: 'MDF 18mm (estándar) · Plan Free' }]
-                  : MATERIALS_DB.map(m => ({ value: m.id, label: `${m.fallback} · $${m.costPerM2}/m²` }))
+                  : MATERIALS_DB.filter(m => materialSupportsThickness(m, params.thickness))
+                      .map(m => ({ value: m.id, label: `${m.fallback} · $${m.costPerM2}/m²` }))
               }
             />
+            {syncNotice && (
+              <p className="text-[10px] text-yellow-400/80 font-bold -mt-2" role="status">{syncNotice}</p>
+            )}
             {isBase && (
               <div className="animate-in zoom-in-95 duration-200">
                 <TOGGLE label={t('has_countertop')} name="hasCountertop" value={params.hasCountertop} onChange={setParam} />
