@@ -6,6 +6,7 @@ import { MATERIALS_DB } from '../data/materials.js'
 import { trackEvent, EVENTS } from '../lib/analytics.js'
 import { AEREO_MOUNT, DIMENSION_WARNINGS_BLOCK } from '../engine/domainConstants.js'
 import { getDimensionWarnings, WARNING_CODES } from '../engine/dimensionWarnings.js'
+import { DEFAULTS, hydrateForm, markDirty } from '../lib/formState.js'
 import { api } from '../api/client.js'
 
 // ─── FIELD ────────────────────────────────────────────────────────────────────
@@ -263,68 +264,22 @@ const findEquivalentMaterial = (from, t) => {
 
 // ─── DEFAULTS ─────────────────────────────────────────────────────────────────
 
-const DEFAULTS = {
-  moduleType: 'standard',
-  materialId: 'mdf_18',
-  width: 600, height: 720, depth: 580,
-  thickness: 18, backThickness: 6,
-  numShelves: 1, numDrawers: 0, drawerHeight: 180,
-  numDividers: 0,
-  drawerLayout: 'vertical',
-  hasDoors: true, numDoors: 2, doorType: 'hinged',
-  edgeBandingType: 'thin', edgeBandThickness: 0.5, baseboard: true, baseboardHeight: 100,
-  baseType: 'recessed', legHeight: 100, tamponado: 'none',
-  hasCountertop: true,
-  // ★ F1 2026-07-19 (PLAN_UI_PARAMS_2026): params nuevos con defaults neutros —
-  //   mismos valores que el engine; con ellos el output es idéntico al histórico.
-  handleType: 'standard',
-  hasLed: false,
-  hasHangingRod: false,
-  doorFinish: null,
-  countertopMaterial: null,
-  pedestalWidth: 400,
-  // ★ F2 2026-07-23: pedestal opcional (desk) — registrados en DEFAULTS para que
-  //   la hidratación de formSeed (filtra por Object.keys(DEFAULTS)) no los descarte.
-  hasPedestal: true,
-  pedestalSide: 'right',
-  drawerPrivacyPanel: true,
-  drawerRailHeight: 50,
-  drawerFrontStyle: 'flat',
-  cavaCncWidth: 140,
-  cavaCncDepth: 35,
-  // ★ ADITIVO 2026-10-13 — Sistema maestro de gavetas (Padrão Brasil)
-  drawerDistributionMode: 'equal',
-  drawerFrontHeights: null,
-  drawerStackAlignment: 'auto',
-  drawerBottomStyle: 'grooved_6mm',
-  // ★ 2026-10-11: mountHeight en DEFAULTS con sentinel null (espejo de closetEngine DEFAULTS).
-  //   Sin esto, reset() dejaba mountHeight=undefined → el campo del aéreo usaba siempre
-  //   AEREO_MOUNT.DEFAULT y no reflejaba el estado real tras un reset del formulario.
-  mountHeight: null,
-  panelEdgeSides: 0,
-  // ★ ADITIVO 2026-10-29 — plantilla de taller "base con regrueso espejado".
-  //   Se registran en DEFAULTS para que la hidratación de formSeed no los descarte.
-  regrueso_side: 'DERECHO',
-  tampoThickness: 30,
-  regruesoThickness: 30,
-  doorGapSide: 3,
-  doorGapBottom: 3,
-  doorGapTop: 30,
-  baseRegruesoHeight: 40,
-  frontRailHeight: 50,
-  topRailHeight: 70,
-  centerRailHeight: 50,
-  baseboardDepth: 460
-}
-
 // ─── InputPanel ───────────────────────────────────────────────────────────────
 
-export default function InputPanel({ onGenerate, loading, currentConfig, onUpdateConfig, formSeed = null, moduleId = undefined, disabledReason = null }) {
+export default function InputPanel({ onGenerate, loading, currentConfig, onUpdateConfig, formSeed = null, moduleId = undefined, disabledReason = null, formState = null }) {
   const { t, unit, convert } = usePreferences()
   const { isFree, allowedThicknesses } = useUser()
   const [mode,   setMode]   = useState('manual')
   const [nlText, setNlText] = useState('')
-  const [params, setParams] = useState({ ...DEFAULTS })
+  // ★ 2026-12-27 (Tarea 5b) — con `formState` (App) el estado sobrevive al desmontaje de la pestaña;
+  //   sin él, el componente conserva su estado local (uso aislado/tests).
+  const [localParams, setLocalParams] = useState({ ...DEFAULTS })
+  const localDirty = useRef(new Set())
+  const localSeed = useRef(null)
+  const params    = formState ? formState.params : localParams
+  const setParams = formState ? formState.setParams : setLocalParams
+  const dirty     = formState ? formState.dirty : localDirty.current
+  const seedTokenRef = formState ? formState.seedTokenRef : localSeed
   // ★ PROTECTED: Edit mode toggle — prevents accidental modification of existing modules
   const [editMode, setEditMode] = useState(false)
   // ★ F3: atajo "Cuadrado" del panel plano (W = H). Estado de UI, no va al motor.
@@ -365,19 +320,11 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
   //   DEFAULTS: la config del engine trae campos internos (specAdjustments, etc.) que
   //   no pertenecen al formulario y contaminarían el próximo payload.
   //   materialId no viene del server (verificado): se deriva del espesor.
-  const seedTokenRef = useRef(null)
   useEffect(() => {
     if (!formSeed?.config || formSeed.token === seedTokenRef.current) return
     seedTokenRef.current = formSeed.token
-    const cfg = formSeed.config
-    const clean = {}
-    for (const k of Object.keys(DEFAULTS)) {
-      if (cfg[k] !== undefined) clean[k] = cfg[k]
-    }
-    const byThickness = { 15: 'mdf_15', 18: 'mdf_18', 25: 'mdf_25' }
-    if (cfg.materialId) clean.materialId = cfg.materialId
-    else if (byThickness[cfg.thickness]) clean.materialId = byThickness[cfg.thickness]
-    setParams(prev => ({ ...prev, ...clean }))
+    if (formSeed.explicit) dirty.clear()   // carga explícita de proyecto: la config cargada es la nueva base
+    setParams(prev => hydrateForm(prev, formSeed.config, { dirty, explicit: !!formSeed.explicit, fromForm: !!formSeed.fromForm }))
   }, [formSeed])
 
   // ★ PROTECTED: Only propagates to parent when editMode is active
@@ -387,6 +334,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
   //   different component" + "Maximum update depth exceeded" al editar medidas en vivo.
   //   El updater no dependía de `prev` para la propagación, así que se saca afuera.
   const setParam = useCallback((k, v) => {
+    markDirty(dirty, k)
     setParams(prev => ({ ...prev, [k]: v }))
     if (editMode && currentConfig && onUpdateConfig) {
       onUpdateConfig({ [k]: v })
@@ -406,12 +354,13 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
     }
     const eq = findEquivalentMaterial(cur, nextT)
     const patch = { thickness: nextT, materialId: eq.id }
+    markDirty(dirty, patch)
     setParams(prev => ({ ...prev, ...patch }))
     if (editMode && currentConfig && onUpdateConfig) onUpdateConfig(patch)
     setSyncNotice(`⚠ Material ajustado a ${eq.fallback} por el cambio de espesor.`)
   }, [params.materialId, editMode, currentConfig, onUpdateConfig, setParam])
 
-  const reset = () => { setParams({ ...DEFAULTS }); setNlText('') }
+  const reset = () => { dirty.clear(); setParams({ ...DEFAULTS }); setNlText('') }
 
   const handleSubmit = () => {
     trackEvent(EVENTS.DESIGN_GENERATED, { mode, isFree })
@@ -440,6 +389,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
     if (isNaN(num)) return
     const mmValue = Math.max(Math.round(num * m), 50)
     const patch = panelSquare ? { width: mmValue, height: mmValue } : { [k]: mmValue }
+    markDirty(dirty, patch)
     setParams(prev => ({ ...prev, ...patch }))
     if (editMode && currentConfig && onUpdateConfig) onUpdateConfig(patch)
   }, [m, panelSquare, editMode, currentConfig, onUpdateConfig])
@@ -497,6 +447,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
         hasCountertop: false,
         regrueso_side: params.regrueso_side || 'DERECHO',
       }
+      markDirty(dirty, patch)
       setParams(prev => ({ ...prev, ...patch }))
       if (editMode && currentConfig && onUpdateConfig) onUpdateConfig(patch)
       return
@@ -1223,7 +1174,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               const next = !editMode
               setEditMode(next)
               if (next && currentConfig) setParams(p => ({ ...p, ...currentConfig }))
-              if (!next) setParams({ ...DEFAULTS })
+              if (!next) { dirty.clear(); setParams({ ...DEFAULTS }) }
             }}
             className={`px-4 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${
               editMode

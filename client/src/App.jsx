@@ -1,4 +1,5 @@
 // Orbin AI - Main App
+import { DEFAULTS as FORM_DEFAULTS } from './lib/formState.js'
 import { useState, useEffect, Suspense, Component, lazy, useRef, useCallback } from 'react'
 import Header from './components/Header.jsx'
 import InputPanel from './components/InputPanel.jsx'
@@ -209,7 +210,14 @@ export default function App() {
   //   aunque el módulo real fuera de 18mm — parecía que "se perdía" la config.
   //   Este seed hidrata el formulario SOLO al crear un módulo, sin activar editMode
   //   ni propagar cambios al módulo existente.
-  const [formSeed, setFormSeed] = useState(null)   // { config, token }
+  const [formSeed, setFormSeed] = useState(null)   // { config, token, fromForm?, explicit? }
+  // ★ 2026-12-27 (Tarea 5b) — estado del formulario ELEVADO a App: InputPanel se desmonta al cambiar
+  //   de pestaña y antes volvía a DEFAULTS. `dirty` = campos que el usuario fijó en esta sesión;
+  //   `seedTokenRef` = última semilla ya consumida (evita re-hidratar al remontar). Regla en lib/formState.js.
+  const [formParams, setFormParams] = useState(() => ({ ...FORM_DEFAULTS }))
+  const formDirtyRef = useRef(new Set())
+  const formSeedTokenRef = useRef(null)
+  const formState = { params: formParams, setParams: setFormParams, dirty: formDirtyRef.current, seedTokenRef: formSeedTokenRef }
   const [selectedPieceIds, setSelectedPieceIds] = useState(new Set())
   const [error,     setError]     = useState(null)
   const [show3D,    setShow3D]    = useState(true)
@@ -386,7 +394,7 @@ export default function App() {
     } catch {}
   }
 
-  const handleGenerate = async (payload) => {
+  const handleGenerate = async (payload, opts = {}) => {
     // ── PLAN RESTRICTION: Free plan max 3 modules ─────────────────────────
     // Un preset con replace:true reemplaza el diseño (resultado = 1 módulo),
     // así que nunca excede el límite y no debe bloquearse por él.
@@ -460,7 +468,7 @@ export default function App() {
         // ★ FIX [form-sync]: refleja en el formulario la config REAL del módulo recién
         //   creado (el server es la fuente de verdad, ya aplicó defaults y clamps).
         if (newModule.configuration) {
-          setFormSeed({ config: newModule.configuration, token: newModule.id + ':' + Date.now() })
+          setFormSeed({ config: newModule.configuration, token: newModule.id + ':' + Date.now(), fromForm: !!opts.fromForm })
         }
         try {
           const mem = loadMemory()
@@ -1303,7 +1311,8 @@ export default function App() {
                         pantalla) → "los presets no funcionan". Aviso visible ARRIBA, aditivo. */}
                     <ConnectionBanner connection={connection} className="mb-4" />
                     <InputPanel
-                      onGenerate={handleGenerate}
+                      onGenerate={(p) => handleGenerate(p, { fromForm: !!(p && p.params) })}
+                      formState={formState}
                       loading={loading}
                       disabledReason={serverOnline ? null : t('conn_generate_blocked', 'Generar deshabilitado: API sin conexión')}
                       currentConfig={currentResult && currentResult.configuration}
@@ -1340,6 +1349,11 @@ export default function App() {
                     onLoadDesign={(data) => {
                       if (data.modules) setModules(data.modules)
                       else if (data.design) setModules([data.design])
+                      // ★ 2026-12-27 (Tarea 5b · B4): abrir un proyecto es carga EXPLÍCITA → el formulario
+                      //   toma los valores del proyecto (último módulo con configuración).
+                      const loadedMods = data.modules || (data.design ? [data.design] : [])
+                      const lastCfg = [...loadedMods].reverse().find(m => m && m.configuration)
+                      if (lastCfg) setFormSeed({ config: lastCfg.configuration, token: 'load:' + (lastCfg.id || '') + ':' + Date.now(), explicit: true })
                     }}
                   />
                 )}
