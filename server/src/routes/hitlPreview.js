@@ -14,7 +14,7 @@
  *   es el echo del cliente.
  */
 
-const { shelfDroppedPhrase, findShelfDropped } = require('../ai/replyReconciler')
+const { shelfDroppedPhrase, findShelfDropped, findThicknessAdjustment, thicknessAdjustmentPhrase } = require('../ai/replyReconciler')
 
 // Señales de confirmación explícita por NLP (fallback; el flag action:'confirm'
 // del cliente es la fuente primaria y determinista).
@@ -53,7 +53,7 @@ const T = {
   ES: {
     moduleName: { standard: 'Closet/Armario', base: 'Módulo bajo', aereo: 'Aéreo', desk: 'Escritorio' },
     propose: 'Propongo generar el siguiente diseño',
-    dims: 'Medidas', comps: 'Componentes', none: 'estructura simple',
+    dims: 'Medidas', thickness: 'Espesor', comps: 'Componentes', none: 'estructura simple',
     doors: 'puertas', drawers: 'cajones', shelves: 'estantes', dividers: 'divisores',
     hanging: 'colgador', counter: 'encimera', led: 'iluminación LED',
     assumptions: 'Supuestos aplicados',
@@ -65,7 +65,7 @@ const T = {
   PT: {
     moduleName: { standard: 'Guarda-roupa', base: 'Módulo baixo', aereo: 'Aéreo', desk: 'Escrivaninha' },
     propose: 'Proponho gerar o seguinte projeto',
-    dims: 'Medidas', comps: 'Componentes', none: 'estrutura simples',
+    dims: 'Medidas', thickness: 'Espessura', comps: 'Componentes', none: 'estrutura simples',
     doors: 'portas', drawers: 'gavetas', shelves: 'prateleiras', dividers: 'divisórias',
     hanging: 'cabideiro', counter: 'tampo', led: 'iluminação LED',
     assumptions: 'Suposições aplicadas',
@@ -77,7 +77,7 @@ const T = {
   EN: {
     moduleName: { standard: 'Closet/Wardrobe', base: 'Base cabinet', aereo: 'Wall cabinet', desk: 'Desk' },
     propose: 'I propose generating the following design',
-    dims: 'Dimensions', comps: 'Components', none: 'simple structure',
+    dims: 'Dimensions', thickness: 'Thickness', comps: 'Components', none: 'simple structure',
     doors: 'doors', drawers: 'drawers', shelves: 'shelves', dividers: 'dividers',
     hanging: 'hanging rail', counter: 'countertop', led: 'LED lighting',
     assumptions: 'Assumptions applied',
@@ -125,6 +125,9 @@ function buildPreviewMessage({ params, validation, specAdjustments = [], lang, d
   const lines = []
   lines.push(`${t.propose} — **${name}**:`)
   lines.push(`• ${t.dims}: ${params.width} × ${params.height} × ${params.depth} mm`)
+  // ★ 2026-12-27 (Tarea 3): el espesor que el motor REALMENTE fabrica, siempre ecoado en la propuesta.
+  const finalThickness = Number((design && design.configuration && design.configuration.thickness) ?? params.thickness)
+  if (Number.isFinite(finalThickness)) lines.push(`• ${t.thickness}: ${finalThickness} mm`)
   // ★ 2026-12-27 — componentes desde el despiece final: lo que el motor omitió no se promete.
   const fin = (design && design.configuration) || null
   const effective = fin
@@ -138,7 +141,9 @@ function buildPreviewMessage({ params, validation, specAdjustments = [], lang, d
   if (assumed.length) {
     lines.push('')
     lines.push(`${t.assumptions}:`)
-    for (const a of assumed) lines.push(`• ${a.message}`)
+    // ★ 2026-12-27: el ajuste de espesor se dice en el idioma de la interfaz (las demás conservan su `message`).
+    const thicknessAdj = findThicknessAdjustment(specAdjustments)
+    for (const a of assumed) lines.push(`• ${a === thicknessAdj ? thicknessAdjustmentPhrase(a, lang, finalThickness) : a.message}`)
   }
 
   const warns = (validation && validation.warnings) || []

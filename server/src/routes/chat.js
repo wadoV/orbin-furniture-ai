@@ -11,7 +11,7 @@ const { buildOrbinChatPrompt } = require('../ai/systemPrompts')
 const { generateProject } = require('../engine/closetEngine')
 const { validateDesign } = require('../engine/validator')
 const { detectConfirmation, buildPreviewMessage } = require('./hitlPreview')
-const { reconcileReplyWithDesign } = require('../ai/replyReconciler')
+const { reconcileReplyWithDesign, reconcileThicknessInReply } = require('../ai/replyReconciler')
 const { TTLStore } = require('./ttlStore')
 const { requireAuth } = require('../middleware/auth')
 const { checkPlanLimit } = require('../middleware/planLimits')
@@ -334,6 +334,20 @@ router.post('/design', checkPlanLimit('chat.design', { when: consumesAI }), asyn
       // ★ Manejado por GUARDA DEFENSIVA TEMPRANA (arriba) - este código ya no debería ejecutarse
       // response.params = null
       // response.design = null
+    }
+
+    // ★ 2026-12-27 (Tarea 3): si el motor no llegó a generar el despiece (autoGenerate:false o fallo),
+    //   el texto de la IA igual NO puede afirmar el espesor pedido: el contrato ya lo ajustó en
+    //   result.params. Idempotente: si el bloque del despiece ya lo corrigió, no hace nada.
+    if (result.params && typeof result.params === 'object' && !(response.design && response.design.success)) {
+      const fixed = reconcileThicknessInReply(response.reply, nlpAdjustments, result.params.thickness, validContext.lang)
+      if (fixed !== response.reply) {
+        response.reply = fixed
+        if (sessionId) {
+          const h = sessions.get(sessionId)
+          if (Array.isArray(h) && h.length && h[h.length - 1].role === 'assistant') h[h.length - 1] = { role: 'assistant', content: fixed }
+        }
+      }
     }
 
     // BLOQUE 2 (HITL): flag determinista. Si la IA propuso un módulo (hay params),

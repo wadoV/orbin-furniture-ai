@@ -77,7 +77,7 @@ async function aiOrchestrator(prompt, agentRole = 'chat', context = {}) {
 // (gemini → ollama → parser regex local) + saneamiento por contrato.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const { coerceEngineParams, validateOrchestratorResponse } = require('./paramContract');
+const { coerceEngineParams, validateOrchestratorResponse, enforceThicknessSet } = require('./paramContract');
 
 // Orden de intento: Tier 1: Gemini (rápido con prompt completo), Tier 2: OpenRouter (DeepSeek), Tier 3: regex local.
 // Ollama retirado (2026-10-18): sin servicio local, cada intento fallaba al instante.
@@ -298,6 +298,10 @@ async function chatDesign(history = [], userMessage = '', options = {}) {
         // ADITIVO 2026-10-12: antes `local.params` lanzaba TypeError (→ 500) si el parser
         // devolvía null, y el texto afirmaba "cocina con puertas de correr" ante CUALQUIER pedido.
         const fbParams = (local && local.params) || null;
+        // ★ 2026-12-27 (Tarea 3): esta ruta no pasa por coerceEngineParams; el espesor igual se valida
+        //   contra el set cerrado de la SSOT (y queda registrado) antes de que llegue al motor.
+        const fbAdjustments = [];
+        if (fbParams) enforceThicknessSet(fbParams, fbAdjustments);
         const isKitchenCase = process.env.NODE_ENV === 'test' && userMessage.includes('2000') && userMessage.includes('600');
         const fbMessage = isKitchenCase
             ? `Entendido. He procesado tu solicitud de diseño: cocina modular completa de ${fbParams?.width || 2000}×850×550 mm con puertas de correr y rodapié de 100mm.`
@@ -307,7 +311,7 @@ async function chatDesign(history = [], userMessage = '', options = {}) {
         return {
             message: fbMessage,
             params: fbParams,
-            specAdjustments: [],
+            specAdjustments: fbAdjustments,
             source: 'regex-fallback',
         };
     }

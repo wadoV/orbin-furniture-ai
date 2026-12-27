@@ -19,6 +19,8 @@
 
 // ★ AUDIT-FIX 2026-12-21: set cerrado de espesores desde la SSOT (sin dependencias → sin ciclos).
 const { MATERIAL, AEREO } = require('../engine/constants')
+// ★ 2026-12-27 (Tarea 3): la plantilla del aviso de espesor vive en el reconciliador (única fuente).
+const { thicknessAdjustmentPhrase } = require('./replyReconciler')
 
 // ─── 1. Whitelist: llaves REALMENTE leídas por closetEngine.js ────────────────
 const ENGINE_PARAM_KEYS = [
@@ -146,7 +148,8 @@ const RANGES = {
   depth:  [100, 1000],
   // ★ AUDIT-FIX 2026-12-21: el rango solo acota el parseo; el valor final se ajusta al
   //   SET CERRADO MATERIAL.THICKNESS_ALLOWED en 2.d-bis (con aviso, nunca en silencio).
-  thickness: [15, 25],
+  // ★ 2026-12-27: derivado del set de la SSOT (antes: literal [15, 25]) — una sola definición.
+  thickness: [Math.min(...MATERIAL.THICKNESS_ALLOWED), Math.max(...MATERIAL.THICKNESS_ALLOWED)],
   backThickness: [3, 18],
   numShelves: [0, 20],
   numDrawers: [0, 12],
@@ -205,6 +208,47 @@ function toNumberMM(v, isDimension = false) {
   return Math.round(n)
 }
 
+// ★ 2026-12-27 (Tarea 3): el espesor es una medida CHICA en mm. Un string sin unidad ("18", "12") es
+//   mm, nunca metros: con la inferencia "2.4" → 2400 de toNumberMM, "18" valía 18000 → se clampaba a 25
+//   (un espesor válido terminaba en otro) y "12" también → 25 en vez de 15. Con unidad explícita
+//   ("18mm", "1.8cm") se respeta.
+function parseThicknessMM(v) {
+  if (typeof v === 'string' && /^-?\d+(?:[.,]\d+)?\s*(mm|cm|m)$/i.test(v.trim())) return toNumberMM(v, true)
+  return toNumberMM(v, false)
+}
+
+/**
+ * Valida un espesor contra el SET CERRADO de la SSOT (MATERIAL.THICKNESS_ALLOWED).
+ * @returns {null | { applied: number, adjustment: object }} null si ya es fabricable.
+ *   El ajuste usa el código NLP_VALUE_CLAMPED (mismo de siempre) + `reason` y `params`
+ *   para que el chat lo muestre en el idioma de la interfaz.
+ */
+function checkThickness(requested) {
+  const allowed = [...MATERIAL.THICKNESS_ALLOWED].sort((a, b) => a - b)
+  if (allowed.includes(requested)) return null
+  const min = allowed[0], max = allowed[allowed.length - 1]
+  let applied = allowed[0]
+  for (const t of allowed) if (Math.abs(t - requested) < Math.abs(applied - requested)) applied = t
+  const adjustment = {
+    code: 'NLP_VALUE_CLAMPED', severity: 'warning', field: 'thickness',
+    reason: (requested < min || requested > max) ? 'THICKNESS_OUT_OF_RANGE' : 'THICKNESS_NOT_COMMERCIAL',
+    params: { requested, applied, min, max, allowed },
+  }
+  adjustment.message = thicknessAdjustmentPhrase(adjustment, 'ES')
+  return { applied, adjustment }
+}
+
+/**
+ * Aplica el set cerrado a `params.thickness` registrando el ajuste. Se usa también en la ruta de
+ * respaldo (parser regex) del orquestador, que no pasa por coerceEngineParams.
+ */
+function enforceThicknessSet(params, specAdjustments) {
+  if (!params || typeof params !== 'object' || typeof params.thickness !== 'number') return params
+  const chk = checkThickness(params.thickness)
+  if (chk) { specAdjustments.push(chk.adjustment); params.thickness = chk.applied }
+  return params
+}
+
 function toBool(v) {
   if (typeof v === 'boolean') return v
   if (typeof v === 'number') return v !== 0
@@ -252,7 +296,7 @@ function coerceEngineParams(raw, opts = {}) {
   // 2.c — numéricos
   for (const k of NUM_KEYS) {
     if (norm[k] === undefined) continue
-    let n = toNumberMM(norm[k], DIMENSION_KEYS.includes(k))
+    let n = k === 'thickness' ? parseThicknessMM(norm[k]) : toNumberMM(norm[k], DIMENSION_KEYS.includes(k))
     // ★ 2026-07-26 — mountHeight en METROS crudos. toNumberMM sólo aplica la inferencia
     //   "1.5" → 1500 a STRINGS sin unidad; un número JS crudo pasa tal cual (y está bien
     //   así: `thickness: 18` no puede volverse 18000). Para el resto de medidas el clamp
@@ -284,6 +328,9 @@ function coerceEngineParams(raw, opts = {}) {
       })
       continue
     }
+    // ★ 2026-12-27: el espesor NO se acota acá — se valida UNA vez contra el set cerrado en 2.d-bis
+    //   (un solo ajuste, con el valor pedido original y el aviso en lenguaje claro).
+    if (k === 'thickness') { out[k] = n; continue }
     const [lo, hi] = RANGES[k]
     const clamped = Math.max(lo, Math.min(hi, n))
     if (clamped !== n) {
@@ -328,18 +375,9 @@ function coerceEngineParams(raw, opts = {}) {
   // 2.d-bis — ★ AUDIT-FIX 2026-12-21: espesor de carcasa = SET CERRADO {15, 18, 25}.
   //   Un 20 entre 15 y 25 pasaba el rango numérico y el motor lo rechazaba más tarde
   //   con un error crudo. Se ajusta al comercial más cercano y queda registrado.
-  if (!MATERIAL.THICKNESS_ALLOWED.includes(out.thickness)) {
-    let nearest = MATERIAL.THICKNESS_ALLOWED[0]
-    for (const t of MATERIAL.THICKNESS_ALLOWED) {
-      if (Math.abs(t - out.thickness) < Math.abs(nearest - out.thickness)) nearest = t
-    }
-    specAdjustments.push({
-      code: 'NLP_VALUE_CLAMPED', severity: 'warning', field: 'thickness',
-      message: `Espesor de ${out.thickness}mm no es comercial (${MATERIAL.THICKNESS_ALLOWED.join(', ')}mm). ` +
-               `Se ajustó a ${nearest}mm.`,
-    })
-    out.thickness = nearest
-  }
+  //   ★ 2026-12-27 (Tarea 3): fuente única checkThickness() → 12 → 15, 30 → 25 (fuera de rango) y
+  //   20 → 18 (no comercial) producen UN ajuste con {requested, applied, min, max, allowed}.
+  enforceThicknessSet(out, specAdjustments)
   if (out.backThickness === undefined) out.backThickness = 6
 
   // 2.e — booleanos
@@ -765,6 +803,7 @@ module.exports = {
   // ★ 2026-07-26: expuesto para que nlParser.resolveDimension consulte ESTOS rangos y
   //   no una copia propia. Este archivo es la fuente de verdad de qué es fabricable.
   RANGES,
+  enforceThicknessSet,
   coerceEngineParams,
   validateOrchestratorResponse,
   PARAM_CONTRACT_PROMPT,

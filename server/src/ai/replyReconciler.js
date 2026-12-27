@@ -8,6 +8,11 @@
  *   1. se quitan del texto las menciones a la repisa ausente (cláusula, o frase entera);
  *   2. se agrega la frase explícita «sin repisa: los N cajones ocupan toda la altura».
  * Sólo comunicación: no toca geometría ni params. Si la repisa SÍ existe, no cambia nada.
+ *
+ * ★ 2026-12-27 (Tarea 3) — mismo mecanismo para el ESPESOR: si el contrato ajustó el espesor pedido
+ *   (12 → 15, 30 → 25, 20 → 18) el texto de la IA no puede seguir diciendo «MDF 12»: se corrige el
+ *   número a lo que el motor fabrica y se agrega el aviso en el idioma de la interfaz. Las plantillas
+ *   del aviso viven AQUÍ (única fuente): paramContract las reutiliza para el `message` en español.
  */
 const CODE = 'SHELF_DROPPED_DRAWERS_FULL'
 
@@ -44,7 +49,7 @@ const SHELF_CLAUSE = new RegExp(
  * @param {string} lang    'ES' | 'PT' | 'EN'
  * @returns {string} texto sin promesas de repisa ausente + frase explícita
  */
-function reconcileReplyWithDesign(text, design, lang = 'ES') {
+function reconcileShelf(text, design, lang = 'ES') {
   if (typeof text !== 'string' || !design) return text
   const adj = findShelfDropped(design)
   if (!adj) return text
@@ -65,4 +70,83 @@ function reconcileReplyWithDesign(text, design, lang = 'ES') {
   return body ? `${body}\n\n${note}` : note
 }
 
-module.exports = { reconcileReplyWithDesign, shelfDroppedPhrase, findShelfDropped, SHELF_DROPPED_CODE: CODE }
+// ─── ESPESOR (Tarea 3, 2026-12-27) ───────────────────────────────────────────
+const THICKNESS_REASONS = ['THICKNESS_OUT_OF_RANGE', 'THICKNESS_NOT_COMMERCIAL']
+
+const THICKNESS_NOTE = {
+  ES: {
+    THICKNESS_OUT_OF_RANGE:   (r, a, p) => `Pediste ${r} mm, que está fuera del rango fabricable (${p.min}–${p.max} mm). Se ajustó a ${a} mm.`,
+    THICKNESS_NOT_COMMERCIAL: (r, a, p) => `Pediste ${r} mm, que no es un espesor comercial (${p.allowed.join(', ')} mm). Se ajustó a ${a} mm.`,
+  },
+  PT: {
+    THICKNESS_OUT_OF_RANGE:   (r, a, p) => `Você pediu ${r} mm, que está fora da faixa fabricável (${p.min}–${p.max} mm). Foi ajustado para ${a} mm.`,
+    THICKNESS_NOT_COMMERCIAL: (r, a, p) => `Você pediu ${r} mm, que não é uma espessura comercial (${p.allowed.join(', ')} mm). Foi ajustado para ${a} mm.`,
+  },
+  EN: {
+    THICKNESS_OUT_OF_RANGE:   (r, a, p) => `You asked for ${r} mm, which is outside the manufacturable range (${p.min}–${p.max} mm). It was adjusted to ${a} mm.`,
+    THICKNESS_NOT_COMMERCIAL: (r, a, p) => `You asked for ${r} mm, which is not a commercial thickness (${p.allowed.join(', ')} mm). It was adjusted to ${a} mm.`,
+  },
+}
+
+/** Ajuste de espesor del contrato (con `reason` THICKNESS_*) dentro de una lista de specAdjustments, o null. */
+function findThicknessAdjustment(specAdjustments) {
+  const list = Array.isArray(specAdjustments) ? specAdjustments : []
+  return list.find(a => a && a.field === 'thickness' && THICKNESS_REASONS.includes(a.reason) && a.params && Number.isFinite(a.params.requested)) || null
+}
+
+/**
+ * Frase del aviso («Pediste 12 mm, que está fuera del rango fabricable (15–25 mm). Se ajustó a 15 mm.»).
+ * @param {object} adj             ajuste devuelto por findThicknessAdjustment
+ * @param {string} lang            'ES' | 'PT' | 'EN'
+ * @param {number} [finalThickness] espesor que el motor REALMENTE fabrica; si difiere del `applied` del
+ *                                  contrato (una plantilla puede forzar otro), manda el del motor.
+ */
+function thicknessAdjustmentPhrase(adj, lang, finalThickness) {
+  const p = adj.params
+  const applied = Number.isFinite(finalThickness) ? finalThickness : p.applied
+  return THICKNESS_NOTE[L(lang)][adj.reason](p.requested, applied, p)
+}
+
+const THICKNESS_KW = '(?:MDF|MDP|espesor|espessura|grosor|grosura|thickness|esp\\.)'
+const THICKNESS_KW_AFTER = '(?:MDF|MDP|de\\s+espesor|de\\s+espessura|de\\s+grosor|de\\s+grosura|thick)'
+
+/** Reemplaza el espesor PEDIDO por el final sólo donde el texto lo usa como espesor (no otras medidas). */
+function replaceRequestedThickness(text, requested, final) {
+  if (requested === final) return text
+  const num = `(?<![\\d.,])${requested}(?![\\d]|[.,]\\d)`
+  const before = new RegExp(`(\\b${THICKNESS_KW}\\s*(?:de|of|:|=)?\\s*)${num}`, 'gi')
+  const after = new RegExp(`${num}(\\s*mm)?(\\s+${THICKNESS_KW_AFTER}\\b)`, 'gi')
+  return text.replace(before, `$1${final}`).replace(after, `${final}$1$2`)
+}
+
+/**
+ * Corrige el texto de la IA cuando el espesor pedido no era fabricable: el número vuelve a ser el del
+ * motor y el aviso va en el idioma de la interfaz. Idempotente (no duplica el aviso).
+ * @param {string} text
+ * @param {Array}  specAdjustments  ajustes del contrato + del motor
+ * @param {number} finalThickness   espesor final (configuration.thickness del despiece, o params del contrato)
+ * @param {string} lang
+ */
+function reconcileThicknessInReply(text, specAdjustments, finalThickness, lang = 'ES') {
+  if (typeof text !== 'string') return text
+  const adj = findThicknessAdjustment(specAdjustments)
+  if (!adj) return text
+  const final = Number.isFinite(finalThickness) ? finalThickness : adj.params.applied
+  const phrase = thicknessAdjustmentPhrase(adj, lang, final)
+  if (text.includes(phrase)) return text
+  const body = replaceRequestedThickness(text, adj.params.requested, final).trim()
+  return body ? `${body}\n\n${phrase}` : phrase
+}
+
+/** Texto de la IA ↔ despiece final: repisa descartada (Tarea 1) + espesor ajustado (Tarea 3). */
+function reconcileReplyWithDesign(text, design, lang = 'ES') {
+  if (typeof text !== 'string' || !design) return text
+  const afterShelf = reconcileShelf(text, design, lang)
+  const final = design.configuration && Number(design.configuration.thickness)
+  return reconcileThicknessInReply(afterShelf, design.specAdjustments, final, lang)
+}
+
+module.exports = {
+  reconcileReplyWithDesign, shelfDroppedPhrase, findShelfDropped, SHELF_DROPPED_CODE: CODE,
+  reconcileThicknessInReply, thicknessAdjustmentPhrase, findThicknessAdjustment, THICKNESS_REASONS,
+}

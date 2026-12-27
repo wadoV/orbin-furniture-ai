@@ -37,6 +37,7 @@ import { calculateAerialAlignment, findBaseForAerial, isAerialModule } from './l
 import { DEMO_MODE } from './config/demoMode.js'
 import DEMO_BASE_MODULE from './data/demoBaseModule.js'
 import { nextRotation, normalizeRotation } from './lib/dimensionLayout.js'
+import { getConfirmedView, isUnconfirmedProposal } from './lib/proposalView.js'
 import { buildWorkshopModules } from './data/workshopTemplates.js'
 
 // ── Plan Upgrade Banner ────────────────────────────────────────────────────────
@@ -1095,7 +1096,10 @@ export default function App() {
   // `currentResult` queda undefined y ResultPanel (lista de cortes) no se renderiza.
   // Aditivo: el despiece refleja el preview activo — overlay volátil si existe, si no el
   // módulo confirmado. No altera la persistencia (Confirmar sigue siendo el único commit).
-  const shownResult = volatileOverlay || currentResult
+  // ★ 2026-12-27 (Tarea 3): REVERTIDO el criterio de arriba. La propuesta pendiente de la IA NO es parte
+  //   del diseño: el despiece/totales salen sólo de lo CONFIRMADO (módulos). La propuesta se ve únicamente
+  //   como fantasma aparte en el visor, rotulado «propuesta no confirmada» (ver lib/proposalView.js).
+  const { shownResult } = getConfirmedView({ modules, selectedModuleId })
 
   if (showWelcome) {
     return (
@@ -1377,6 +1381,13 @@ export default function App() {
               {/* lg+: el visor ocupa TODO el alto de la columna derecha (el despiece queda
                   debajo, con el scroll propio de la columna). Móvil: alto de viewport. */}
               <div className="relative w-full h-[calc(100vh-7rem)] max-h-[900px] lg:h-full lg:max-h-none min-h-[500px] flex-1 overflow-hidden card p-0 border-primary/10 shadow-2xl shadow-primary/5" style={{ minHeight: 'clamp(500px, 50vw, 600px)' }}>
+                {/* ★ 2026-12-27 (Tarea 3): la propuesta del chat se ve como fantasma, FUERA del diseño. */}
+                {isUnconfirmedProposal(volatileOverlay, modules) && (
+                  <div role="status" data-testid="unconfirmed-proposal-badge" className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 text-sky-300 text-[10px] font-black uppercase tracking-widest backdrop-blur-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
+                    {t('hitl_unconfirmed_badge') || 'Propuesta no confirmada — fuera del diseño'}
+                  </div>
+                )}
                 {show3D ? (
                   <Suspense fallback={
                     <div className="flex items-center justify-center h-full min-h-[280px] gap-3 text-muted">
