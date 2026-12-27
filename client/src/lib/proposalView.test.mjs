@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { getConfirmedView, isUnconfirmedProposal } from './proposalView.js'
+import { getConfirmedView, isUnconfirmedProposal, applyConfirmedProposal, proposalReplacesDesign } from './proposalView.js'
 
 const mod = (id, n) => ({
   id, type: 'base',
@@ -49,4 +49,26 @@ test('al confirmar (la propuesta entra a modules) pasa a ser parte del diseño',
 test('entrada basura nunca lanza', () => {
   assert.deepEqual(getConfirmedView({}), { modules: [], moduleCount: 0, pieceCount: 0, shownResult: undefined })
   assert.equal(isUnconfirmedProposal(undefined, undefined), false)
+})
+
+// ★ Tarea 6 · C (2026-12-27): confirmar suma, no reemplaza.
+test('confirmar una propuesta de 1 módulo con 2 cargados deja 3 módulos', () => {
+  const loaded = [{ id: 'A' }, { id: 'B' }]
+  const next = applyConfirmedProposal(loaded, { id: 'CHAT-1', configuration: {} })
+  assert.deepEqual(next.map(m => m.id), ['A', 'B', 'CHAT-1'])
+  assert.equal(loaded.length, 2, 'no muta la entrada')
+})
+
+test('reemplazar sólo si la propuesta lo pide explícitamente (y es visible antes)', () => {
+  const loaded = [{ id: 'A' }, { id: 'B' }]
+  assert.equal(proposalReplacesDesign({ id: 'X' }), false)
+  assert.equal(proposalReplacesDesign({ id: 'X', replace: true }), true)
+  const next = applyConfirmedProposal(loaded, { id: 'X', replace: true })
+  assert.deepEqual(next.map(m => m.id), ['X'])
+  assert.equal('replace' in next[0], false)
+})
+
+test('confirmar dos veces la misma propuesta no la duplica', () => {
+  const once = applyConfirmedProposal([{ id: 'A' }], { id: 'P' })
+  assert.deepEqual(applyConfirmedProposal(once, { id: 'P' }).map(m => m.id), ['A', 'P'])
 })

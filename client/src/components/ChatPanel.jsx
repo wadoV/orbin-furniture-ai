@@ -43,7 +43,7 @@ function savePromptHistory(list) {
   catch { /* quota exceeded */ }
 }
 
-export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, connection = null, lastPrompt, currentDesign, planLocked = false, pendingValidation = false, onConfirmModule = () => {}, onUndoModule = () => {} }) {
+export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, connection = null, lastPrompt, currentDesign, planLocked = false, pendingValidation = false, pendingReplace = false, onConfirmModule = () => {}, onUndoModule = () => {} }) {
   const { t } = usePreferences()
   // ★ 2026-12-21: estado del agente derivado del health único (API → Gemini → OK)
   const chatStatus = !connection || connection.api === 'checking'
@@ -274,6 +274,12 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
               {cleanTitle(t('hitl_pending_title') || 'Módulo propuesto — revisá el preview')}
             </p>
           </div>
+          {/* ★ Tarea 6 · C: confirmar AGREGA; sólo una propuesta que pide reemplazar lo avisa acá, antes. */}
+          {pendingReplace && (
+            <p role="alert" data-testid="hitl-replace-warning" className="mb-3 text-[11px] font-bold text-amber-300">
+              {t('hitl_replace_warning') || 'Atención: confirmar REEMPLAZA el diseño actual por esta propuesta.'}
+            </p>
+          )}
           <div className="flex gap-3">
             <button
               onClick={onConfirmModule}

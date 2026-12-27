@@ -29,3 +29,25 @@ export function isUnconfirmedProposal(proposal, modules) {
   if (!proposal) return false
   return !(Array.isArray(modules) ? modules : []).some(m => m && m.id === proposal.id)
 }
+
+/**
+ * ★ 2026-12-27 (Tarea 6 · C) — CONFIRMAR SUMA, NO REEMPLAZA.
+ * Confirmar una propuesta con un diseño cargado AGREGA el módulo. Reemplazar sólo ocurre si la propuesta
+ * lo declara explícitamente (`proposal.replace === true`), y la UI lo muestra antes de confirmar.
+ * Idempotente: confirmar dos veces la misma propuesta (doble clic) no la duplica.
+ * `modules` debe ser el estado CONFIRMADO más reciente (App usa modulesRef, no un closure del render).
+ * @returns {Array} nuevo array de módulos (no muta la entrada)
+ */
+export function applyConfirmedProposal(modules, proposal) {
+  const mods = Array.isArray(modules) ? modules.filter(Boolean) : []
+  if (!proposal) return mods
+  const { replace, ...mod } = proposal
+  if (replace === true) return [mod]
+  if (mods.some(m => m.id === mod.id)) return mods
+  return [...mods, mod]
+}
+
+/** ¿La propuesta pide reemplazar el diseño? (para avisarlo ANTES de confirmar) */
+export function proposalReplacesDesign(proposal) {
+  return !!(proposal && proposal.replace === true)
+}

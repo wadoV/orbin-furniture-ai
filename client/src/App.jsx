@@ -38,7 +38,7 @@ import { calculateAerialAlignment, findBaseForAerial, isAerialModule } from './l
 import { DEMO_MODE } from './config/demoMode.js'
 import DEMO_BASE_MODULE from './data/demoBaseModule.js'
 import { nextRotation, normalizeRotation } from './lib/dimensionLayout.js'
-import { getConfirmedView, isUnconfirmedProposal } from './lib/proposalView.js'
+import { getConfirmedView, isUnconfirmedProposal, applyConfirmedProposal, proposalReplacesDesign } from './lib/proposalView.js'
 import { computeDesignTotals } from './lib/designTotals.js'
 import { arePricesSettled } from './engine/PricingEngine.js'
 import { buildWorkshopModules } from './data/workshopTemplates.js'
@@ -639,7 +639,11 @@ export default function App() {
   const confirmVolatileModule = () => {
     const mod = volatileOverlay
     if (!mod) return
-    if (isFree && !canAddModule(modules.length)) {
+    // ★ 2026-12-27 (Tarea 6 · C): confirmar AGREGA al diseño confirmado MÁS RECIENTE (modulesRef, igual que
+    //   handleGenerate): con `modules` del closure se apilaba sobre un array viejo y el diseño cargado
+    //   desaparecía del lienzo. Reemplazar sólo si la propuesta lo pide (y la barra del chat lo avisa).
+    const current = modulesRef.current
+    if (!proposalReplacesDesign(mod) && isFree && !canAddModule(current.length)) {
       setPlanAlert({
         feature:     t('plan_module_limit_feature') || 'Módulos ilimitados',
         message:     t('plan_module_limit')     || 'Límite de módulos alcanzado',
@@ -647,7 +651,7 @@ export default function App() {
       })
       return
     }
-    saveHistory([...modules, mod], 'Chat — módulo confirmado')
+    saveHistory(applyConfirmedProposal(current, mod), 'Chat — módulo confirmado')
     setSelectedModuleId(mod.id)
     setActiveTab('params')
     setVolatileOverlay(null)
@@ -679,7 +683,8 @@ export default function App() {
     if (!design) return
     // BLOQUE 2: normalización extraída a buildModuleFromDesign (misma salida).
     const newModule = buildModuleFromDesign(design)
-    saveHistory([...modules, newModule], 'Chat — ' + (newModule.type || 'módulo'))
+    // ★ Tarea 6 · C: misma regla que confirmar — agrega sobre el estado confirmado más reciente.
+    saveHistory(applyConfirmedProposal(modulesRef.current, newModule), 'Chat — ' + (newModule.type || 'módulo'))
     setSelectedModuleId(newModule.id)
     setActiveTab('params')
   }
@@ -1356,6 +1361,7 @@ export default function App() {
                     currentDesign={currentResult}
                     planLocked={!canUseChat}
                     pendingValidation={!!volatileOverlay}
+                    pendingReplace={proposalReplacesDesign(volatileOverlay)}
                     onConfirmModule={confirmVolatileModule}
                     onUndoModule={discardVolatileModule}
                   />
@@ -1367,6 +1373,8 @@ export default function App() {
                     onLoadDesign={(data) => {
                       if (data.modules) setModules(data.modules)
                       else if (data.design) setModules([data.design])
+                      // ★ Tarea 6 · C: la base sobre la que se confirma es ESTE diseño, ya (no tras el efecto).
+                      modulesRef.current = data.modules || (data.design ? [data.design] : modulesRef.current)
                       // ★ 2026-12-27 (Tarea 5b · B4): abrir un proyecto es carga EXPLÍCITA → el formulario
                       //   toma los valores del proyecto (último módulo con configuración).
                       const loadedMods = data.modules || (data.design ? [data.design] : [])
