@@ -1,0 +1,5 @@
+warn: [Orbin] Missing Supabase env vars — check client/.env
+debug: [Analytics Mock] Event: file_exported [object Object]
+debug: [Analytics Mock] Event: file_exported [object Object]
+debug: [Analytics Mock] Event: file_exported [object Object]
+log: Of the table content, 54 units width could not fit page

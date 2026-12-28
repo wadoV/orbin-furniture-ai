@@ -118,4 +118,43 @@ export function pieceRectsMM(mod) {
   })
 }
 
-export default { pieceRectsMM, elevationBox, hasProjectablePieces }
+/**
+ * ★ F-01 (Fase 1 · R1) — CADENA DE COTAS DE ALTURA, derivada del MISMO modelo que dibuja el alzado.
+ *
+ * Antes la cadena se armaba dentro del adaptador jsPDF con tres reglas que la rompían:
+ *   · usaba el CENTRO (`cy`) de las horizontales en vez de su borde visible,
+ *   · fundía niveles a <20 mm y DESCARTABA tramos <55 mm,
+ *   · por eso los tramos impresos (200/200/207/59) sumaban 666 y no los 720 del alto real.
+ * Ahora la cadena es TELESCÓPICA: los niveles son bordes reales de lo que se dibuja, siempre
+ * incluyen 0 (piso) y H (alto), y NINGÚN tramo se descarta ⇒ la suma es H por construcción.
+ * Los niveles a menos de `minGap` del anterior se absorben (el borde omitido queda dentro
+ * del tramo contiguo; nunca se mueve un borde ni se inventa uno).
+ *
+ * @param {Array<{y0:number,dy:number,type:string}>} rects  salida de pieceRectsMM (y-up, 0 = piso)
+ * @param {number} H  alto total del mueble
+ * @param {{minGap?:number}} [opts]
+ * @returns {Array<{from:number,to:number,d:number}>}  tramos de abajo hacia arriba
+ */
+export function chainSegments(rects, H, opts = {}) {
+  const minGap = opts.minGap == null ? 20 : opts.minGap
+  const r1 = (v) => Math.round(v * 10) / 10
+  const cand = [0, H]
+  for (const r of rects || []) {
+    if (!r || !(r.dy > 0)) continue
+    const lo = r.y0, hi = r.y0 + r.dy
+    if (r.type === 'baseboard') { cand.push(hi) }                              // tope del zócalo
+    else if (r.type === 'drawer_front' || r.type === 'door' || r.type === 'standard_door') { cand.push(lo, hi) } // bordes de frentes
+    else if (['piso', 'shelf', 'repisa', 'estante', 'base'].includes(r.type)) { cand.push(lo) }                  // borde inferior visible
+  }
+  const levels = [...new Set(cand.filter(v => v > 0 && v < H).map(r1))].sort((a, b) => a - b)
+  const kept = [0]
+  for (const y of levels) { if (y - kept[kept.length - 1] >= minGap) kept.push(y) }
+  // el último nivel interior no puede quedar a <minGap de H: se suelta ese nivel (H manda)
+  while (kept.length > 1 && H - kept[kept.length - 1] < minGap) kept.pop()
+  kept.push(H)
+  const out = []
+  for (let i = 0; i < kept.length - 1; i++) out.push({ from: kept[i], to: kept[i + 1], d: r1(kept[i + 1] - kept[i]) })
+  return out
+}
+
+export default { pieceRectsMM, elevationBox, hasProjectablePieces, chainSegments }

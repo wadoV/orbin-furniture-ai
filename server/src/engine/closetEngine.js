@@ -1886,6 +1886,20 @@ function generateHardwareBOM(cfg, pieces = []) {
   return bom
 }
 
+// ★ A2/F-03 (Fase 1 · R1) — MATERIAL ÚNICO DEL DISEÑO.
+//   El motor NO emitía el material: cada salida (etiquetas, CNC, CSV de fábrica, plano) caía a su propio
+//   fallback ('MDP' en unas, "MDF {t} mm" en otras) y el mismo mueble salía con dos materiales. Ahora el
+//   diseño trae `configuration.materialId` (el que pidió el cliente; si no vino, el que corresponde al
+//   espesor de la carcasa) y `materialName` (familia legible). Las salidas lo imprimen desde acá y NO
+//   inventan fallback. No toca geometría ni precio: sólo agrega campos de salida.
+const MATERIAL_BY_THICKNESS = { 15: 'mdf_15', 18: 'mdf_18', 25: 'mdf_25' }
+function resolveDesignMaterial(config) {
+  const given = (typeof config.materialId === 'string' && config.materialId.trim()) ? config.materialId.trim() : null
+  const materialId = given || MATERIAL_BY_THICKNESS[Number(config.thickness)] || null
+  const fam = materialId && /^(mdf|mdp)(_|$)/i.exec(materialId)
+  return { materialId, materialName: fam ? fam[1].toUpperCase() : null }
+}
+
 function generateProject(params) {
   try {
     const cfg = { ...DEFAULTS, ...params }
@@ -2012,7 +2026,7 @@ function generateProject(params) {
         external: { width: config.width, height: config.height, depth: config.depth },
         internal: internalDimensions
       },
-      configuration: config,
+      configuration: { ...config, ...resolveDesignMaterial(config) },
       pieces: pieces,
       cutList: cutList,
       nesting: nesting,

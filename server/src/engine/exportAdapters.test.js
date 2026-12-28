@@ -220,55 +220,53 @@ describe('exportAdapters · base_regrueso (19 piezas de taller)', () => {
     assert.equal(tampo.extras.orientation, 'y')
   })
 
-  it('CSV: 19 filas de pieza y descuenta canto de 4 lados en el tampo', async () => {
+  // Fase 1 · R1 (A1): el CSV de taller declara el BRUTO como medida principal y el neto («final con
+  // canto») en dos columnas aparte. Columnas: 0 nombre · 1 cant · 2 ancho bruto · 3 alto bruto ·
+  // 4 ancho final · 5 alto final · 6 espesor · 7 tipo · 8 material · 9 canto por borde.
+  const csvRows = async (mod, lang = 'ES') => {
+    const r = await new EA.CSVAdapter().export([mod], { lang })
+    const lines = (await r.blob.text()).replace(/^\uFEFF/, '').trim().split('\n')
+    return { r, lines, row: (name) => {
+      const line = lines.find(l => l.startsWith(`"${name}"`))
+      assert.ok(line, `no hay fila para ${name}`)
+      return line.split(',')
+    } }
+  }
+
+  it('CSV: declara el criterio (bruto) y 19 filas de pieza; el tampo descuenta canto de 4 lados', async () => {
     const mod = baseRegrueso()
-    const r = await new EA.CSVAdapter().export([mod], {})
+    const { r, lines, row } = await csvRows(mod)
     assert.equal(r.metadata.pieceCount, 19)
-    const csv = await r.blob.text()
+    assert.match(lines[0], /bruto/)
     for (const name of ['Tampo 1', 'Puerta 1', 'Regrueso Base 1']) {
-      assert.ok(csv.includes(`"${name}"`), `el CSV no lista "${name}"`)
+      assert.ok(lines.some(l => l.startsWith(`"${name}"`)), `el CSV no lista "${name}"`)
     }
-    const tampoRow = csv.split('\n').find(l => l.startsWith('"Tampo 1"'))
-    assert.ok(tampoRow, 'no hay fila para Tampo 1')
-    const cols = tampoRow.split(',')
-    // edgeT = 0.5mm en los 4 bordes → 1550−1.0 × 530−1.0
-    assert.equal(cols[2], round1(1550 - 1.0).toFixed(1))
-    assert.equal(cols[3], round1(530 - 1.0).toFixed(1))
-    assert.equal(cols[5], '"0.5mm"')
-    assert.equal(cols[8], '"0.5mm"')
+    const cols = row('Tampo 1')
+    // bruto 1550 × 530; final con canto (0.5 mm en los 4 bordes) 1549 × 529
+    assert.equal(Number(cols[2]), 1550)
+    assert.equal(Number(cols[3]), 530)
+    assert.equal(Number(cols[4]), round1(1550 - 1.0))
+    assert.equal(Number(cols[5]), round1(530 - 1.0))
+    assert.match(cols[9], /0\.5 mm/)
   })
 
   it('CSV: cada eje descuenta su canto y las piezas sin canto quedan nominales', async () => {
     const mod = baseRegrueso()
-    const r = await new EA.CSVAdapter().export([mod], {})
-    const csv = await r.blob.text()
-    const row = (name) => {
-      const line = csv.split('\n').find(l => l.startsWith(`"${name}"`))
-      assert.ok(line, `no hay fila para ${name}`)
-      return line.split(',')
-    }
+    const { row } = await csvRows(mod)
+    const net = (c) => [Number(c[4]), Number(c[5])]
+    const longShort = (c) => [Math.max(...net(c)), Math.min(...net(c))]
     // lateral visto x: canto frontal sobre la profundidad → 770 × 523.5
-    const fullSide = row('Lateral Derecho')
-    assert.equal(fullSide[2], '770.0')
-    assert.equal(fullSide[3], '523.5')
-    // lateral corto `{}`: sin canto → 705 × 510
+    assert.deepEqual(longShort(row('Lateral Derecho')), [770, 523.5])
+    // lateral corto `{}`: sin canto → 705 × 510 (decisión del dueño: 510 enteros). KNOWN-FAIL R2: motor da 509.
     const shortSide = row('Lateral Izquierdo')
-    assert.equal(shortSide[2], '705.0')
-    assert.equal(shortSide[3], '510.0')
-    assert.equal(shortSide[5], '""')
-    assert.equal(shortSide[6], '""')
-    assert.equal(shortSide[7], '""')
-    assert.equal(shortSide[8], '""')
+    assert.deepEqual(longShort(shortSide), [705, 510])
+    assert.equal(shortSide[4], shortSide[2], 'sin canto: final = bruto')
+    assert.equal(shortSide[5], shortSide[3], 'sin canto: final = bruto')
+    assert.match(shortSide[9], /sin canto/)
     // divisor x, base y y frente z: el descuento cae en el eje correcto
-    const divider = row('Lateral Central')
-    assert.equal(divider[2], '690.0')
-    assert.equal(divider[3], '503.5')
-    const base = row('Base Inferior')
-    assert.equal(base[2], '1520.0')
-    assert.equal(base[3], '523.5')
-    const frontRail = row('Travesaño Frontal')
-    assert.equal(frontRail[2], '1505.0')
-    assert.equal(frontRail[3], '49.5')
+    assert.deepEqual(longShort(row('Lateral Central')), [690, 503.5])
+    assert.deepEqual(longShort(row('Base Inferior')), [1520, 523.5])
+    assert.deepEqual(longShort(row('Travesaño Frontal')), [1505, 49.5])
   })
 
   it('CSV: etiquetas de canto por pieza (frente / estructura)', () => {

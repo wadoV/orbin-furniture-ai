@@ -1,0 +1,2 @@
+warn: [Orbin] Missing Supabase env vars — check client/.env
+debug: [Analytics Mock] Event: file_exported [object Object]

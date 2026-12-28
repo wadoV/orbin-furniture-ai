@@ -4,21 +4,13 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { usePreferences, mmToDisplay } from '../context/PreferencesContext.jsx'
 import { localizePieceName } from '../engine/pieceNames.js'
+import { cutListMatrix, cutListCSV, grossOf, netOf } from '../engine/cutListTable.js'
+import { pieceTypeLabel, grainText, edgeLetters, criteriaLine, unitDeclaration } from '../engine/shopDocs.js'
 import { formatDateTime } from '../lib/formatLocale.js'
 import { plateOverflow, plateOverflowLabel, plateOverflowTitle, PLATE_LONG_MM, PLATE_SHORT_MM } from '../engine/plateFit.js'
 
-const EDGE_LABEL = (eb) => {
-  if (!eb) return '—'
-  const sides = []
-  if (eb.front)  sides.push('F')
-  if (eb.back)   sides.push('V')
-  if (eb.top)    sides.push('T')
-  if (eb.bottom) sides.push('B')
-  if (eb.left)   sides.push('E')
-  if (eb.right)  sides.push('D')
-  if (eb.all)    return 'All'
-  return sides.join('+') || '—'
-}
+// Fase 1 · R1 (F-04): letras de canto y veta localizadas desde shopDocs (misma fuente que los exports).
+const EDGE_LABEL = (eb, lang) => edgeLetters(eb, lang)
 
 // UX-1 P2 · C: medidas de la lista de corte en la unidad de visualización.
 // mm = EXACTAMENTE como antes (número crudo, cabecera «mm»). La SSOT sigue en mm.
@@ -27,7 +19,7 @@ const dimHeader = (t, unit, axis) => t(`${axis}_${unit === 'cm' || unit === 'in'
 // espesor: mm/cm = número crudo como siempre; in = pulgadas con 2 decimales
 const thickValue = (n, unit, lang) => (unit === 'in' && typeof n === 'number') ? mmToDisplay(n, 'in').toFixed(2) : n
 const thickHeader = (t, unit, lang) => unit === 'in' ? t('cl_thickness_in') : (t('cl_thickness') || (lang === 'EN' ? 'Thick.(mm)' : 'Esp.(mm)'))
-const grainLabel = (t, g) => (g === 'horizontal' || g === 'vertical') ? t(`grain_${g}`) : g
+const grainLabel = (lang, g) => grainText(g, lang)
 
 const TYPE_COLOR = {
   structural:    'text-blue-400',
@@ -41,29 +33,10 @@ const TYPE_COLOR = {
   bancada:       'text-amber-300',
 }
 
-function exportCSV(cutList, getTypeLabel, t, lang, unit) {
-  const headers = [
-    'ID',
-    t('piece_name') || (lang === 'EN' ? 'Name' : 'Nombre / Nome'),
-    t('cl_type') || (lang === 'EN' ? 'Type' : 'Tipo'),
-    dimHeader(t, unit, 'w'),
-    dimHeader(t, unit, 'h'),
-    thickHeader(t, unit, lang),
-    t('cl_grain') || (lang === 'EN' ? 'Grain' : 'Veta/Veio'),
-    t('cl_edges') || (lang === 'EN' ? 'Edges' : 'Cantos/Bordos')
-  ]
-  const rows = cutList.map(p => [
-    p.id,
-    localizePieceName(p.name, lang),
-    getTypeLabel(p.type),
-    dimValue(p.cutWidth, unit),
-    dimValue(p.cutHeight, unit),
-    thickValue(p.thickness, unit, lang),
-    grainLabel(t, p.grainDirection),
-    EDGE_LABEL(p.edgeBanding)
-  ])
-  const csv = [headers, ...rows].map(r => r.map(c => `"${String(c ?? '')}"`).join(',')).join('\n')
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
+function exportCSV(cutList, t, lang, unit) {
+  // Fase 1 · R1 (A1): el CSV exporta EXACTAMENTE lo que muestra la pantalla (misma matriz, cutListTable.js).
+  const csv = cutListCSV(cutList, { lang, unit })
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -74,90 +47,48 @@ function exportCSV(cutList, getTypeLabel, t, lang, unit) {
   URL.revokeObjectURL(url)
 }
 
-function exportPDF(cutList, getTypeLabel, t, lang, unit) {
+function exportPDF(cutList, t, lang, unit) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
-  
-  // TAREA 1: Implement geometric separation and containment boxes
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const sectionHeight = pageHeight / 3;
-  const margin = 10; // TAREA 2: Minimum 10mm margin protection
-  
-  // Draw containment boxes with subtle lines (RGB 200)
-  doc.setDrawColor(200);
-  doc.setLineWidth(0.2);
-  
-  // Front Elevation section
-  doc.rect(margin, margin, pageWidth - 2*margin, sectionHeight - margin);
-  // Top Plan section
-  doc.rect(margin, sectionHeight, pageWidth - 2*margin, sectionHeight - margin);
-  // Isometric section
-  doc.rect(margin, 2*sectionHeight, pageWidth - 2*margin, sectionHeight - margin);
+  const pageW = doc.internal.pageSize.getWidth()
+  const pageH = doc.internal.pageSize.getHeight()
+  const margin = 14
+  const m = cutListMatrix(cutList, { lang, unit })
 
-  // TAREA 2: Ensure text elements respect minimum margins
-  const safeTextY = margin + 8; // 10mm margin + 8mm offset for first text
-  
-  doc.setFontSize(18);
-  doc.setTextColor(245, 166, 35);
-  doc.text(`Orbin AI — ${t('cut_list')}`, margin + 4, safeTextY);
+  // F-16: se quitaron las 3 cajas de «contención» (alzado/planta/isométrica) que cruzaban la tabla y
+  // la dejaban en 2/3 del ancho; la tabla ahora usa todo el ancho útil, sin nombres ni IDs truncados.
+  doc.setFontSize(18)
+  doc.setTextColor(245, 166, 35)
+  doc.text(`Orbin AI — ${t('cut_list')}`, margin, 18)
 
-  doc.setFontSize(9);
-  doc.setTextColor(160, 160, 160);
-  const genLbl = t('cl_generated');
-  const totPieces = t('cl_total_pieces');
-  doc.text(`${genLbl}: ${formatDateTime(new Date(), lang)}  |  ${totPieces}: ${cutList.length}`, margin + 4, safeTextY + 8);
+  doc.setFontSize(9)
+  doc.setTextColor(120, 120, 120)
+  doc.text(`${t('cl_generated')}: ${formatDateTime(new Date(), lang)}  |  ${t('cl_total_pieces')}: ${cutList.length}`, margin, 25)
+  doc.text(`${m.criteria}  ·  ${unitDeclaration(lang, unit)}`, margin, 30)
 
-  const headers = [[
-    'ID',
-    t('piece_name') || (lang === 'EN' ? 'Name' : 'Nombre / Nome'),
-    t('cl_type') || (lang === 'EN' ? 'Type' : 'Tipo'),
-    dimHeader(t, unit, 'w'),
-    dimHeader(t, unit, 'h'),
-    thickHeader(t, unit, lang),
-    t('cl_grain') || (lang === 'EN' ? 'Grain' : 'Veta/Veio'),
-    t('cl_edges') || (lang === 'EN' ? 'Edges' : 'Cantos/Bordos')
-  ]]
-  const rows = cutList.map(p => [
-    p.id,
-    localizePieceName(p.name, lang),
-    getTypeLabel(p.type),
-    dimValue(p.cutWidth, unit),
-    dimValue(p.cutHeight, unit),
-    thickValue(p.thickness, unit, lang),
-    grainLabel(t, p.grainDirection),
-    EDGE_LABEL(p.edgeBanding)
-  ])
-
+  const usable = pageW - 2 * margin   // 269 mm en A4 apaisado
+  const widths = [38, 58, 30, 22, 22, 34, 16, 22, 27]   // suman 269
   autoTable(doc, {
-    startY: 32,
-    head: headers,
-    body: rows.map(row => row.map(cell => {
-      // TAREA 2: Text truncation for overflow protection
-      if (typeof cell === 'string' && cell.length > 25) {
-        return cell.substring(0, 22) + '...';
-      }
-      return cell;
-    })),
+    startY: 34,
+    head: [m.headers],
+    body: m.rows,
     theme: 'grid',
-    headStyles: {
-      fillColor: [20, 20, 20],
-      textColor: [245, 166, 35],
-      fontStyle: 'bold',
-      fontSize: 8
-    },
+    tableWidth: usable,
+    styles: { overflow: 'linebreak', cellPadding: 1.6 },
+    headStyles: { fillColor: [20, 20, 20], textColor: [245, 166, 35], fontStyle: 'bold', fontSize: 8 },
     alternateRowStyles: { fillColor: [25, 25, 25] },
     bodyStyles: { textColor: [220, 220, 220], fontSize: 7.5, fillColor: [15, 15, 15] },
     columnStyles: {
-      0: { cellWidth: 28, fontStyle: 'bold' },
-      1: { cellWidth: 55 },
-      2: { cellWidth: 30 },
-      3: { cellWidth: 22, halign: 'right' },
-      4: { cellWidth: 22, halign: 'right' },
-      5: { cellWidth: 18, halign: 'right' },
-      6: { cellWidth: 20 },
-      7: { cellWidth: 20 }
+      0: { cellWidth: widths[0], fontStyle: 'bold' },
+      1: { cellWidth: widths[1] },
+      2: { cellWidth: widths[2] },
+      3: { cellWidth: widths[3], halign: 'right' },
+      4: { cellWidth: widths[4], halign: 'right' },
+      5: { cellWidth: widths[5], halign: 'right' },
+      6: { cellWidth: widths[6], halign: 'right' },
+      7: { cellWidth: widths[7] },
+      8: { cellWidth: widths[8] },
     },
-    margin: { top: 32, left: 14, right: 14 }
+    margin: { top: 14, left: margin, right: margin, bottom: 14 },
   })
 
   const pageCount = doc.getNumberOfPages()
@@ -165,8 +96,7 @@ function exportPDF(cutList, getTypeLabel, t, lang, unit) {
     doc.setPage(i)
     doc.setFontSize(7)
     doc.setTextColor(100, 100, 100)
-    const pagLbl = t('cl_page')
-    doc.text(`Orbin AI v2.2 — ${pagLbl} ${i}/${pageCount}`, doc.internal.pageSize.getWidth() - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' })
+    doc.text(`Orbin AI v2.2 — ${t('cl_page')} ${i}/${pageCount}`, pageW - margin, pageH - 8, { align: 'right' })
   }
 
   doc.save(`lista-de-corte-orbin-${Date.now()}.pdf`)
@@ -206,12 +136,8 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
 
   const isHidden = (p) => hiddenPieceIds.has(pieceKey(p))
 
-  const typeLabel = (type) => {
-    if (type === 'drawer_front')  return t('drawer_front_label')
-    if (type === 'standard_door') return t('standard_door_label')
-    if (type === 'bancada')       return t('bancada_label', 'Bancada')  // ★ F4 2026-07-19
-    return type
-  }
+  // Fase 1 · R1 (F-04): el tipo sale del catálogo compartido (shopDocs) — la MISMA fuente que usan los exports.
+  const typeLabel = (type) => pieceTypeLabel(type, lang)
 
   if (!cutList?.length) return null
 
@@ -274,13 +200,13 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
             />
           </div>
           <button
-            onClick={() => exportPDF(cutList, typeLabel, t, lang, unit)}
+            onClick={() => exportPDF(cutList, t, lang, unit)}
             className="btn-secondary flex items-center justify-center gap-1.5 text-xs py-1.5 flex-1 sm:flex-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <FileText size={12} aria-hidden="true" /> {t('export_pdf')}
           </button>
           <button
-            onClick={() => exportCSV(cutList, typeLabel, t, lang, unit)}
+            onClick={() => exportCSV(cutList, t, lang, unit)}
             className="btn-secondary flex items-center justify-center gap-1.5 text-xs py-1.5 flex-1 sm:flex-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Download size={12} aria-hidden="true" /> {t('export_csv')}
@@ -296,8 +222,9 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
               <Th k="id">ID</Th>
               <Th k="name">{t('piece_name')}</Th>
               <Th k="type">{t('cl_type')}</Th>
-              <Th k="cutWidth">{dimHeader(t, unit, 'w')}</Th>
-              <Th k="cutHeight">{dimHeader(t, unit, 'h')}</Th>
+              <Th k="nominalWidth">{dimHeader(t, unit, 'w')}</Th>
+              <Th k="nominalHeight">{dimHeader(t, unit, 'h')}</Th>
+              <Th k="cutWidth">{t('cl_net_header')}</Th>
               <Th k="thickness">{thickHeader(t, unit, lang)}</Th>
               <Th k="grainDirection">{t('cl_grain')}</Th>
               <th scope="col" className="px-3 py-2.5 text-left text-xs font-semibold text-muted uppercase tracking-wider">{t('cl_edges')}</th>
@@ -307,12 +234,14 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
           </thead>
           <tbody className="divide-y divide-border">
             {filtered.length === 0 ? (
-              <tr><td colSpan={10} className="px-3 py-6 text-center text-muted">{t('cl_empty')}</td></tr>
+              <tr><td colSpan={11} className="px-3 py-6 text-center text-muted">{t('cl_empty')}</td></tr>
             ) : filtered.map((p, i) => {
               const selected = isPieceSelected(p)
               const key = pieceKey(p)
-              const w = p.cutWidth ?? p.width
-              const h = p.cutHeight ?? p.height
+              // Fase 1 · R1 (A1): medida PRINCIPAL = BRUTO de corte; el neto («final con canto») va aparte.
+              const w = grossOf(p).w ?? p.width
+              const h = grossOf(p).h ?? p.height
+              const net = netOf(p)
               const plateIssue = plateOverflow(w, h)
               const exceedsMdfPlate = plateIssue !== null
               return (
@@ -340,10 +269,11 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
                 <td className={`px-3 py-2.5 text-xs font-mono ${TYPE_COLOR[p.type] || 'text-muted'}`}>{typeLabel(p.type)}</td>
                 <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (w > PLATE_LONG_MM || (plateIssue === 'SHORT' && w > PLATE_SHORT_MM)) ? 'text-amber-400 font-black' : ''}`}>{f(w)}</td>
                 <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (h > PLATE_LONG_MM || (plateIssue === 'SHORT' && h > PLATE_SHORT_MM)) ? 'text-amber-400 font-black' : ''}`}>{f(h)}</td>
+                <td className="px-3 py-2.5 font-mono text-right text-muted text-xs" title={t('cl_net_header')}>{f(net.w)} × {f(net.h)}</td>
 
                 <td className="px-3 py-2.5 font-mono text-right text-muted">{p.thickness == null ? '—' : thickValue(p.thickness, unit, lang)}</td>
-                <td className="px-3 py-2.5 text-xs text-muted capitalize">{grainLabel(t, p.grainDirection)}</td>
-                <td className="px-3 py-2.5 font-mono text-xs text-primary">{EDGE_LABEL(p.edgeBanding)}</td>
+                <td className="px-3 py-2.5 text-xs text-muted capitalize">{grainLabel(lang, p.grainDirection)}</td>
+                <td className="px-3 py-2.5 font-mono text-xs text-primary">{EDGE_LABEL(p.edgeBanding, lang)}</td>
                 {/* ── Botón Ojo ───────────────────────────────────── */}
                 <td className="px-1 py-2.5 text-center">
                   <button
@@ -380,6 +310,7 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
         <span><span className="text-primary font-mono">B</span>={t('cl_edge_b')}</span>
         <span><span className="text-primary font-mono">E/D</span>={t('cl_edge_ed')}</span>
         <span>{t('cl_measures_in')} <span className="text-white font-mono">{unit.toUpperCase()}</span></span>
+        <span>{criteriaLine(lang)}</span>
       </div>
     </div>
   )

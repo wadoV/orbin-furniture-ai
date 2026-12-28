@@ -7,6 +7,7 @@
 import { generateFactoryCutlist } from './CutlistGenerator.js'
 import { AEREO_MOUNT } from './domainConstants.js'
 import { MATERIAL } from './constants.js'
+import { materialInfo } from './shopDocs.js'
 
 // ★ AUDIT-FIX 2026-12-21: antes 2440×1830 (hoja imperial 8×4 pies, no es la placa BR).
 const SHEET_WIDTH=MATERIAL.PLATE_WIDTH, SHEET_HEIGHT=MATERIAL.PLATE_HEIGHT, SAW_KERF=MATERIAL.SAW_KERF, EDGE_MARGIN=MATERIAL.NESTING_MARGIN
@@ -178,7 +179,9 @@ export function extractPieces(modules){
           h:p.height||100,
           t:p.thickness||18,
           type,
-          material:p.material||cfg.materialId||'MDP',
+          rawType:p.type,
+          // A2/F-03: UN solo material, el del diseño (sin fallback 'MDP'); «—» si el motor no lo declara.
+          material:materialInfo(cfg).family||'—',
           L1:label(f&&f.front),
           L2:label(f&&f.back),
           A1:label(f&&f.left),
@@ -198,10 +201,10 @@ export function extractPieces(modules){
     const edgeLabel=edgeT>0?edgeT:1
     const label=(on)=>on?`${edgeLabel}mm`:''
     const W=cfg.width||600,H=cfg.height||720,D=cfg.depth||580,T=cfg.thickness||18,BT=cfg.backThickness||6
-    const material=cfg.materialId||cfg.material||'MDP'
+    const material=materialInfo(cfg).family||'—'
     const push=(name,w,h,t,type,mat)=>{
       const f=edgeFlagsForPiece({name,type})
-      pieces.push({moduleId:modId,name,w,h,t,type,material:mat||material,L1:label(f&&f.front),L2:label(f&&f.back),A1:label(f&&f.left),A2:label(f&&f.right),edgeT})
+      pieces.push({moduleId:modId,name,w,h,t,type,rawType:type,material:mat||material,L1:label(f&&f.front),L2:label(f&&f.back),A1:label(f&&f.left),A2:label(f&&f.right),edgeT})
     }
     // Nombres canónicos del motor (ES): así `localizePieceName` los traduce igual que
     // las piezas reales y la etiqueta térmica coincide con el plano en PT/EN.
@@ -209,7 +212,7 @@ export function extractPieces(modules){
     push('Lateral Derecho',D,H,T,'structural')
     push('Techo',W-2*T,D,T,'structural')
     push('Base Inferior',W-2*T,D,T,'structural')
-    push('Fondo',W,H,BT,'structural','HDF')
+    push('Fondo',W,H,BT,'structural')
     const shelves=cfg.numShelves||cfg.shelfCount||cfg.divisions||0
     for(let s=0;s<shelves;s++)push(`Estante ${s+1}`,W-2*T,D-20,T,'shelf')
     const drawers=cfg.numDrawers||cfg.drawerCount||0

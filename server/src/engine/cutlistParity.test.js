@@ -35,11 +35,11 @@ describe('Paridad de medidas netas: server cutList ↔ CSV del cliente', () => {
       const server = d.cutList.map(r => key(r.cutWidth, r.cutHeight)).sort()
       // Lo que recibe el taller: el CSV (Nombre, Cantidad, Largo, Ancho, …).
       const out = CG.generateFactoryCutlist(EA.extractPieces([d]), { edgeThickness: d.configuration.edgeBandThickness })
-      const lines = (await out.blob.text()).replace(/^\uFEFF/, '').trim().split('\n').slice(1)
+      const lines = (await out.blob.text()).replace(/^\uFEFF/, '').trim().split('\n').slice(2)
       const client = []
       for (const line of lines) {
         const cols = line.match(/("[^"]*"|[^,]+)/g)
-        for (let i = 0; i < Number(cols[1]); i++) client.push(key(Number(cols[2]), Number(cols[3])))
+        for (let i = 0; i < Number(cols[1]); i++) client.push(key(Number(cols[4]), Number(cols[5])))
       }
       // Medidas netas Y cantidades: una fila del servidor = una pieza física del CSV.
       assert.deepEqual(client.sort(), server)

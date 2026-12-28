@@ -1,7 +1,16 @@
 /**
  * Orbin AI — Cutlist Generator
  * ★ PROTECTED: Industrial CNC Cutlist logic with edgebanding deductions
+ *
+ * ★ Fase 1 · R1 (2026-12-28) — A1/F-02, A2/F-03, F-04, F-05:
+ *   · la medida principal es el BRUTO de corte (la que imprimen etiquetas, plano y CNC); el NETO
+ *     («final con canto») va en dos columnas aparte, así la paridad de canto servidor↔cliente sigue medible;
+ *   · el CSV declara su criterio en la primera fila y el canto POR BORDE en cada pieza;
+ *   · idioma (`options.lang`, PT por defecto) y unidad (`options.unit`) de la app; tipos localizados;
+ *   · material = el del diseño (sin fallback 'MDP'), con el espesor de cada pieza.
  */
+import { dt, dimNum, unitName, pieceTypeLabel, edgeLetters, edgeSpec, materialInfo, criteriaLine } from './shopDocs.js'
+import { localizePieceName } from './pieceNames.js'
 
 /**
  * Canto declarado por el MOTOR (`edgeBanding`) → bordes que llevan cinta.
@@ -95,16 +104,32 @@ export function generateFactoryCutlist(rawPieces, options = {}) {
     const lA1 = widthIsLong ? (labelsH[0] || '') : (labelsW[0] || '')
     const lA2 = widthIsLong ? (labelsH[1] || '') : (labelsW[1] || '')
 
+    // Canto USADO en esta pieza, por borde (declarado por el motor o derivado de la regla por tipo).
+    let usedEb = null
+    if (declared) usedEb = (p.edgeBanding && typeof p.edgeBanding === 'object') ? p.edgeBanding : declared
+    else if (p.type === 'door' || p.type === 'drawer_front') usedEb = { front: true, back: true, left: true, right: true }
+    else if ((p.type === 'structural' || p.type === 'shelf') && !p.name.includes('Back') && !p.name.includes('Fondo')) usedEb = { front: true }
+    else if (p.type === 'drawer_box') usedEb = { front: true }
+    else if (p.type === 'baseboard') usedEb = { front: true, back: true }
+
     return {
       name: p.name,
+      rawType: p.rawType || p.type,
+      grossW: p.w,
+      grossH: p.h,
+      netW,
+      netH,
+      thickness: p.t,
       netoLargo: netoLargo.toFixed(1),
       netoAncho: netoAncho.toFixed(1),
-      material: p.material || 'MDP',
+      material: p.material || '—',
+      usedEb,
+      edgeT: edgeThickness,
       L1: lL1,
       L2: lL2,
       A1: lA1,
       A2: lA2,
-      signature: `${p.name}_${netoLargo.toFixed(1)}_${netoAncho.toFixed(1)}_${p.material}_${lL1}_${lL2}_${lA1}_${lA2}`
+      signature: `${p.name}_${p.w}_${p.h}_${netW}_${netH}_${p.t}_${p.material}_${JSON.stringify(usedEb)}`
     }
   })
 
@@ -118,24 +143,43 @@ export function generateFactoryCutlist(rawPieces, options = {}) {
     }
   })
 
-  // Build CSV content
-  const headers = ['Nombre Pieza', 'Cantidad', 'Largo', 'Ancho', 'Material', 'Tapacanto L1', 'Tapacanto L2', 'Tapacanto A1', 'Tapacanto A2']
-  let csv = headers.join(',') + '\n'
+  // Build CSV content — idioma y unidad de la app (antes: español fijo y mm fijo).
+  const lang = options.lang || 'PT'
+  const unit = options.unit || 'mm'
+  const un = unitName(unit)
+  const num = (v) => dimNum(v, unit)
+  const net = dt(lang, 'cl_net_header')
+  const headers = [
+    dt(lang, 'piece_name'),
+    dt(lang, 'qty'),
+    dt(lang, `w_${un}`),            // el orden de ejes es el de la pantalla: ancho, luego alto
+    dt(lang, `h_${un}`),
+    `${net} · ${dt(lang, `w_${un}`)}`,
+    `${net} · ${dt(lang, `h_${un}`)}`,
+    unit === 'in' ? dt(lang, 'cl_thickness_in') : dt(lang, 'cl_thickness'),
+    dt(lang, 'cl_type'),
+    dt(lang, 'doc_material'),
+    dt(lang, 'doc_edges_col'),
+  ]
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const lines = [[criteriaLine(lang)], headers].map(r => r.map(q).join(','))
 
   Object.values(grouped).forEach(g => {
     const row = [
-      `"${g.name}"`,
+      q(localizePieceName(g.name, lang)),
       g.quantity,
-      g.netoLargo,
-      g.netoAncho,
-      `"${g.material}"`,
-      `"${g.L1}"`,
-      `"${g.L2}"`,
-      `"${g.A1}"`,
-      `"${g.A2}"`
+      num(g.grossW),
+      num(g.grossH),
+      num(g.netW),
+      num(g.netH),
+      unit === 'in' ? dimNum(g.thickness, 'in').toFixed(2) : g.thickness,
+      q(pieceTypeLabel(g.rawType, lang)),
+      q(g.material === '—' ? '—' : `${g.material} ${num(g.thickness)} ${un}`),
+      q(edgeSpec(g.usedEb, g.edgeT, unit, lang)),
     ]
-    csv += row.join(',') + '\n'
+    lines.push(row.join(','))
   })
+  const csv = lines.join('\n') + '\n'
 
   // BOM (Byte Order Mark) for Excel UTF-8 compatibility
   const bom = new Uint8Array([0xEF, 0xBB, 0xBF])
