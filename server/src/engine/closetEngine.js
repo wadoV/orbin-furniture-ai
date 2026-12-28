@@ -146,6 +146,18 @@ const DEFAULTS = {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+// ★ Ronda 2A · T2 (A4) — CANTO DEL FONDO DE 6 mm SEGÚN MONTAJE (regla del dueño).
+//   El fondo lleva tapacanto SOLO cuando va SOBREPUESTO en los laterales (backStyle 'nailed': clavado sobre
+//   los cantos traseros, su perímetro queda a la vista) Y el mueble NO tiene tamponamiento. Ranurado
+//   ('grooved') o embutido entre laterales ('screwed' / sin backStyle) → NUNCA lleva canto.
+//   El dato vive acá (piece.edgeBanding): CSV, etiquetas, folha de corte, plano y 3D lo leen de la pieza.
+//   Antes el fondo heredaba el default de makePiece ({front:true}) y cada documento lo interpretaba distinto.
+function backPanelMount(cfg) { return cfg && cfg.backStyle === 'nailed' ? 'sobrepuesto' : 'embutido' }
+function backPanelEdgeBanding(cfg) {
+  const noTamponado = !cfg || !cfg.tamponado || cfg.tamponado === 'none'
+  return (backPanelMount(cfg) === 'sobrepuesto' && noTamponado) ? { all: true } : {}
+}
+
 function makePiece(id, name, type, w, h, t, qty, x, y, z, grainDir, edgeBanding, notes, frontType = null, orientation = null) {
   return {
     id, name, type,
@@ -439,7 +451,7 @@ function generateDeskFurniture(cfg) {
     pieces.push(makePiece(nextId('PED-BASE'), 'Base Pedestal', 'piso', pedInterior, D - BT, T, 1, pedMidX, T/2, (D - BT)/2, 'horizontal', { front: true }))
 
     // Fondo solo detrás del pedestal (el vano queda abierto para cables)
-    pieces.push(makePiece(nextId('PED-FUNDO'), 'Fondo Pedestal', 'fondo', pedInterior, latH - T, BT, 1, pedMidX, (latH + T)/2, BT/2 /* ★ 0.C: trasera = z 0 */, 'none'))
+    pieces.push(makePiece(nextId('PED-FUNDO'), 'Fondo Pedestal', 'fondo', pedInterior, latH - T, BT, 1, pedMidX, (latH + T)/2, BT/2 /* ★ 0.C: trasera = z 0 */, 'none', {}))
   }
 
   // Faldón trasero (modesty panel) — rigidiza el conjunto a la altura correcta:
@@ -910,7 +922,9 @@ function generateFurniture(params) {
   const fondoZ = (cfg.backStyle === 'grooved') ? grooveDepth + BT/2
     : (cfg.backStyle === 'nailed') ? -BT/2
     : BT/2
-  pieces.push(makePiece(nextId('FUNDO'), 'Fondo', 'fondo', backWidth, backH, BT, 1, W/2, BH3 + T + baseBackH/2, fondoZ, 'none'))
+  pieces.push(makePiece(nextId('FUNDO'), 'Fondo', 'fondo', backWidth, backH, BT, 1, W/2, BH3 + T + baseBackH/2, fondoZ, 'none',
+    backPanelEdgeBanding(cfg),
+    backPanelMount(cfg) === 'sobrepuesto' ? (backPanelEdgeBanding(cfg).all ? 'Fondo sobrepuesto — con tapacanto (sin tamponado)' : 'Fondo sobrepuesto — sin tapacanto (el mueble lleva tamponado)') : 'Fondo embutido/ranurado — sin tapacanto'))
 
   // ★ RODAPIÉ UNIVERSAL 2026-07-20: recuo desde SSOT (BASEBOARD.INSET = 100mm, estándar
   //   BR 10–15cm) con clamp para fondos poco profundos. Antes era `50` hardcodeado, por
@@ -2140,6 +2154,7 @@ function loadPreset(presetName, overrides = {}) {
 }
 
 module.exports = {
+  backPanelEdgeBanding, backPanelMount,
   generateProject,
   generateProjectAutoSplit,
   generateFurniture,

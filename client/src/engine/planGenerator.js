@@ -52,7 +52,7 @@ const PLAN_I18N = {
     cj_empresa:'EMPRESA', cj_setor:'SETOR', cj_material:'MATERIAL', cj_desenhista:'DESENHISTA',
     cj_pecas:'PEÇAS', cj_data:'DATA',
     def_empresa:'Sua Marcenaria', def_setor:'Montagem',
-    grain_none:'sem borda', grain_vert:'frente · vertical', grain_4:'frente · 4 lados', grain_horiz:'frente · horizontal',
+    grain_none:'sem borda', grain_fondo_edge:'com borda · 4 lados', grain_vert:'frente · vertical', grain_4:'frente · 4 lados', grain_horiz:'frente · horizontal',
   },
   ES: {
     locale:'es-ES',
@@ -75,7 +75,7 @@ const PLAN_I18N = {
     cj_empresa:'EMPRESA', cj_setor:'SECTOR', cj_material:'MATERIAL', cj_desenhista:'DISEÑADOR',
     cj_pecas:'PIEZAS', cj_data:'FECHA',
     def_empresa:'Tu Carpintería', def_setor:'Montaje',
-    grain_none:'sin canto', grain_vert:'frente · vertical', grain_4:'frente · 4 lados', grain_horiz:'frente · horizontal',
+    grain_none:'sin canto', grain_fondo_edge:'con canto · 4 lados', grain_vert:'frente · vertical', grain_4:'frente · 4 lados', grain_horiz:'frente · horizontal',
   },
   EN: {
     locale:'en-US',
@@ -98,7 +98,7 @@ const PLAN_I18N = {
     cj_empresa:'COMPANY', cj_setor:'SECTOR', cj_material:'MATERIAL', cj_desenhista:'DESIGNER',
     cj_pecas:'PIECES', cj_data:'DATE',
     def_empresa:'Your Workshop', def_setor:'Assembly',
-    grain_none:'no edge', grain_vert:'front · vertical', grain_4:'front · 4 sides', grain_horiz:'front · horizontal',
+    grain_none:'no edge', grain_fondo_edge:'edged · 4 sides', grain_vert:'front · vertical', grain_4:'front · 4 sides', grain_horiz:'front · horizontal',
   },
 }
 // ★ 2026-07-26 — NORMALIZACIÓN ÚNICA DEL IDIOMA. Convivían TRES fallbacks distintos
@@ -161,14 +161,18 @@ function groupPieces(pieces, lang) {
     if (!w || !h) continue
     const largo = Math.max(w, h), ancho = Math.min(w, h)
     const base = String(p.name || p.type || 'Peça').replace(/\s*\d+$/, '').replace(/\s*\([^)]*\)\s*$/, '').trim()
-    const key = `${base}|${largo}x${ancho}x${t}`
+    // ★ Ronda 2A · T2 (A4): el canto DECLARADO por el motor viaja a la fila (antes la folha lo deducía del tipo).
+    const edge = (p.edgeBanding && typeof p.edgeBanding === 'object' && !Array.isArray(p.edgeBanding)) ? p.edgeBanding : null
+    const key = `${base}|${largo}x${ancho}x${t}|${edge ? JSON.stringify(edge) : ''}`
     const qty = num(p.quantity, 1)
     if (map.has(key)) map.get(key).qty += qty
-    else map.set(key, { name: localizePieceName(base, lang), nameCanonical: base, largo, ancho, t, qty, type: p.type })
+    else map.set(key, { name: localizePieceName(base, lang), nameCanonical: base, largo, ancho, t, qty, type: p.type, edge })
   }
   return [...map.values()]
 }
-function grainLabel(type, D) {
+function grainLabel(type, D, edge) {
+  // Fondo: manda el canto que declara el motor (sobrepuesto y sin tamponado ⇒ lleva canto; ranurado/embutido ⇒ no).
+  if (type === 'fondo' && edge && (edge.all || edge.front || edge.back || edge.top || edge.bottom || edge.left || edge.right)) return D.grain_fondo_edge
   if (type === 'fondo' || type === 'drawer_bottom') return D.grain_none
   if (type === 'lateral' || type === 'divider' || type === 'tamponado') return D.grain_vert
   if (type === 'door' || type === 'drawer_front') return D.grain_4
@@ -648,7 +652,7 @@ function buildCutlist(rows, P, y0, D) {
     g += `<g transform="translate(${tx},${ry})" font-size="11" fill="${P.text}">`
     g += `<text x="0" y="0">${esc(trunc(r.name, 40))}</text><text x="300" y="0" text-anchor="middle">${r.qty}</text>`
     g += `<text x="420" y="0">${r.largo} × ${r.ancho}</text><text x="640" y="0" text-anchor="middle">${r.t}</text>`
-    g += `<text x="730" y="0" fill="${P.muted}">${esc(trunc(grainLabel(r.type, D), 25))}</text></g>`
+    g += `<text x="730" y="0" fill="${P.muted}">${esc(trunc(grainLabel(r.type, D, r.edge), 25))}</text></g>`
     if (i < shown.length - 1) g += `<line x1="${tx}" y1="${ry + 10}" x2="${tx + 912}" y2="${ry + 10}" stroke="${P.rule}" stroke-width="1"/>`
   })
   if (trunc_rows) g += `<text x="${tx}" y="${rowTop + (maxRows - 1) * rowStep}" font-size="10" fill="${P.muted}">${D.more_pieces.replace('{n}', rows.length - (maxRows - 1))}</text>`
@@ -1008,7 +1012,7 @@ export function generateCutlistSheetsSVG(modules, options = {}) {
     `<g transform="translate(${x},${y})" font-size="9.5" fill="${P.text}">` +
     `<text x="0" y="0">${esc(trunc(r.name, 30))}</text><text x="238" y="0" text-anchor="middle">${r.qty}</text>` +
     `<text x="270" y="0">${r.largo} × ${r.ancho}</text><text x="386" y="0" text-anchor="middle">${r.t}</text>` +
-    `<text x="410" y="0" fill="${P.muted}">${esc(trunc(grainLabel(r.type, D), 22))}</text></g>`
+    `<text x="410" y="0" fill="${P.muted}">${esc(trunc(grainLabel(r.type, D, r.edge), 22))}</text></g>`
 
   const pages = []
   for (let pg = 0; pg < pageCount; pg++) {
@@ -1038,3 +1042,6 @@ export function generateCutlistSheetsSVG(modules, options = {}) {
 }
 
 export default generateModulePlanSVG
+
+// Sólo para tests (Ronda 2A · T2): la fila de la folha de corte para una pieza.
+export const __folhaEdgeLabel = (piece, lang = 'PT') => { const r = groupPieces([piece], lang)[0]; return grainLabel(r.type, LX(lang), r.edge) }
