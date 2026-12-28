@@ -13,8 +13,11 @@
  *   lines      — [{ text, mono? }] líneas de meta (medidas, detalle, módulos·piezas…)
  *   verified   — { label } muestra el escudo de verificado
  *   actions    — nodos de acción (se alinean en una fila; área táctil ≥44 px)
+ *   notes      — [{ code, text, level }] notas técnicas; si hay, la tarjeta muestra el desplegable (guiado por datos)
+ *   notesLabel — texto ya localizado del botón de notas (p. ej. «15 notas técnicas»)
  *   children   — contenido extra bajo las acciones (p. ej. notas técnicas desplegables)
  */
+import { useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 
 const BOX_W = 160, BOX_H = 112, PAD = 10
@@ -52,7 +55,8 @@ export function GalleryThumb({ w, h, drawers = 0, doors = 0, layout }) {
   )
 }
 
-export default function GalleryCard({ title, thumb, category, badges = [], lines = [], verified, actions, children }) {
+export default function GalleryCard({ title, thumb, category, badges = [], lines = [], verified, actions, notes = [], notesLabel, children }) {
+  const [notesOpen, setNotesOpen] = useState(false)
   return (
     <article className="group flex flex-col gap-3 p-4 rounded-2xl bg-surface border border-border hover:bg-surface-2 hover:border-primary/40 focus-within:border-primary/40 transition-colors min-w-0">
       {thumb && (
@@ -63,7 +67,7 @@ export default function GalleryCard({ title, thumb, category, badges = [], lines
 
       <div className="flex items-start justify-between gap-2 min-w-0">
         <h3 className="text-sm font-semibold text-white leading-snug line-clamp-2 break-words min-w-0">{title}</h3>
-        {verified && <ShieldCheck size={16} className="text-success shrink-0 mt-0.5" aria-label={verified.label} />}
+        {verified && <ShieldCheck size={16} className="text-primary shrink-0 mt-0.5" aria-label={verified.label} />}
       </div>
 
       {(category || badges.length > 0) && (
@@ -90,6 +94,27 @@ export default function GalleryCard({ title, thumb, category, badges = [], lines
       )}
 
       {actions && <div className="flex items-center gap-2 mt-auto pt-1 [&>button]:min-h-[44px]">{actions}</div>}
+      {notes.length > 0 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setNotesOpen(o => !o)}
+            aria-expanded={notesOpen}
+            className="btn-secondary self-start min-h-[44px] px-3 py-1.5 text-xs text-muted"
+          >
+            {notesLabel} {notesOpen ? '▴' : '▾'}
+          </button>
+          {notesOpen && (
+            <ul className="space-y-1.5">
+              {notes.map(n => (
+                <li key={n.code} className={`text-xs leading-snug pl-3 border-l-2 text-muted ${n.level === 'error' ? 'border-primary/60' : 'border-border'}`}>
+                  {n.text}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
       {children}
     </article>
   )

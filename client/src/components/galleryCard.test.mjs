@@ -32,3 +32,25 @@ test('la miniatura conserva la proporción: escala única en x e y y svg con mee
   assert.match(CARD, /preserveAspectRatio="xMidYMid meet"/)
   assert.match(CARD, /const rw = W \* k, rh = H \* k/)
 })
+
+test('la píldora de tipo usa las claves del selector de módulo (no el código crudo) y existen en PT/ES/EN', async () => {
+  const { MODULE_TYPE_KEYS } = await import('../data/galleryCategories.js')
+  assert.match(CATALOG, /MODULE_TYPE_KEYS\[d\.module_type\]/)
+  const form = read('./InputPanel.jsx')
+  for (const [code, key] of Object.entries(MODULE_TYPE_KEYS)) {
+    assert.ok(form.includes(`t('${key}'`), `el formulario usa la clave ${key} (${code})`)
+    for (const l of ['PT', 'ES', 'EN']) assert.equal(typeof translations[l][key], 'string', `${l}.${key}`)
+  }
+})
+test('Fix 2: pie y estados de la galería salen del catálogo (sin español fijo)', () => {
+  assert.ok(!/plantilla\{|Aún no hay|Sin resultados para este filtro|No pudimos/.test(CATALOG))
+  for (const k of ['gal_count', 'gal_count_one', 'gal_empty_none', 'gal_empty_filter', 'gal_load_error', 'gal_delete_error'])
+    for (const l of ['PT', 'ES', 'EN']) assert.equal(typeof translations[l][k], 'string', `${l}.${k}`)
+  assert.match(translations.PT.gal_count, /modelos/)
+})
+test('Fix 4: escudo «verificado» en ámbar de la casa; Fix 1: notas guiadas por datos, sin casos por nombre/ID', () => {
+  assert.match(CARD, /ShieldCheck[^>]*text-primary/)
+  assert.ok(!/text-success/.test(CARD))
+  assert.match(CARD, /notes\.length > 0/)
+  assert.ok(!/Ilha|wt-ilha|workshop|taller/i.test(CARD), 'GalleryCard no conoce plantillas concretas')
+})
