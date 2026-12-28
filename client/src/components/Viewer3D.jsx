@@ -33,6 +33,7 @@ import { AEREO_MOUNT } from '../engine/domainConstants.js'
 import { normalizeRotation, rotationOffset, moduleWorldBox, buildDimensionPlan, chainLabel } from '../lib/dimensionLayout.js'
 import { buildDimensionOverlay, buildAxesOverlay, disposeOverlay } from '../lib/dimensionOverlay.js'
 import { countertopEligibility, buildCountertopClusters } from '../lib/countertopLayout.js'
+import { pieceCardLift } from '../lib/pieceCardPlacement.js'
 
 // Captura técnica (plano gris CAD): esconde y restaura las texturas PBR (bumpMap)
 // para que las vistas del plano queden en gris plano, sin veta de madera. [2026-07]
@@ -187,6 +188,26 @@ export default function Viewer3D({
   const [orbitMode,   setOrbitMode]   = useState(false)
   const [openDrawers, setOpenDrawers] = useState(new Set())
   const [hoveredInfo, setHoveredInfo] = useState(null)
+  // ★ UX-1 micro-fix 2 (2026-12-27): la tarjeta de pieza se mantiene ENTERA dentro del área segura.
+  //   Si el visor se extiende bajo el borde de la ventana (ventanas bajas), se sube lo justo.
+  //   Solo presentación: no cambia contenido ni comportamiento de la tarjeta.
+  const viewerRootRef = useRef(null)
+  const pieceCardRef = useRef(null)
+  const [cardLift, setCardLift] = useState(0)
+  useEffect(() => {
+    if (!hoveredInfo) { setCardLift(0); return undefined }
+    const measure = () => {
+      const root = viewerRootRef.current, card = pieceCardRef.current
+      if (!root || !card) return
+      const rr = root.getBoundingClientRect()
+      const top = rr.top + card.offsetTop
+      setCardLift(pieceCardLift({ cardTop: top, cardBottom: top + card.offsetHeight, rootTop: rr.top, viewportH: window.innerHeight }))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+    return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true) }
+  }, [hoveredInfo])
 
   // Box selection
   const [isDragging,   setIsDragging]   = useState(false)
@@ -2717,7 +2738,7 @@ export default function Viewer3D({
   }, [arModelUrl])
 
   return (
-    <div className="orbin-viewer-root relative w-full h-full group select-none overflow-hidden" style={{ minHeight: '260px' }}>
+    <div ref={viewerRootRef} className="orbin-viewer-root relative w-full h-full group select-none overflow-hidden" style={{ minHeight: '260px' }}>
       {/* Franja superior reservada (4.5 rem) para la barra de vistas/acciones: el lienzo 3D empieza debajo,
           así la píldora de vistas nunca tapa la cota superior. */}
       <canvas ref={mountRef} className="absolute inset-x-0 bottom-0 top-[4.5rem] w-full block" style={{ height: 'calc(100% - 4.5rem)' }} />
@@ -2764,7 +2785,7 @@ export default function Viewer3D({
 
       {/* Hover tooltip */}
       {hoveredInfo && (
-        <div data-testid="piece-card" className="absolute bottom-[5.5rem] desktop:bottom-4 left-4 max-w-[15rem] bg-surface/95 backdrop-blur-xl border border-border/50 p-4 rounded-2xl pointer-events-none shadow-2xl z-40">
+        <div ref={pieceCardRef} data-testid="piece-card" style={cardLift ? { transform: `translateY(-${cardLift}px)` } : undefined} className="absolute bottom-[5.5rem] desktop:bottom-4 left-4 max-w-[15rem] bg-surface/95 backdrop-blur-xl border border-border/50 p-4 rounded-2xl pointer-events-none shadow-2xl z-40">
           <div className="flex items-center gap-2 mb-1">
             <div className={`w-2 h-2 rounded-full ${pieceSet.size > 0 ? 'bg-primary animate-pulse' : 'bg-subtle'}`} />
             <span className="text-[10px] font-bold text-muted uppercase tracking-wider">
