@@ -6,7 +6,7 @@
  *  · Fix 4: en tablet el panel es un cajón `fixed` de N px; el visor debe ceder EXACTAMENTE esos N px
  *    (margen izquierdo) mientras el cajón está abierto, y volver a 0 en desktop (columna del grid).
  *    Sin esto el visor queda debajo del cajón y su contenido se centra contra la ventana.
- *  · Fix 1: la pestaña Projetos pone el contenedor de «Projetos Salvos» al final (order-last).
+ *  · Fix 1 (R2): la pestaña Projetos pone «Projetos Salvos» al final en el ORDEN DEL DOM (sin depender de CSS order).
  *  · Fix 2: la tarjeta de pieza usa pieceCardLift (área segura) y no cambia de contenido.
  */
 import test from 'node:test'
@@ -38,9 +38,21 @@ test('Fix 4: estado vacío, píldora y canvas se posicionan contra el contenedor
   assert.ok(fixedUses.every(c => c.includes('inset-0 z-50')), `overlay con position:fixed inesperado: ${fixedUses.join(' | ')}`)
 })
 
-test('Fix 1: en Projetos el contenedor de «Projetos Salvos» va al final (resultados primero)', () => {
-  assert.ok(/id=\{'panel-' \+ activeTab\} className=\{activeTab === 'projects' \? 'order-last' : undefined\}/.test(APP))
-  assert.ok(/className=\{?[`"'][^`"']*\bflex-col\b[^`"']*(tablet|desktop):/.test(APP.split('<aside')[1].slice(0, 900)), 'el aside debe ser flex-col para que order-last aplique')
+test('Fix 1 (R2): en Projetos «Projetos Salvos» va DESPUÉS de los resultados en el ORDEN DEL DOM (no por CSS order)', () => {
+  const aside = APP.slice(APP.indexOf('<aside aria-label="Panel de trabajo"'), APP.indexOf('</aside>'))
+  const iFirst  = aside.indexOf("{activeTab !== 'projects' && tabPanel}")
+  const iAdvisor = aside.indexOf('<CarpentryAdvisor')
+  const iExport = aside.indexOf('<ExportPanel')
+  const iLayers = aside.indexOf('<LayerTree')
+  const iHealth = aside.indexOf('<DesignHealthPanel')
+  const iMemory = aside.indexOf('<MemoryPanel')
+  const iLast   = aside.indexOf("{activeTab === 'projects' && tabPanel}")
+  assert.ok(iFirst >= 0 && iLast >= 0, 'el panel de pestaña debe colocarse según la pestaña (tabPanel)')
+  assert.ok(iFirst < iAdvisor && iAdvisor < iExport && iExport < iLayers && iLayers < iHealth && iHealth < iMemory && iMemory < iLast,
+    'orden de DOM esperado: [pestaña ≠ Projetos] · asesor · exportación · árbol · salud · memoria/resumen · [Projetos Salvos]')
+  assert.ok(!/order-last/.test(APP), 'el orden no debe depender de la utilidad CSS order-last')
+  assert.equal((APP.match(/<ProjectsPanel\b/g) || []).length, 1, 'ProjectsPanel debe existir una sola vez (sin duplicar el componente)')
+  assert.equal((APP.match(/const tabPanel = \(/g) || []).length, 1, 'el contenido de pestañas se define una sola vez')
 })
 
 test('Fix 2: la tarjeta de pieza usa el área segura y conserva su contenido (nombre + W/H/D)', () => {

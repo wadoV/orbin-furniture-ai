@@ -1139,6 +1139,69 @@ export default function App() {
     )
   }
 
+  // ★ UX-1 micro-fixes R2 · Punto 1: contenido de la pestaña activa, definido UNA vez. Se coloca en el aside según la
+  //   pestaña: Projetos al FINAL (tras resultados), el resto donde siempre (tras el selector de pestañas).
+  const tabPanel = (
+    <div id={'panel-' + activeTab}>
+                {activeTab === 'params' && (
+                  <>
+                    {/* ★ FIX [presets-silenciosos] 2026-07-19: con el server caído, el clic en un
+                        preset moría en un banner renderizado DEBAJO del formulario (fuera de
+                        pantalla) → "los presets no funcionan". Aviso visible ARRIBA, aditivo. */}
+                    <ConnectionBanner connection={connection} className="mb-4" />
+                    <InputPanel
+                      onGenerate={(p) => handleGenerate(p, { fromForm: !!(p && p.params) })}
+                      formState={formState}
+                      loading={loading}
+                      disabledReason={serverOnline ? null : t('conn_generate_blocked', 'Generar deshabilitado: API sin conexión')}
+                      currentConfig={currentResult && currentResult.configuration}
+                      formSeed={formSeed}
+                      moduleId={selectedModuleId ?? null}
+                      onUpdateConfig={(newConfig) => handleUpdateModule(selectedModuleId, newConfig)}
+                    />
+                    {error && (
+                      <div id="generate-error" className="mt-4 bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 text-sm text-danger-fg" role="alert">
+                        {error}
+                      </div>
+                    )}
+                  </>
+                )}
+                {activeTab === 'chat' && (
+                  <ChatPanel
+                    messages={chatMessages}
+                    onSendMessage={handleSendMessage}
+                    loading={chatLoading}
+                    aiStatus={aiStatus}
+                    connection={connection}
+                    lastPrompt={lastPrompt}
+                    currentDesign={currentResult}
+                    planLocked={!canUseChat}
+                    pendingValidation={!!volatileOverlay}
+                    pendingReplace={proposalReplacesDesign(volatileOverlay)}
+                    onConfirmModule={confirmVolatileModule}
+                    onUndoModule={discardVolatileModule}
+                  />
+                )}
+                {activeTab === 'vision' && <ImageToParametricPanel onApplyDesign={handleGenerateFromVision} onPlanLimit={setPlanAlert} />}
+                {activeTab === 'projects' && (
+                  <ProjectsPanel
+                    modules={modules}
+                    onLoadDesign={(data) => {
+                      if (data.modules) setModules(data.modules)
+                      else if (data.design) setModules([data.design])
+                      // ★ Tarea 6 · C: la base sobre la que se confirma es ESTE diseño, ya (no tras el efecto).
+                      modulesRef.current = data.modules || (data.design ? [data.design] : modulesRef.current)
+                      // ★ 2026-12-27 (Tarea 5b · B4): abrir un proyecto es carga EXPLÍCITA → el formulario
+                      //   toma los valores del proyecto (último módulo con configuración).
+                      const loadedMods = data.modules || (data.design ? [data.design] : [])
+                      const lastCfg = [...loadedMods].reverse().find(m => m && m.configuration)
+                      if (lastCfg) setFormSeed({ config: lastCfg.configuration, token: 'load:' + (lastCfg.id || '') + ':' + Date.now(), explicit: true })
+                    }}
+                  />
+                )}
+    </div>
+  )
+
   return (
     <ErrorBoundary>
       <div className="min-h-screen bg-[#0D0D0D]">
@@ -1327,64 +1390,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div id={'panel-' + activeTab} className={activeTab === 'projects' ? 'order-last' : undefined}>
-                {activeTab === 'params' && (
-                  <>
-                    {/* ★ FIX [presets-silenciosos] 2026-07-19: con el server caído, el clic en un
-                        preset moría en un banner renderizado DEBAJO del formulario (fuera de
-                        pantalla) → "los presets no funcionan". Aviso visible ARRIBA, aditivo. */}
-                    <ConnectionBanner connection={connection} className="mb-4" />
-                    <InputPanel
-                      onGenerate={(p) => handleGenerate(p, { fromForm: !!(p && p.params) })}
-                      formState={formState}
-                      loading={loading}
-                      disabledReason={serverOnline ? null : t('conn_generate_blocked', 'Generar deshabilitado: API sin conexión')}
-                      currentConfig={currentResult && currentResult.configuration}
-                      formSeed={formSeed}
-                      moduleId={selectedModuleId ?? null}
-                      onUpdateConfig={(newConfig) => handleUpdateModule(selectedModuleId, newConfig)}
-                    />
-                    {error && (
-                      <div id="generate-error" className="mt-4 bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 text-sm text-danger-fg" role="alert">
-                        {error}
-                      </div>
-                    )}
-                  </>
-                )}
-                {activeTab === 'chat' && (
-                  <ChatPanel
-                    messages={chatMessages}
-                    onSendMessage={handleSendMessage}
-                    loading={chatLoading}
-                    aiStatus={aiStatus}
-                    connection={connection}
-                    lastPrompt={lastPrompt}
-                    currentDesign={currentResult}
-                    planLocked={!canUseChat}
-                    pendingValidation={!!volatileOverlay}
-                    pendingReplace={proposalReplacesDesign(volatileOverlay)}
-                    onConfirmModule={confirmVolatileModule}
-                    onUndoModule={discardVolatileModule}
-                  />
-                )}
-                {activeTab === 'vision' && <ImageToParametricPanel onApplyDesign={handleGenerateFromVision} onPlanLimit={setPlanAlert} />}
-                {activeTab === 'projects' && (
-                  <ProjectsPanel
-                    modules={modules}
-                    onLoadDesign={(data) => {
-                      if (data.modules) setModules(data.modules)
-                      else if (data.design) setModules([data.design])
-                      // ★ Tarea 6 · C: la base sobre la que se confirma es ESTE diseño, ya (no tras el efecto).
-                      modulesRef.current = data.modules || (data.design ? [data.design] : modulesRef.current)
-                      // ★ 2026-12-27 (Tarea 5b · B4): abrir un proyecto es carga EXPLÍCITA → el formulario
-                      //   toma los valores del proyecto (último módulo con configuración).
-                      const loadedMods = data.modules || (data.design ? [data.design] : [])
-                      const lastCfg = [...loadedMods].reverse().find(m => m && m.configuration)
-                      if (lastCfg) setFormSeed({ config: lastCfg.configuration, token: 'load:' + (lastCfg.id || '') + ':' + Date.now(), explicit: true })
-                    }}
-                  />
-                )}
-              </div>
+              {activeTab !== 'projects' && tabPanel}
               {currentResult && <CarpentryAdvisor design={currentResult} />}
               {modules.length > 0 && showExports && (
                 <ExportPanel
@@ -1413,6 +1419,10 @@ export default function App() {
                 onRevert={handleMemoryRevert}
                 onClearMemory={handleClearMemory}
               />
+              {/* ★ UX-1 micro-fixes R2 · Punto 1: «Projetos Salvos» va DESPUÉS de los resultados en el ORDEN DEL DOM
+                  (no por CSS `order`): así el orden visual, el de tabulación y el del lector de pantalla coinciden y no
+                  depende de que la hoja de estilos servida traiga una utilidad concreta. Mismo componente, sin duplicar. */}
+              {activeTab === 'projects' && tabPanel}
             </aside>
 
             <div className={`space-y-4 desktop:space-y-6 tablet:h-full tablet:min-h-0 tablet:overflow-y-auto tablet:overscroll-contain scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === 'panel' ? 'hidden tablet:block tablet:ml-[380px] desktop:ml-0' : 'block'}`}>
