@@ -302,7 +302,7 @@ const ENGINE_INPUT_KEYS = [
   // ★ 2026-10-30 (base_regrueso): parámetros propios del módulo. Sin ellos, la
   //   Galería regeneraba con los defaults (coincidían, pero el payload no era
   //   fiel ni editable: regrueso, L, holguras de puerta y zócalo).
-  'tampoThickness', 'regruesoThickness', 'doorGapSide', 'doorGapBottom', 'doorGapTop', 'doorGap',
+  'tampoThickness', 'regruesoThickness', 'doorGapSide', 'doorGapBottom', 'doorGapTop', 'doorGap', 'platePreset', 'plateWidth', 'plateHeight', 'sawKerf', 'baseboardInset',
   'baseRegruesoHeight', 'frontRailHeight', 'topRailHeight', 'centerRailHeight',
   // ★ 2026-10-18 (QA): sin estos campos la galería regeneraba otro mueble (p.ej. horizontal → vertical).
   'drawerLayout', 'drawerColumns', 'drawerDistributionMode', 'drawerStackAlignment', 'drawerFrontStyle',

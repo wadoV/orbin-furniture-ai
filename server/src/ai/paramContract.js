@@ -52,6 +52,7 @@ const ENGINE_PARAM_KEYS = [
   //   de puerta en silencio (el mismo bug que F2 corrigió para el panel).
   'regrueso_side', 'tampoThickness', 'regruesoThickness',
   'doorGapSide', 'doorGapBottom', 'doorGapTop',
+  'platePreset', 'plateWidth', 'plateHeight', 'sawKerf', 'baseboardInset',   // ★ Ronda 2A · T7 (B1/B2/B3)
   'doorGap',   // ★ Ronda 2A · T3: holgura por hoja de puerta (mm), default 3
   'baseRegruesoHeight', 'frontRailHeight', 'topRailHeight', 'centerRailHeight',
   'baseboardDepth',
@@ -407,7 +408,7 @@ function coerceEngineParams(raw, opts = {}) {
 
   // 2.g — strings libres que el motor sí lee
   for (const k of ['doorStyle', 'doorFinish', 'topStyle', 'backStyle', 'alturaTraviesaCava', 'slidingDoorSheets', 'puxadorCava45', 'tamponado',
-                   'materialBody', 'materialFront', 'countertopMaterial', 'joineryType']) {
+                   'materialBody', 'materialFront', 'countertopMaterial', 'joineryType', 'platePreset']) {
     if (typeof norm[k] === 'string' && norm[k].trim()) out[k] = norm[k].trim()
   }
   if (norm.tenonProportion !== undefined) {
@@ -457,6 +458,10 @@ function coerceEngineParams(raw, opts = {}) {
     //   pasar por la inferencia "2.4" → 2400 de toNumberMM.
     tampoThickness:     [15, 60],    // tampo 30 = 2 capas de 15
     regruesoThickness:  [15, 60],    // regrueso 30 = 2 capas de 15
+    plateWidth:         [300, 4000],
+    plateHeight:        [300, 4000],
+    sawKerf:            [0, 10],
+    baseboardInset:     [0, 300],
     doorGap:            [0, 10],     // holgura por hoja de puerta (default 3mm)
     doorGapSide:        [0, 20],     // 3mm por lado
     doorGapBottom:      [0, 20],     // 3mm abajo

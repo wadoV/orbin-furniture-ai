@@ -1,0 +1,17 @@
+— PLACA (mueble 1200×2100×580, 3 repisas)
+{} → placa 2750×1840 default | placas usadas 3 | avisos fuera de placa 0
+{"platePreset":"br"} → placa 2750×1840 workshop | placas usadas 3 | avisos fuera de placa 0
+{"platePreset":"us"} → placa 2440×1220 workshop | placas usadas 4 | avisos fuera de placa 0
+{"platePreset":"ve"} → placa 2440×1830 workshop | placas usadas 3 | avisos fuera de placa 0
+{"platePreset":"cl"} → placa 2440×1520 workshop | placas usadas 4 | avisos fuera de placa 0
+{"platePreset":"custom","plateWidth":3000,"plateHeight":1600} → placa 3000×1600 workshop | placas usadas 4 | avisos fuera de placa 0
+— KERF
+kerf undefined → 4 | placas 5 | aprovechamiento [null,null]
+kerf 0 → 0 | placas 5 | aprovechamiento [null,null]
+kerf 4 → 4 | placas 5 | aprovechamiento [null,null]
+kerf 10 → 10 | placas 6 | aprovechamiento [null,null]
+— RECUO ZÓCALO (balcão 800×720×580)
+inset undefined → z frontal 471 z trasero 109 | Recuo 100mm (estándar marcenaria BR)
+inset 60 → z frontal 511 z trasero 69 | Recuo 60mm (configurado por el taller)
+inset 150 → z frontal 421 z trasero 159 | Recuo 150mm (configurado por el taller)
+inset 400 → z frontal 471 z trasero 109 | Recuo 100mm (estándar marcenaria BR)

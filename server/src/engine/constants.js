@@ -42,6 +42,40 @@ function resolvePlate(sheetSize) {
   return { width: MATERIAL.PLATE_WIDTH, height: MATERIAL.PLATE_HEIGHT, source: 'default' }
 }
 
+// ★ Ronda 2A · T7 (B1) — PLACA POR TALLER. Presets de tamaño comercial (largo × corto, mm).
+//   [Suponiendo] medidas nominales de mercado; el taller con otra placa usa 'custom'.
+//   'br' = el default histórico de la SSOT (2750×1840) ⇒ sin preset todo sigue igual.
+const PLATE_PRESETS = {
+  br: { width: 2750, height: 1840, label: 'Brasil 2750×1840' },
+  us: { width: 2440, height: 1220, label: 'EE.UU. 4×8 ft (2440×1220)' },
+  ve: { width: 2440, height: 1830, label: 'Venezuela 2440×1830' },
+  cl: { width: 2440, height: 1520, label: 'Chile 2440×1520' },
+}
+const PLATE_LIMITS = { min: 300, max: 4000 }
+const KERF_LIMITS = { min: 0, max: 10 }
+const INSET_LIMITS = { min: 0, max: 300 }
+
+// Placa de taller de un diseño, o null si el diseño no declara ninguna (⇒ vale la del material / default).
+// Prioridad: custom (plateWidth+plateHeight) > preset (platePreset) > null.
+function resolveWorkshopPlate(cfg) {
+  if (!cfg) return null
+  const w = Number(cfg.plateWidth), h = Number(cfg.plateHeight)
+  if (cfg.platePreset === 'custom' || (!cfg.platePreset && cfg.plateWidth != null && cfg.plateHeight != null)) {
+    if (Number.isFinite(w) && Number.isFinite(h) && w >= PLATE_LIMITS.min && h >= PLATE_LIMITS.min && w <= PLATE_LIMITS.max && h <= PLATE_LIMITS.max) {
+      return { width: Math.max(w, h), height: Math.min(w, h) }
+    }
+    return null
+  }
+  const pr = PLATE_PRESETS[cfg.platePreset]
+  return pr ? { width: pr.width, height: pr.height } : null
+}
+
+// Kerf de sierra del taller (mm): acepta 0–10; fuera de rango / inválido ⇒ default SSOT.
+function resolveKerf(cfg) {
+  const k = Number(cfg && cfg.sawKerf)
+  return (cfg && cfg.sawKerf != null && cfg.sawKerf !== '' && Number.isFinite(k) && k >= KERF_LIMITS.min && k <= KERF_LIMITS.max) ? k : MATERIAL.SAW_KERF
+}
+
 const EDGE_BANDING = {
   THIN_PVC: 0.45,
   THICK_PVC: 2.0,
@@ -286,5 +320,5 @@ const ORIENTATION_BY_TYPE = Object.freeze({
   // drawer_box es ambiguo (lateral 'x' / frente-trasera 'z'): lo declara cada llamada.
 })
 
-module.exports = { resolvePlate, MATERIAL, EDGE_BANDING, HARDWARE, STRUCTURAL_LIMITS, BASEBOARD, PANEL_VISTA, DEFAULTS, AEREO, DRAWER_SYSTEM, DRAWER_STACK_ALIGNMENT,
+module.exports = { resolvePlate, resolveWorkshopPlate, resolveKerf, PLATE_PRESETS, PLATE_LIMITS, KERF_LIMITS, INSET_LIMITS, MATERIAL, EDGE_BANDING, HARDWARE, STRUCTURAL_LIMITS, BASEBOARD, PANEL_VISTA, DEFAULTS, AEREO, DRAWER_SYSTEM, DRAWER_STACK_ALIGNMENT,
   ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE }

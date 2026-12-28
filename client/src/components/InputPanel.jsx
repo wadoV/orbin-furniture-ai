@@ -1166,8 +1166,31 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                       step={stepForUnit(unit)}
                       suffix={unit}
                     />
+                    {/* ★ Ronda 2A · T7 (B3): recuo del zócalo configurable (predeterminado 100 mm). */}
+                    {!isRegrueso && <FIELD label={t('baseboard_inset')} name="baseboardInset" value={params.baseboardInset ?? 100} onChange={setParam} min={0} max={300} step={5} suffix="mm" />}
                   </div>
                 )}
+              </div>
+            )}
+            {/* ★ Ronda 2A · T7 (B1+B2): placa y kerf del taller. Predeterminado = placa del material y kerf 4 mm. */}
+            {!isRegrueso && (
+              <div className="mt-3 space-y-3" data-testid="workshop-settings">
+                <SELECT label={t('plate_preset')} name="platePreset" value={params.platePreset ?? 'material'} onChange={setParam}
+                  options={[
+                    { value: 'material', label: t('plate_material') },
+                    { value: 'br', label: 'Brasil 2750×1840' },
+                    { value: 'us', label: 'EE.UU. / US 2440×1220' },
+                    { value: 've', label: 'Venezuela 2440×1830' },
+                    { value: 'cl', label: 'Chile 2440×1520' },
+                    { value: 'custom', label: t('plate_custom') },
+                  ]} />
+                {params.platePreset === 'custom' && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <FIELD label={t('plate_length')} name="plateWidth" value={params.plateWidth ?? 2750} onChange={setParam} min={300} max={4000} step={10} suffix="mm" />
+                    <FIELD label={t('plate_width')} name="plateHeight" value={params.plateHeight ?? 1840} onChange={setParam} min={300} max={4000} step={10} suffix="mm" />
+                  </div>
+                )}
+                <FIELD label={t('saw_kerf')} name="sawKerf" value={params.sawKerf ?? 4} onChange={setParam} min={0} max={10} step={0.5} suffix="mm" />
               </div>
             )}
           </fieldset>

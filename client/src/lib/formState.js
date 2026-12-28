@@ -24,6 +24,8 @@ export const DEFAULTS = {
   hasDoors: true, numDoors: 2, doorType: 'hinged',
   edgeBandingType: 'thin', edgeBandThickness: 0.5, baseboard: true, baseboardHeight: 100,
   baseType: 'recessed', legHeight: 100, tamponado: 'none',
+  platePreset: 'material', plateWidth: 2750, plateHeight: 1840,   // ★ T7 (B1): 'material' = sin override (placa del material / 2750×1840)
+  sawKerf: 4, baseboardInset: 100,                                  // ★ T7 (B2/B3): defaults históricos
   doorGap: 3,             // ★ Ronda 2A · T3 (B5): holgura por hoja de puerta (mm). Antes 2,5 fijo en el motor.
   hasCountertop: false,   // ★ Ronda 2A · T1 (A3): la bancada NO se cobra por defecto en ningún tipo de módulo
   // ★ F1 2026-07-19 (PLAN_UI_PARAMS_2026): params nuevos con defaults neutros —

@@ -17,7 +17,7 @@ const FurnitureMath = require('../ai/furnitureMathSpecs')
 // ★ Ley física (chapa + herrajes): FUENTE ÚNICA en ./constants.
 //   Generador y validador leen el MISMO MATERIAL y el MISMO HARDWARE para evitar
 //   que el motor genere piezas que su propio validador rechaza (P0 resuelto 2026-07-19).
-const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING, resolvePlate,
+const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING, resolvePlate, resolveWorkshopPlate, resolveKerf, INSET_LIMITS,
   ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE, DRAWER_SYSTEM } = require('./constants')
 // ★ ADITIVO F2 2026-10-29 — topología 'panel': pieza plana suelta, sin carcasa.
 const { generateLoosePanel } = require('./loosePanel')
@@ -943,10 +943,13 @@ function generateFurniture(params) {
   //   (el `type: 'baseboard'` NO cambia — es la clave que consumen visor, cutlist,
   //   planRenderer y ExportPanel, así que el renombre es seguro).
   if (baseType === 'recessed' && BH3 > 0) {
-    const bbInset = clampBaseboardInset(D, T)
-    const bbNote  = bbInset < BASEBOARD.INSET
-      ? `Recuo reducido a ${bbInset}mm (fondo ${D}mm insuficiente para el estándar de ${BASEBOARD.INSET}mm)`
-      : `Recuo ${bbInset}mm (estándar marcenaria BR)`
+    // ★ Ronda 2A · T7 (B3): recuo del zócalo configurable por diseño (default BASEBOARD.INSET = 100).
+    const _bi = Number(cfg.baseboardInset)
+    const wantInset = (cfg.baseboardInset != null && cfg.baseboardInset !== '' && Number.isFinite(_bi) && _bi >= INSET_LIMITS.min && _bi <= INSET_LIMITS.max) ? _bi : BASEBOARD.INSET
+    const bbInset = clampBaseboardInset(D, T, wantInset)
+    const bbNote  = bbInset < wantInset
+      ? `Recuo reducido a ${bbInset}mm (fondo ${D}mm insuficiente para ${wantInset}mm)`
+      : `Recuo ${bbInset}mm (${wantInset === BASEBOARD.INSET ? 'estándar marcenaria BR' : 'configurado por el taller'})`
     pieces.push(makePiece(nextId('RODAPIE-FRONTAL'), 'Zócalo Frontal', 'baseboard', internalWidth - PV, BH3, T, 1, W/2, BH3/2, D - T/2 - bbInset, 'vertical', { front: true }, bbNote))
     pieces.push(makePiece(nextId('RODAPIE-TRASERO'), 'Zócalo Trasero', 'baseboard', internalWidth - PV, BH3, T, 1, W/2, BH3/2, T/2 + bbInset, 'vertical', { front: true }, bbNote))
   }
@@ -1615,12 +1618,12 @@ function generateFurniture(params) {
   return { pieces, config: cfg, internalDimensions: { width: internalWidth, height: structuralHeight, depth: internalDepth } }
 }
 
-function estimateNesting(cutList, sheetSize) {
+function estimateNesting(cutList, sheetSize, kerf) {
   // ★ AUDIT-FIX 2026-12-21: placa del MATERIAL elegido si viene; fallback SSOT.
   const sheet = resolvePlate(sheetSize)
   const PW   = sheet.width  - MATERIAL.NESTING_MARGIN * 2
   const PH   = sheet.height - MATERIAL.NESTING_MARGIN * 2
-  const KERF = MATERIAL.SAW_KERF
+  const KERF = (Number.isFinite(kerf) ? kerf : MATERIAL.SAW_KERF)   // ★ T7: kerf del taller
 
   const groups = {}
   for (const piece of cutList) {
@@ -1970,8 +1973,14 @@ function generateProject(params) {
     const edge = resolveEdgeBandThickness(config)
     config.edgeBandThickness = edge.value
     const cutList = generateCutList(pieces, edge.value)
-    const nesting = estimateNesting(cutList, config.sheetSize)
-    const sheet = resolvePlate(config.sheetSize)
+    // ★ Ronda 2A · T7 (B1+B2): placa y kerf del TALLER (si el diseño los declara) ganan a los del
+    //   material/SSOT; sin declarar, todo queda como antes.
+    const plateSize = resolveWorkshopPlate(config) || config.sheetSize
+    const sawKerf = resolveKerf(config)
+    config.sawKerf = sawKerf
+    const nesting = estimateNesting(cutList, plateSize, sawKerf)
+    const sheet = resolvePlate(plateSize)
+    config.plate = { width: sheet.width, height: sheet.height, source: resolveWorkshopPlate(config) ? 'workshop' : sheet.source }
     const hardware = generateHardwareBOM(config, pieces)
 
     // ── Transparencia de fabricación ─────────────────────────────────────────
