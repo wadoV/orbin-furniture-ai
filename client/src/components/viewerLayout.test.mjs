@@ -30,7 +30,9 @@ test('Fix 4: el visor cede al cajón el mismo ancho que el cajón (380 px) y vue
 
 test('Fix 4: estado vacío, píldora y canvas se posicionan contra el contenedor del visor, no contra la ventana', () => {
   assert.ok(/orbin-viewer-root relative/.test(VIEWER), 'la raíz del visor debe ser `relative`')
-  assert.ok(/\{\/\* Empty state \*\/\}\s*\{isEmpty && isReady && \(\s*<div className="absolute inset-0 flex flex-col items-center justify-center/.test(VIEWER), 'estado vacío: absolute inset-0 centrado en el contenedor')
+  // R2 · Punto 2: el estado vacío sigue siendo `absolute inset-0` centrado en el contenedor, ahora con ref + testid
+  //   para colocarse en el área libre entre rieles (ver emptyStateLayout.test.mjs).
+  assert.ok(/\{\/\* Empty state[^*]*\*\/\}\s*\{isEmpty && isReady && \(\s*<div ref=\{emptyRef\} data-testid="empty-state" className="absolute inset-0 flex flex-col items-center justify-center/.test(VIEWER), 'estado vacío: absolute inset-0 centrado en el contenedor')
   assert.ok(/absolute bottom-6 left-1\/2 -translate-x-1\/2 flex items-center gap-3 bg-black\/60/.test(VIEWER), 'píldora inferior centrada en el contenedor')
   assert.ok(/new ResizeObserver/.test(VIEWER), 'el canvas debe re-encuadrarse al cambiar el tamaño del contenedor')
   // ningún overlay del visor debe usar `fixed` para centrarse (excepto el modal de pantalla completa existente)
