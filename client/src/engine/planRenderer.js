@@ -6,10 +6,13 @@
  *   comandos jsPDF. Antes este archivo tenía su propia copia de la proyección y
  *   divergía del montaje. Ahora ambos proyectan las MISMAS piezas reales.
  */
-import { pieceRectsMM, elevationBox as _elevationBox } from './elevationModel.js'
+import { pieceRectsMM, elevationBox as _elevationBox, chainSegments } from './elevationModel.js'
 
 // Re-export para compatibilidad (ExportPanel importa elevationBox desde aquí).
 export const elevationBox = (mod, ox, oy, areaW, areaH) => _elevationBox(mod, ox, oy, areaW, areaH, 20)
+
+// Cota en mm: entero si lo es, un decimal si no (122,5 — nunca redondea un tramo a otro valor).
+const fmtMM = (v) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','))
 
 export function drawElevation(doc, mod, ox, oy, areaW, areaH, opts = {}) {
   const cfg = mod.configuration || {}
@@ -50,24 +53,21 @@ export function drawElevation(doc, mod, ox, oy, areaW, areaH, opts = {}) {
   // ── cotas ──
   doc.setDrawColor(90, 90, 90); doc.setTextColor(60, 60, 60); doc.setFontSize(7); doc.setLineWidth(0.18)
   const dimH = (x1, x2, y, txt) => { doc.line(X(x1), Y(y), X(x2), Y(y)); doc.text(String(txt), (X(x1) + X(x2)) / 2, Y(y) - 1.2, { align: 'center' }) }
-  const dimV = (y1, y2, x, txt) => { doc.line(X(x), Y(y1), X(x), Y(y2)); doc.text(String(txt), X(x) - 1.5, (Y(y1) + Y(y2)) / 2, { align: 'center', angle: 90 }) }
+  const dimV = (y1, y2, x, txt) => {
+    doc.line(X(x), Y(y1), X(x), Y(y2))
+    // tramo corto: el rótulo girado no cabe a 7 pt sin pisar a los vecinos → 5,5 pt (mismo dato, sin descartar el tramo)
+    const paperLen = Math.abs(Y(y1) - Y(y2)); doc.setFontSize(paperLen < 8 ? 5.5 : 7)
+    doc.text(String(txt), X(x) - 1.5, (Y(y1) + Y(y2)) / 2, { align: 'center', angle: 90 }); doc.setFontSize(7)
+  }
   if (opts.overallDims !== false) {
     dimH(0, W, H + (12 / sc), W)
     dimV(0, H, -(12 / sc), H)
   }
-  // cotas internas (derecha): niveles Y de horizontales y frentes.
+  // cotas internas (derecha): cadena TELESCÓPICA derivada del mismo modelo que el dibujo
+  // (chainSegments, ver elevationModel). Cada tramo es un par de bordes reales y la suma es H.
   if (opts.internalDims !== false) {
-    const lv = new Set([0, H])
-    for (const r of rects) {
-      if (['piso', 'techo', 'base', 'shelf', 'repisa', 'estante', 'baseboard'].includes(r.type)) lv.add(Math.round(r.cy))
-      if (r.type === 'drawer_front') { lv.add(Math.round(r.cy - r.dy / 2)); lv.add(Math.round(r.cy + r.dy / 2)) }
-    }
-    // FIX cotas solapadas ("50 59"): mergear niveles <20mm y umbral >=55mm.
-    let ys = [...lv].sort((a, b) => a - b)
-    const merged = []; for (const y of ys) { if (!merged.length || y - merged[merged.length - 1] >= 20) merged.push(y) }
-    ys = merged
     const cxr = W + ((opts.internalDimOffset || 12) / sc)
-    for (let i = 0; i < ys.length - 1; i++) { const d = ys[i + 1] - ys[i]; if (d >= 55) dimV(ys[i], ys[i + 1], cxr, d) }
+    for (const seg of chainSegments(rects, H)) dimV(seg.from, seg.to, cxr, fmtMM(seg.d))
   }
   // título (traducible: lo aporta el llamador)
   if (opts.showTitle !== false) {
