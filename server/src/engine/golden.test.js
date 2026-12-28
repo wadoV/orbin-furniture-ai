@@ -129,11 +129,11 @@ describe('CASO DORADO — base 800×720×580 · 3 gavetas', () => {
     const key = (a, b) => [Math.max(a, b), Math.min(a, b)].map(v => (Math.round(v * 10) / 10).toFixed(1)).join('x')
     const server = d.cutList.map(r => key(r.cutWidth, r.cutHeight)).sort()
     const out = CG.generateFactoryCutlist(EA.extractPieces([d]), { edgeThickness: d.configuration.edgeBandThickness })
-    const lines = (await out.blob.text()).replace(/^\uFEFF/, '').trim().split('\n').slice(1)
+    const lines = (await out.blob.text()).replace(/^\uFEFF/, '').trim().split('\n').slice(2)
     const client = []
     for (const line of lines) {
       const cols = line.match(/("[^"]*"|[^,]+)/g)
-      for (let i = 0; i < Number(cols[1]); i++) client.push(key(Number(cols[2]), Number(cols[3])))
+      for (let i = 0; i < Number(cols[1]); i++) client.push(key(Number(cols[4]), Number(cols[5])))
     }
     assert.deepEqual(client.sort(), server)
   })
