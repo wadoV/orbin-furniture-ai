@@ -30,8 +30,8 @@ test('CON travesa frontal (Céu, 2 gav + 2 puertas): el último cajón baja de 1
   assert.equal(clamp(d)[0].params.requested, 172); assert.equal(clamp(d)[0].params.applied, 106); assert.equal(clamp(d)[0].params.tieH, 70)
   assert.deepEqual(clashes(d), [])
 })
-test('SIN travesa (mismo mueble, techo de MDF): ambos cajones completos, sin aviso', () => {
-  const d = generateProject({ ...CEU, hasCountertop: false, topTieRails: false })
+test('SIN travesa (módulo independiente `standard`, techo de MDF): ambos cajones completos, sin aviso — Ajuste D3: la base ya cierra siempre con travessas', () => {
+  const d = generateProject({ ...CEU, moduleType: 'standard', hasCountertop: false, topTieRails: false })
   assert.deepEqual(boxes(d).map(p => p.height), [172, 172])
   assert.deepEqual(travs(d), [])
   assert.equal(clamp(d).length, 0)

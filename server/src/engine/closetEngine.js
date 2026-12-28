@@ -840,7 +840,10 @@ function generateFurniture(params) {
     ? cfg.topStyle : (moduleType === 'base' ? 'overlay' : 'inset')
   // Con travesaños (base + cubierta comprada aparte) no hay tapa de MDF que
   // apoyar: el lateral llega arriba y la encimera va sobre él.
-  const countertopTies = (isBase && hasCountertop && moduleType !== 'standard')
+  // ★ Ronda 2A · Ajustes D3 (2026-12-28): la base cierra arriba con TRAVESSAS (frontal+trasera) con o sin
+  //   bancada; el techo completo de MDF queda solo para el módulo independiente (no-base). `hasCountertop`
+  //   ya no cambia la topología: solo agrega la línea «Bancada (externa)» (y la pieza si es MDF).
+  const countertopTies = (isBase && moduleType !== 'standard')
   // ★ ADITIVO 2026-10-12: topTieRails=true reemplaza el techo macizo por travesaños de
   //   amarre (frontal+trasero) también SIN encimera. Con encimera se conserva el alto
   //   histórico de 70mm; sin ella usa cfg.tieRailHeight (50mm por defecto).

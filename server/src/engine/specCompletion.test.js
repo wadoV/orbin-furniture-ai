@@ -35,13 +35,13 @@ describe('Tarea 6 · A — completado único de la especificación', () => {
   const adj = []
   const ia = generateProject(completeSpec(gateUnrequestedStructural(coerceEngineParams(LLM).params, [TEXT], adj)))
 
-  it('el formulario da el despiece de referencia SIN bancada (laterales 580×702, frentes 760×188, cajas 187, fondo 764×584, techo de MDF)', () => {
-    assert.deepEqual(dims(form, 'Lateral Izq'), ['580x702'])
-    assert.deepEqual(dims(form, 'Frente Gaveta'), ['760x188', '760x188', '760x188'])
-    assert.ok(dims(form, 'Lateral Caj').every(d => d.endsWith('x187')))
-    assert.ok(dims(form, 'Fondo').includes('764x584'))
-    assert.deepEqual(dims(form, 'Travesa'), [])
-    assert.deepEqual(dims(form, 'Techo'), ['800x580'])
+  it('el formulario da el despiece de referencia SIN bancada (laterales 580×720, frentes 760×193, cajas 192, fondo 764×532, travessa trasera, SIN techo de MDF) — Ajuste D3', () => {
+    assert.deepEqual(dims(form, 'Lateral Izq'), ['580x720'])
+    assert.deepEqual(dims(form, 'Frente Gaveta'), ['760x193', '760x193', '760x193'])
+    assert.ok(dims(form, 'Lateral Caj').every(d => d.endsWith('x192')))
+    assert.ok(dims(form, 'Fondo').includes('764x532'))
+    assert.deepEqual(dims(form, 'Travesa'), ['764x70'])
+    assert.deepEqual(dims(form, 'Techo'), [])
   })
 
   it('la IA con el mismo pedido da el MISMO despiece pieza a pieza', () => {
