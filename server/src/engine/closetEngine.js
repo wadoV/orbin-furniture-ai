@@ -101,7 +101,7 @@ const DEFAULTS = {
   topStyle: null,   // null = auto por moduleType ('base'→overlay, resto→inset)
   doorStyle: null,  // null = auto por moduleType ('base'→overlay, resto→legacy)
   tamponado: 'none',
-  hasCountertop: true,
+  hasCountertop: false,   // ★ Ronda 2A · T1 (A3): nace apagada en todos los tipos (antes true)
   handleType: 'standard',
   // ── ADITIVO 2026-07-19 (tendencias 2026 + BOM completo). Defaults neutros:
   //    con estos valores el output es IDÉNTICO al histórico (golden master).

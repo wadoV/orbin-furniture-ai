@@ -13,7 +13,7 @@ const FORM_DEFAULTS = {
   moduleType: 'standard', materialId: 'mdf_18', width: 600, height: 720, depth: 580, thickness: 18, backThickness: 6,
   numShelves: 1, numDrawers: 0, drawerHeight: 180, numDividers: 0, drawerLayout: 'vertical',
   hasDoors: true, numDoors: 2, doorType: 'hinged', edgeBandingType: 'thin', edgeBandThickness: 0.5, baseboard: true,
-  baseboardHeight: 100, baseType: 'recessed', legHeight: 100, tamponado: 'none', hasCountertop: true,
+  baseboardHeight: 100, baseType: 'recessed', legHeight: 100, tamponado: 'none', hasCountertop: false,
   handleType: 'standard', hasLed: false, hasHangingRod: false, doorFinish: null, countertopMaterial: null,
   pedestalWidth: 400, hasPedestal: true, pedestalSide: 'right', drawerPrivacyPanel: true, drawerRailHeight: 50,
   drawerFrontStyle: 'flat', cavaCncWidth: 140, cavaCncDepth: 35, drawerDistributionMode: 'equal',
@@ -23,8 +23,8 @@ const FORM_DEFAULTS = {
   centerRailHeight: 50, baseboardDepth: 460,
 }
 const ASK = { moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18, hasDoors: false, numDoors: 0, numDrawers: 3, drawerHeight: 180, numShelves: 0 }
-// Salida típica del LLM: el prompt le exige TODAS las llaves → inventa hasCountertop:false.
-const LLM = { ...ASK, backThickness: 6, numDividers: 0, doorType: 'none', drawerLayout: 'vertical', handleType: 'standard', hasCountertop: false, hasHangingArea: false, baseboard: true, baseboardHeight: 100 }
+// Salida típica del LLM: el prompt le exige TODAS las llaves → inventa hasCountertop:true (Ronda 2A · T1: el default pasó a false).
+const LLM = { ...ASK, backThickness: 6, numDividers: 0, doorType: 'none', drawerLayout: 'vertical', handleType: 'standard', hasCountertop: true, hasHangingArea: false, baseboard: true, baseboardHeight: 100 }
 const TEXT = 'Balcão base 800x720x580, MDF 18, sem portas, 3 gavetas de 180, sem prateleiras'
 
 const sig = (d) => d.pieces.map(p => `${p.name}:${p.width}x${p.height}x${p.thickness}x${p.quantity}`)
@@ -35,12 +35,13 @@ describe('Tarea 6 · A — completado único de la especificación', () => {
   const adj = []
   const ia = generateProject(completeSpec(gateUnrequestedStructural(coerceEngineParams(LLM).params, [TEXT], adj)))
 
-  it('el formulario da el despiece de referencia (laterales 580×720, frentes 760×193, cajas 192, fondo 764×532, travesaño trasero)', () => {
-    assert.deepEqual(dims(form, 'Lateral Izq'), ['580x720'])
-    assert.deepEqual(dims(form, 'Frente Gaveta'), ['760x193', '760x193', '760x193'])
-    assert.ok(dims(form, 'Lateral Caj').every(d => d.endsWith('x192')))
-    assert.ok(dims(form, 'Fondo').includes('764x532'))
-    assert.deepEqual(dims(form, 'Travesa'), ['764x70'])
+  it('el formulario da el despiece de referencia SIN bancada (laterales 580×702, frentes 760×188, cajas 187, fondo 764×584, techo de MDF)', () => {
+    assert.deepEqual(dims(form, 'Lateral Izq'), ['580x702'])
+    assert.deepEqual(dims(form, 'Frente Gaveta'), ['760x188', '760x188', '760x188'])
+    assert.ok(dims(form, 'Lateral Caj').every(d => d.endsWith('x187')))
+    assert.ok(dims(form, 'Fondo').includes('764x584'))
+    assert.deepEqual(dims(form, 'Travesa'), [])
+    assert.deepEqual(dims(form, 'Techo'), ['800x580'])
   })
 
   it('la IA con el mismo pedido da el MISMO despiece pieza a pieza', () => {
@@ -50,14 +51,14 @@ describe('Tarea 6 · A — completado único de la especificación', () => {
   it('el valor inventado por la IA queda declarado, no se corrige en silencio', () => {
     const a = adj.find(x => x.code === 'SPEC_FIELD_NOT_REQUESTED' && x.field === 'hasCountertop')
     assert.ok(a, 'falta el aviso SPEC_FIELD_NOT_REQUESTED')
-    assert.equal(a.params.aiValue, false)
+    assert.equal(a.params.aiValue, true)
     assert.equal(a.params.applied, ENGINE_DEFAULTS.hasCountertop)
   })
 
-  it('si el usuario SÍ lo pidió («sin encimera»), se respeta', () => {
+  it('si el usuario SÍ lo pidió («con bancada»), se respeta', () => {
     const a2 = []
-    const p = gateUnrequestedStructural(coerceEngineParams(LLM).params, ['Balcão 800x720x580 sin encimera, 3 gavetas'], a2)
-    assert.equal(p.hasCountertop, false)
+    const p = gateUnrequestedStructural(coerceEngineParams(LLM).params, ['Balcão 800x720x580 con encimera, 3 gavetas'], a2)
+    assert.equal(p.hasCountertop, true)
     assert.equal(a2.filter(x => x.code === 'SPEC_FIELD_NOT_REQUESTED').length, 0)
   })
 

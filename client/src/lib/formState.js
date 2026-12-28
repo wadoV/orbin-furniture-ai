@@ -24,7 +24,7 @@ export const DEFAULTS = {
   hasDoors: true, numDoors: 2, doorType: 'hinged',
   edgeBandingType: 'thin', edgeBandThickness: 0.5, baseboard: true, baseboardHeight: 100,
   baseType: 'recessed', legHeight: 100, tamponado: 'none',
-  hasCountertop: true,
+  hasCountertop: false,   // ★ Ronda 2A · T1 (A3): la bancada NO se cobra por defecto en ningún tipo de módulo
   // ★ F1 2026-07-19 (PLAN_UI_PARAMS_2026): params nuevos con defaults neutros —
   //   mismos valores que el engine; con ellos el output es idéntico al histórico.
   handleType: 'standard',

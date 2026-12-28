@@ -640,10 +640,13 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             {syncNotice && (
               <p className="text-[10px] text-yellow-400/80 font-bold -mt-2" role="status">{syncNotice}</p>
             )}
-            {isBase && (
+            {/* ★ Ronda 2A · T1 (A3): el interruptor de bancada es visible y accionable en todos los tipos que el
+                contrato deja actuar (standard/base/aéreo/escritorio). Nace APAGADO. `panel` y `base_regrueso` quedan
+                fuera: paramContract.js los fuerza a hasCountertop:false (el regrueso ya trae su propio tampo). */}
+            {!['panel', 'base_regrueso'].includes(params.moduleType) && (
               <div className="animate-in zoom-in-95 duration-200">
-                <TOGGLE label={t('has_countertop')} name="hasCountertop" value={params.hasCountertop} onChange={setParam} />
-                {!params.hasCountertop && (
+                <TOGGLE label={t('has_countertop')} name="hasCountertop" value={!!params.hasCountertop} onChange={setParam} />
+                {isBase && !params.hasCountertop && (
                   <div className="mt-2 p-3 bg-primary/5 rounded-xl border border-primary/10 flex gap-3">
                     <Info size={16} className="text-primary shrink-0 mt-0.5" />
                     <p className="text-[10px] text-muted font-medium leading-relaxed">

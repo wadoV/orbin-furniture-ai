@@ -3,9 +3,9 @@
  * ─────────────────────────────────────────────────────────────────────────────
  * Problema: «el mismo» módulo salía con despieces distintos según el camino.
  *   · Formulario: manda DEFAULTS del formulario (client/src/lib/formState.js), que para los campos
- *     estructurales coinciden con los DEFAULTS del motor (closetEngine.js) — p. ej. hasCountertop:true.
+ *     estructurales coinciden con los DEFAULTS del motor (closetEngine.js) — p. ej. hasCountertop:false (Ronda 2A · T1).
  *   · IA: el prompt obliga al modelo a emitir TODAS las llaves del esquema (systemPrompts.js), así que
- *     el LLM inventa valores que el usuario nunca pidió (hasCountertop:false en un balcão). Un base con
+ *     el LLM inventa valores que el usuario nunca pidió (hasCountertop:true en un balcão). Un base con
  *     hasCountertop:false cambia de topología: techo de MDF en vez de travesaños, laterales H−T,
  *     fondo más alto y frentes de gaveta más bajos. Mismo pedido, otro mueble.
  *

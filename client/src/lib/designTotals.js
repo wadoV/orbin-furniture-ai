@@ -22,7 +22,7 @@ export function computeDesignTotals(modules = [], margin) {
 /** Comprueba que el desglose cuadre al centavo (lo usa el test y la UI en desarrollo). */
 export function breakdownAddsUp(q) {
   const c = (n) => Math.round(n * 100)
-  return c(q.materialTotal) + c(q.hardware.total) + c(q.labor) === c(q.subtotal)
+  return c(q.materialTotal) + c(q.hardware.total) + c((q.countertop && q.countertop.cost) || 0) + c(q.labor) === c(q.subtotal)
     && c(q.subtotal) + c(q.overhead) === c(q.costBase)
     && c(q.costBase) + c(q.marginAmount) === c(q.finalPrice)
 }

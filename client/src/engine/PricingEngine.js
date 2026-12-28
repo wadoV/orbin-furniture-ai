@@ -11,6 +11,7 @@
  *   1. m² totales consumidos por material (paneles estructurales)
  *   2. Bisagras inferidas por puertas  (tipo de módulo)
  *   3. Correderas inferidas por cajones (tipo de módulo)
+ *   (Bancada: línea propia, sólo si el módulo la activa — Ronda 2A · T1)
  *   4. Matriz de Costos × cantidad + margen comercial
  */
 
@@ -100,6 +101,8 @@ const HARDWARE_MATRIX = {
 }
 
 // ─── OVERHEAD Y MARGEN ────────────────────────────────────────────
+// Rótulo de la línea de bancada en el desglose (ES/PT lo comparten; la UI traduce el EN).
+const COUNTERTOP_LINE_LABEL = 'Bancada (externa)'
 const OVERHEAD_RATE  = 0.12   // 12% costos operativos
 const MARGIN_RATE    = 0.35   // 35% margen comercial
 const LABOR_PER_M2   = 18.00  // USD mano de obra por m² de panel
@@ -306,7 +309,10 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
   const handlesCost      = totalHandles      * HARDWARE_MATRIX.handle.unitCost
   const shelfPinsCost    = totalShelves * 4  * HARDWARE_MATRIX.shelf_pin.unitCost  // 4 pinos/estante
   const countertopCost   = totalCountertopM2 * HARDWARE_MATRIX.countertop.unitCost
-  const hardwareCost     = hingesCost + slidesCost + handlesCost + shelfPinsCost + countertopCost
+  // ★ Ronda 2A · T1 (A3) — la bancada es una LÍNEA PROPIA («Bancada (externa)»): ya no se suma al total de
+  //   herrajes ni se mezcla con el material. Sigue entrando en subtotal/overhead/margen (mismo precio final
+  //   cuando el interruptor está activado); con el interruptor apagado no hay línea y no cuesta nada.
+  const hardwareCost     = hingesCost + slidesCost + handlesCost + shelfPinsCost
 
   // ─── SUBTOTAL + OVERHEAD ─────────────────────────────────────
   // ★ 2026-12-27 (Tarea 6 · B) — REGLA DE REDONDEO: cada componente se redondea a CENTAVOS una sola vez y
@@ -316,9 +322,10 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
   // materiales: suma de las filas YA redondeadas (así cuadra con lo que lista el desglose por material)
   const materialC  = round2(Object.values(materialMap).reduce((sum, m) => sum + round2(m.cost), 0))
   const hardwareC  = round2(hardwareCost)
+  const countertopC = round2(countertopCost)
   const laborC     = round2(totalLaborCost)
-  const subtotal   = round2(materialC + hardwareC + laborC)
-  const overheadCost = round2((materialCost + hardwareCost + totalLaborCost) * OVERHEAD_RATE)
+  const subtotal   = round2(materialC + hardwareC + countertopC + laborC)
+  const overheadCost = round2((materialCost + hardwareCost + countertopCost + totalLaborCost) * OVERHEAD_RATE)
   const costBase   = round2(subtotal + overheadCost)
 
   // ─── PRECIO FINAL CON MARGEN ─────────────────────────────────
@@ -343,9 +350,11 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
       drawerSlides: { qty: totalDrawerSlides,            unit: 'par', cost: round2(slidesCost)   },
       handles:      { qty: totalHandles,                 unit: 'un',  cost: round2(handlesCost)  },
       shelfPins:    { qty: totalShelves * 4,             unit: 'un',  cost: round2(shelfPinsCost)},
-      countertop:   { m2:  round2(totalCountertopM2),   unit: 'm²',  cost: round2(countertopCost)},
       total:        hardwareC,
     },
+
+    // ── Bancada (externa): línea propia, fuera de materiales y de herrajes ──
+    countertop: { m2: round2(totalCountertopM2), unit: 'm²', cost: countertopC, label: COUNTERTOP_LINE_LABEL },
 
     // ── Costos finales ────────────────────────────────────────
     labor:        laborC,
@@ -368,7 +377,8 @@ function createEmptyQuote() {
   return {
     materials:       [],
     totalMaterialM2: 0,
-    hardware:        { hinges: { qty:0, cost:0 }, drawerSlides: { qty:0, cost:0 }, handles: { qty:0, cost:0 }, shelfPins: { qty:0, cost:0 }, countertop: { m2:0, cost:0 }, total: 0 },
+    hardware:        { hinges: { qty:0, cost:0 }, drawerSlides: { qty:0, cost:0 }, handles: { qty:0, cost:0 }, shelfPins: { qty:0, cost:0 }, total: 0 },
+    countertop:      { m2: 0, unit: 'm²', cost: 0, label: COUNTERTOP_LINE_LABEL },
     labor:           0,
     overhead:        0,
     subtotal:        0,
