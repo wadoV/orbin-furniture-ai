@@ -1415,7 +1415,11 @@ export default function App() {
               />
             </aside>
 
-            <div className={`space-y-4 desktop:space-y-6 tablet:h-full tablet:min-h-0 tablet:overflow-y-auto tablet:overscroll-contain scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === 'panel' ? 'hidden tablet:block' : 'block'}`}>
+            <div className={`space-y-4 desktop:space-y-6 tablet:h-full tablet:min-h-0 tablet:overflow-y-auto tablet:overscroll-contain scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === 'panel' ? 'hidden tablet:block tablet:ml-[380px] desktop:ml-0' : 'block'}`}>
+              {/* ★ UX-1 micro-fix 4 (2026-12-27): en tablet el panel es un cajón `fixed` de 380 px; sin este margen
+                  el visor seguía a ancho completo DEBAJO del cajón y su contenido (estado vacío, píldora, overlays,
+                  canvas 3D) se centraba contra la ventana. Con el cajón abierto el visor cede esos 380 px (el
+                  ResizeObserver del Viewer3D re-encuadra solo); cerrado → ancho completo; desktop → columna del grid. */}
               {/* ★ FIX 2026-10-09 (piloto): era `h-full` dentro de una columna de grid estirada →
                   la tarjeta heredaba el alto de TODA la columna (visor + despiece ≈ 2800 px) y la
                   cámara centraba el mueble fuera de la pantalla. Alto acotado al viewport. */}
