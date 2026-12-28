@@ -112,7 +112,18 @@ function dimension(group, { p1, p2, o1, o2, text, labelDir, S }) {
  *                          extremo derecho), colocadas para leerse mirando desde +X.
  * @returns {THREE.Group}
  */
-export function buildDimensionOverlay({ items, scale, tolMm = 5, color = 0xF5A623, mode = 'iso', sideIds = null }) {
+/**
+ * Texto de una cota. `mm` conserva EXACTAMENTE el formato de siempre («1500 mm»); cm / in solo cambian lo que se ve
+ * (la geometría y la SSOT siguen en mm). in: pulgadas decimales, 2 decimales (1 in = 25,4 mm).
+ */
+export function dimText(mmValue, unit = 'mm') {
+  const v = Number(mmValue)
+  if (unit === 'cm') return `${Math.round(v) / 10} cm`
+  if (unit === 'in') return `${(v / 25.4).toFixed(2)} in`
+  return `${Math.round(v)} mm`
+}
+
+export function buildDimensionOverlay({ items, scale, tolMm = 5, color = 0xF5A623, mode = 'iso', sideIds = null, unit = 'mm' }) {
   const group = new THREE.Group()
   group.name = '__orbin_dimensions__'
   group.userData._isOverlay = true
@@ -142,11 +153,11 @@ export function buildDimensionOverlay({ items, scale, tolMm = 5, color = 0xF5A62
   })
   const heightDim = (x, xObj, yMin, yMax, z, side) => dimension(group, {
     p1: V(x, yMin, z), p2: V(x, yMax, z), o1: V(xObj, yMin, z), o2: V(xObj, yMax, z),
-    text: `${Math.round(yMax - yMin)} mm`, labelDir: side, S,
+    text: dimText(yMax - yMin, unit), labelDir: side, S,
   })
   const depthDim = (x, xObj, y, zMin, zMax) => dimension(group, {
     p1: V(x, y, zMin), p2: V(x, y, zMax), o1: V(xObj, y, zMin), o2: V(xObj, y, zMax),
-    text: `${Math.round(zMax - zMin)} mm`, labelDir: RIGHT, S,
+    text: dimText(zMax - zMin, unit), labelDir: RIGHT, S,
   })
 
   // ── Perfil: solo profundidad (arriba) y altura (por delante) del/los extremo(s) ──
@@ -160,13 +171,13 @@ export function buildDimensionOverlay({ items, scale, tolMm = 5, color = 0xF5A62
       dimension(group, {
         p1: V(b.xMax, b.yMax + off, b.zMin), p2: V(b.xMax, b.yMax + off, b.zMax),
         o1: V(b.xMax, b.yMax, b.zMin), o2: V(b.xMax, b.yMax, b.zMax),
-        text: `${Math.round(b.zMax - b.zMin)} mm`, labelDir: UP, S,
+        text: dimText(b.zMax - b.zMin, unit), labelDir: UP, S,
       })
       const zH = b.zMax + off * (1 + level)
       dimension(group, {
         p1: V(b.xMax, b.yMin, zH), p2: V(b.xMax, b.yMax, zH),
         o1: V(b.xMax, b.yMin, b.zMax), o2: V(b.xMax, b.yMax, b.zMax),
-        text: `${Math.round(b.yMax - b.yMin)} mm`, labelDir: FRONT, S,
+        text: dimText(b.yMax - b.yMin, unit), labelDir: FRONT, S,
       })
       level++
     }
@@ -182,7 +193,7 @@ export function buildDimensionOverlay({ items, scale, tolMm = 5, color = 0xF5A62
     const boxes = chain.ids.map(id => byId.get(id))
     const top = Math.max(...boxes.map(b => b.yMax))
     const front = Math.max(...boxes.map(b => b.zMax))
-    chain.parts.forEach((p, i) => widthDim(p.xMin, p.xMax, top + off, front, boxes[i].yMax, `${p.length} mm`))
+    chain.parts.forEach((p, i) => widthDim(p.xMin, p.xMax, top + off, front, boxes[i].yMax, dimText(p.length, unit)))
     widthDim(chain.xMin, chain.xMax, top + off * 2.2, front, top + off, chainLabel(chain))
     // Altura: la del primero a la izquierda; las distintas, a la derecha en niveles
     const first = boxes[0]
@@ -204,7 +215,7 @@ export function buildDimensionOverlay({ items, scale, tolMm = 5, color = 0xF5A62
   for (const it of items) {
     if (plan.chainedIds.has(it.id)) continue
     const b = it.box
-    widthDim(b.xMin, b.xMax, b.yMax + off, b.zMax, b.yMax, `${Math.round(b.xMax - b.xMin)} mm`)
+    widthDim(b.xMin, b.xMax, b.yMax + off, b.zMax, b.yMax, dimText(b.xMax - b.xMin, unit))
     heightDim(b.xMin - off, b.xMin, b.yMin, b.yMax, b.zMax, LEFT)
     if (withDepth) depthDim(b.xMax + off, b.xMax, b.yMin, b.zMin, b.zMax)
   }
