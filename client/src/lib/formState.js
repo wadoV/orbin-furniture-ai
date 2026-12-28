@@ -39,6 +39,8 @@ export const DEFAULTS = {
   hasPedestal: true,
   pedestalSide: 'right',
   drawerPrivacyPanel: true,
+  // ★ Ronda 2A · T4 (B6): travesa real del módulo base. null = alto del motor (70 con bancada). Espejo de ENGINE_DEFAULTS.
+  topTieRails: false, tieRailHeight: null,
   drawerRailHeight: 50,
   drawerFrontStyle: 'flat',
   cavaCncWidth: 140,

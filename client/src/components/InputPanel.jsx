@@ -640,6 +640,17 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             {syncNotice && (
               <p className="text-[10px] text-yellow-400/80 font-bold -mt-2" role="status">{syncNotice}</p>
             )}
+            {/* ★ Ronda 2A · T4 (B6): travesa real del módulo base. Con bancada activada el motor arma travesaños de amarre
+                (frontal + trasero, 70 mm históricos); este campo fija su alto (tieRailHeight) y mueve la pieza real. */}
+            {isBase && params.hasCountertop && (
+              <FIELD
+                label={t('tie_rail_height')}
+                name="tieRailHeight"
+                value={params.tieRailHeight ?? 70}
+                onChange={setParam}
+                type="number" min={30} max={200} step={5} suffix="mm"
+              />
+            )}
             {/* ★ Ronda 2A · T1 (A3): el interruptor de bancada es visible y accionable en todos los tipos que el
                 contrato deja actuar (standard/base/aéreo/escritorio). Nace APAGADO. `panel` y `base_regrueso` quedan
                 fuera: paramContract.js los fuerza a hasCountertop:false (el regrueso ya trae su propio tampo). */}
@@ -800,7 +811,10 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               />
             )}
             {/* ★ 2026-07-23: privacidad — travesaño de cierre sobre gavetas (solo si hay gavetas) */}
-            {params.numDrawers > 0 && (
+            {/* ★ Ronda 2A · T4 (B6): estos dos controles SÓLO actúan en el escritorio (tira de cierre del pedestal,
+                closetEngine.js generateDesk). En base/standard no movían ninguna pieza → ahora sólo se muestran en desk.
+                La travesa real de un módulo base la controla el campo «Altura da travessa superior» (tieRailHeight). */}
+            {isDesk && params.numDrawers > 0 && (
               <TOGGLE
                 label={t('drawer_privacy_panel', 'Travesaño de cierre sobre gavetas (privacidad)')}
                 name="drawerPrivacyPanel"
@@ -808,7 +822,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 onChange={(k, v) => setParam('drawerPrivacyPanel', v)}
               />
             )}
-            {params.numDrawers > 0 && params.drawerPrivacyPanel !== false && (
+            {isDesk && params.numDrawers > 0 && params.drawerPrivacyPanel !== false && (
               <FIELD
                 label={t('drawer_rail_height', 'Alto del travesaño (mm)')}
                 name="drawerRailHeight"
