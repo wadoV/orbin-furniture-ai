@@ -640,10 +640,24 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             {syncNotice && (
               <p className="text-[10px] text-yellow-400/80 font-bold -mt-2" role="status">{syncNotice}</p>
             )}
-            {isBase && (
+            {/* ★ Ronda 2A · T4 (B6): travesa real del módulo base. Con bancada activada el motor arma travesaños de amarre
+                (frontal + trasero, 70 mm históricos); este campo fija su alto (tieRailHeight) y mueve la pieza real. */}
+            {isBase && params.hasCountertop && (
+              <FIELD
+                label={t('tie_rail_height')}
+                name="tieRailHeight"
+                value={params.tieRailHeight ?? 70}
+                onChange={setParam}
+                type="number" min={30} max={200} step={5} suffix="mm"
+              />
+            )}
+            {/* ★ Ronda 2A · T1 (A3): el interruptor de bancada es visible y accionable en todos los tipos que el
+                contrato deja actuar (standard/base/aéreo/escritorio). Nace APAGADO. `panel` y `base_regrueso` quedan
+                fuera: paramContract.js los fuerza a hasCountertop:false (el regrueso ya trae su propio tampo). */}
+            {!['panel', 'base_regrueso'].includes(params.moduleType) && (
               <div className="animate-in zoom-in-95 duration-200">
-                <TOGGLE label={t('has_countertop')} name="hasCountertop" value={params.hasCountertop} onChange={setParam} />
-                {!params.hasCountertop && (
+                <TOGGLE label={t('has_countertop')} name="hasCountertop" value={!!params.hasCountertop} onChange={setParam} />
+                {isBase && !params.hasCountertop && (
                   <div className="mt-2 p-3 bg-primary/5 rounded-xl border border-primary/10 flex gap-3">
                     <Info size={16} className="text-primary shrink-0 mt-0.5" />
                     <p className="text-[10px] text-muted font-medium leading-relaxed">
@@ -797,7 +811,10 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               />
             )}
             {/* ★ 2026-07-23: privacidad — travesaño de cierre sobre gavetas (solo si hay gavetas) */}
-            {params.numDrawers > 0 && (
+            {/* ★ Ronda 2A · T4 (B6): estos dos controles SÓLO actúan en el escritorio (tira de cierre del pedestal,
+                closetEngine.js generateDesk). En base/standard no movían ninguna pieza → ahora sólo se muestran en desk.
+                La travesa real de un módulo base la controla el campo «Altura da travessa superior» (tieRailHeight). */}
+            {isDesk && params.numDrawers > 0 && (
               <TOGGLE
                 label={t('drawer_privacy_panel', 'Travesaño de cierre sobre gavetas (privacidad)')}
                 name="drawerPrivacyPanel"
@@ -805,7 +822,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 onChange={(k, v) => setParam('drawerPrivacyPanel', v)}
               />
             )}
-            {params.numDrawers > 0 && params.drawerPrivacyPanel !== false && (
+            {isDesk && params.numDrawers > 0 && params.drawerPrivacyPanel !== false && (
               <FIELD
                 label={t('drawer_rail_height', 'Alto del travesaño (mm)')}
                 name="drawerRailHeight"
@@ -1060,6 +1077,8 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               <div className="space-y-4 animate-in zoom-in-95 duration-200">
                 <div className="grid grid-cols-2 gap-4">
                   <FIELD label={t('num_doors')} name="numDoors" value={params.numDoors} onChange={setParam} type="number" min={1} max={4} />
+                  {/* ★ Ronda 2A · T3 (B5): holgura por hoja de puerta, configurable (predeterminado 3 mm). */}
+                  {!isRegrueso && <FIELD label={t('door_gap')} name="doorGap" value={params.doorGap ?? 3} onChange={setParam} type="number" min={0} max={10} step={0.5} suffix="mm" />}
                 </div>
                 {isRegrueso ? (
                   <p className="text-[10px] text-primary/80 font-semibold leading-relaxed bg-primary/5 border border-primary/10 rounded-xl px-3 py-2">
@@ -1147,8 +1166,31 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                       step={stepForUnit(unit)}
                       suffix={unit}
                     />
+                    {/* ★ Ronda 2A · T7 (B3): recuo del zócalo configurable (predeterminado 100 mm). */}
+                    {!isRegrueso && <FIELD label={t('baseboard_inset')} name="baseboardInset" value={params.baseboardInset ?? 100} onChange={setParam} min={0} max={300} step={5} suffix="mm" />}
                   </div>
                 )}
+              </div>
+            )}
+            {/* ★ Ronda 2A · T7 (B1+B2): placa y kerf del taller. Predeterminado = placa del material y kerf 4 mm. */}
+            {!isRegrueso && (
+              <div className="mt-3 space-y-3" data-testid="workshop-settings">
+                <SELECT label={t('plate_preset')} name="platePreset" value={params.platePreset ?? 'material'} onChange={setParam}
+                  options={[
+                    { value: 'material', label: t('plate_material') },
+                    { value: 'br', label: 'Brasil 2750×1850' },
+                    { value: 'us', label: 'EE.UU. / US 2440×1220' },
+                    { value: 've', label: 'Venezuela 2440×1830' },
+                    { value: 'cl', label: 'Chile 2440×1520' },
+                    { value: 'custom', label: t('plate_custom') },
+                  ]} />
+                {params.platePreset === 'custom' && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <FIELD label={t('plate_length')} name="plateWidth" value={params.plateWidth ?? 2750} onChange={setParam} min={300} max={4000} step={10} suffix="mm" />
+                    <FIELD label={t('plate_width')} name="plateHeight" value={params.plateHeight ?? 1840} onChange={setParam} min={300} max={4000} step={10} suffix="mm" />
+                  </div>
+                )}
+                <FIELD label={t('saw_kerf')} name="sawKerf" value={params.sawKerf ?? 4} onChange={setParam} min={0} max={10} step={0.5} suffix="mm" />
               </div>
             )}
           </fieldset>

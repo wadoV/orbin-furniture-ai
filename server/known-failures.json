@@ -1,13 +1,8 @@
 {
+  "_nota_2026-12-28": "Ronda 2A · Ajuste D2 (decisión del dueño 2026-12-28, BR-013): el lateral corto de base_regrueso se corta a la medida de taller 510 (530 − retiro frontal 20) y el fondo de 6mm se aloja en su ranura (junta declarada en pieceFrame.invariants.test.js). Con eso dejan de fallar 6 conocidos (3 de baseRegrueso.test.js, 2 de baseRegruesoPair.test.js «19 piezas», 1 de exportAdapters.test.js CSV) y salen de esta lista. Quedan 2 sin relación: el falso regrueso de la base que deja 35 mm de rodapié (par DERECHO/IZQUIERDO).",
   "minTests": 848,
   "knownFailures": [
-    "src/engine/baseRegrueso.test.js :: cutList: canto frontal en el eje correcto (no cambia el alto del lateral)",
-    "src/engine/baseRegrueso.test.js :: lateral visto 770×524 en el lado del regrueso y lateral corto 705×510 al otro",
-    "src/engine/baseRegrueso.test.js :: regrueso lateral de 30mm = lateral visto 770×524 + capa de 15mm (510×705)",
-    "src/engine/baseRegruesoPair.test.js :: DERECHO: 19 piezas con las medidas de taller",
     "src/engine/baseRegruesoPair.test.js :: DERECHO: el falso regrueso de la base está al frente y deja 35 mm de rodapié",
-    "src/engine/baseRegruesoPair.test.js :: IZQUIERDO: 19 piezas con las medidas de taller",
-    "src/engine/baseRegruesoPair.test.js :: IZQUIERDO: el falso regrueso de la base está al frente y deja 35 mm de rodapié",
-    "src/engine/exportAdapters.test.js :: CSV: cada eje descuenta su canto y las piezas sin canto quedan nominales"
+    "src/engine/baseRegruesoPair.test.js :: IZQUIERDO: el falso regrueso de la base está al frente y deja 35 mm de rodapié"
   ]
 }

@@ -238,7 +238,11 @@ function generateBaseRegrueso(params = {}) {
   // despiece manual; no son arbitrarias: el lateral corto va sobre la base y el
   // central se retranquea para la L frontal.
   const sideDepth = D - BT                 // 530 − 6 = 524
-  const shortSideDepth = D - BT - T        // 530−6−15=509 — ★ FIX R1: deja BT mm al fondo para no colisionar con BR-013
+  // ★ Ronda 2A · Ajuste D2 (decisión del taller 2026-12-28): el lateral corto se corta a la profundidad
+  //   COMPLETA de taller: D − retiro frontal = 530 − 20 = 510. El fondo de 6mm (BR-013) se aloja en la
+  //   ranura de ese lateral: el solape de BT mm es la JUNTA, no una colisión (declarada en
+  //   pieceFrame.invariants.test.js · DECLARED_JOINTS). Antes: D − BT − T = 509 (FIX R1, no eliminaba el solape).
+  const shortSideDepth = D - BASE_REGRUESO_FRONT_SETBACK   // 530−20 = 510
   const centerDepth = D - 26               // 504
   const backW = W - T                      // 1535
   const backH = H - 20                     // 750
@@ -283,7 +287,8 @@ function generateBaseRegrueso(params = {}) {
   add(shortSideName, 'lateral', shortSideDepth, shortSideH, T, 1,
     shortSideX, BH + T + shortSideH / 2, BASE_REGRUESO_FRONT_SETBACK + shortSideDepth / 2, 'vertical', {},
     'Lateral corto de 15mm, SIN tamponado. Arranca sobre la base (zócalo 50 + base 15) ' +
-    `y va ${BASE_REGRUESO_FRONT_SETBACK}mm retrasado del frente: la puerta queda por delante.`)
+    `y va ${BASE_REGRUESO_FRONT_SETBACK}mm retrasado del frente: la puerta queda por delante. ` +
+    `Llega hasta el fondo: el fondo de ${BT}mm se aloja en la ranura de este lateral (junta declarada).`)
 
   // ── 3. Segunda capa del regrueso lateral (30mm total), dentro del visto ─────
   add(regruesoName, 'regrueso', shortSideDepth, shortSideH, T, 1,

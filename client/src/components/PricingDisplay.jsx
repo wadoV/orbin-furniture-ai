@@ -190,6 +190,16 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
             />
           </div>
 
+          {/* ★ Ronda 2A · T1 (A3): Bancada (externa) = línea propia, ni material ni herraje. Sólo con interruptor activado. */}
+          {quote.countertop && quote.countertop.m2 > 0 && (
+            <DetailRow
+              label={`${t('pd_countertop_line')} (${formatNumber(quote.countertop.m2, lang, { maximumFractionDigits: 2 })} m²)`}
+              value={quote.countertop.cost}
+              currency={currency} lang={lang}
+              sub
+            />
+          )}
+
           {/* Mano de obra */}
           <DetailRow
             label={t('pd_labor')}
@@ -227,14 +237,6 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
               {formatPrice(quote.finalPrice, currency, 2, lang)}
             </span>
           </div>
-
-          {/* Encimera si aplica */}
-          {quote.hardware.countertop.m2 > 0 && (
-            <div className="flex items-center gap-1.5 text-[10px] text-muted mt-1">
-              <Package size={10} />
-              {t('pd_countertop_incl')}: {formatNumber(quote.hardware.countertop.m2, lang, { maximumFractionDigits: 2 })} m²
-            </div>
-          )}
 
           {/* Badge de precios actualizados */}
           {updateDate && (

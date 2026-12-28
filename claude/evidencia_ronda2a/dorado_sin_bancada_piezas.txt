@@ -1,0 +1,40 @@
+--- hasCountertop false piezas 19 cutList 25
+LAT-L-001      Lateral Izquierdo        lateral      580x720x18 q1
+LAT-R-002      Lateral Derecho          lateral      580x720x18 q1
+TRAV-B-003     Travesaño Trasero        tie_strip    764x70x18 q1
+BASE-004       Base Inferior            piso         764x580x18 q1
+FUNDO-005      Fondo                    fondo        764x532x6 q1
+RODAPIE-FRONTAL-006 Zócalo Frontal           baseboard    764x100x18 q1
+RODAPIE-TRASERO-007 Zócalo Trasero           baseboard    764x100x18 q1
+GAV-FF-008     Frente Gaveta 1          drawer_front 760x193x18 q1
+GAV-LAT-009    Lateral Cajón 1          drawer_box   500x192x18 q2
+GAV-EST-010    Frente/Trasera Cajón 1   drawer_box   702x192x18 q2
+GAV-FUNDO-011  Fondo Cajón 1            drawer_bottom 738x500x6 q1
+GAV-FF-012     Frente Gaveta 2          drawer_front 760x193x18 q1
+GAV-LAT-013    Lateral Cajón 2          drawer_box   500x192x18 q2
+GAV-EST-014    Frente/Trasera Cajón 2   drawer_box   702x192x18 q2
+GAV-FUNDO-015  Fondo Cajón 2            drawer_bottom 738x500x6 q1
+GAV-FF-016     Frente Gaveta 3          drawer_front 760x193x18 q1
+GAV-LAT-017    Lateral Cajón 3          drawer_box   500x192x18 q2
+GAV-EST-018    Frente/Trasera Cajón 3   drawer_box   702x192x18 q2
+GAV-FUNDO-019  Fondo Cajón 3            drawer_bottom 738x500x6 q1
+--- hasCountertop true piezas 19 cutList 25
+LAT-L-001      Lateral Izquierdo        lateral      580x720x18 q1
+LAT-R-002      Lateral Derecho          lateral      580x720x18 q1
+TRAV-B-003     Travesaño Trasero        tie_strip    764x70x18 q1
+BASE-004       Base Inferior            piso         764x580x18 q1
+FUNDO-005      Fondo                    fondo        764x532x6 q1
+RODAPIE-FRONTAL-006 Zócalo Frontal           baseboard    764x100x18 q1
+RODAPIE-TRASERO-007 Zócalo Trasero           baseboard    764x100x18 q1
+GAV-FF-008     Frente Gaveta 1          drawer_front 760x193x18 q1
+GAV-LAT-009    Lateral Cajón 1          drawer_box   500x192x18 q2
+GAV-EST-010    Frente/Trasera Cajón 1   drawer_box   702x192x18 q2
+GAV-FUNDO-011  Fondo Cajón 1            drawer_bottom 738x500x6 q1
+GAV-FF-012     Frente Gaveta 2          drawer_front 760x193x18 q1
+GAV-LAT-013    Lateral Cajón 2          drawer_box   500x192x18 q2
+GAV-EST-014    Frente/Trasera Cajón 2   drawer_box   702x192x18 q2
+GAV-FUNDO-015  Fondo Cajón 2            drawer_bottom 738x500x6 q1
+GAV-FF-016     Frente Gaveta 3          drawer_front 760x193x18 q1
+GAV-LAT-017    Lateral Cajón 3          drawer_box   500x192x18 q2
+GAV-EST-018    Frente/Trasera Cajón 3   drawer_box   702x192x18 q2
+GAV-FUNDO-019  Fondo Cajón 3            drawer_bottom 738x500x6 q1

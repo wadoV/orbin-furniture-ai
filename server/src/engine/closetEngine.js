@@ -17,7 +17,7 @@ const FurnitureMath = require('../ai/furnitureMathSpecs')
 // ★ Ley física (chapa + herrajes): FUENTE ÚNICA en ./constants.
 //   Generador y validador leen el MISMO MATERIAL y el MISMO HARDWARE para evitar
 //   que el motor genere piezas que su propio validador rechaza (P0 resuelto 2026-07-19).
-const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING, resolvePlate,
+const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING, resolvePlate, resolveWorkshopPlate, resolveKerf, INSET_LIMITS,
   ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE, DRAWER_SYSTEM } = require('./constants')
 // ★ ADITIVO F2 2026-10-29 — topología 'panel': pieza plana suelta, sin carcasa.
 const { generateLoosePanel } = require('./loosePanel')
@@ -101,7 +101,10 @@ const DEFAULTS = {
   topStyle: null,   // null = auto por moduleType ('base'→overlay, resto→inset)
   doorStyle: null,  // null = auto por moduleType ('base'→overlay, resto→legacy)
   tamponado: 'none',
-  hasCountertop: true,
+  // ★ Ronda 2A · T3 (B5): holgura horizontal por HOJA de puerta (mm), configurable. Predeterminado 3 mm (práctica del
+  //   taller del dueño; antes 2,5 fijo = HARDWARE.DOOR_GAP_W, que ya no gobierna el ancho de hoja).
+  doorGap: 3,
+  hasCountertop: false,   // ★ Ronda 2A · T1 (A3): nace apagada en todos los tipos (antes true)
   handleType: 'standard',
   // ── ADITIVO 2026-07-19 (tendencias 2026 + BOM completo). Defaults neutros:
   //    con estos valores el output es IDÉNTICO al histórico (golden master).
@@ -145,6 +148,26 @@ const DEFAULTS = {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+// ★ Ronda 2A · T3 (B5) — holgura horizontal por hoja de puerta: ajuste configurable (cfg.doorGap), predeterminado 3 mm.
+//   Valor no numérico o negativo ⇒ 3 mm. No altera HARDWARE.DOOR_GAP_W (2,5, referencia histórica del manual).
+const DOOR_GAP_DEFAULT = 3
+function resolveDoorGap(cfg) {
+  const v = Number(cfg && cfg.doorGap)
+  return (cfg && cfg.doorGap !== undefined && cfg.doorGap !== null && cfg.doorGap !== '' && Number.isFinite(v) && v >= 0) ? v : DOOR_GAP_DEFAULT
+}
+
+// ★ Ronda 2A · T2 (A4) — CANTO DEL FONDO DE 6 mm SEGÚN MONTAJE (regla del dueño).
+//   El fondo lleva tapacanto SOLO cuando va SOBREPUESTO en los laterales (backStyle 'nailed': clavado sobre
+//   los cantos traseros, su perímetro queda a la vista) Y el mueble NO tiene tamponamiento. Ranurado
+//   ('grooved') o embutido entre laterales ('screwed' / sin backStyle) → NUNCA lleva canto.
+//   El dato vive acá (piece.edgeBanding): CSV, etiquetas, folha de corte, plano y 3D lo leen de la pieza.
+//   Antes el fondo heredaba el default de makePiece ({front:true}) y cada documento lo interpretaba distinto.
+function backPanelMount(cfg) { return cfg && cfg.backStyle === 'nailed' ? 'sobrepuesto' : 'embutido' }
+function backPanelEdgeBanding(cfg) {
+  const noTamponado = !cfg || !cfg.tamponado || cfg.tamponado === 'none'
+  return (backPanelMount(cfg) === 'sobrepuesto' && noTamponado) ? { all: true } : {}
+}
 
 function makePiece(id, name, type, w, h, t, qty, x, y, z, grainDir, edgeBanding, notes, frontType = null, orientation = null) {
   return {
@@ -439,7 +462,7 @@ function generateDeskFurniture(cfg) {
     pieces.push(makePiece(nextId('PED-BASE'), 'Base Pedestal', 'piso', pedInterior, D - BT, T, 1, pedMidX, T/2, (D - BT)/2, 'horizontal', { front: true }))
 
     // Fondo solo detrás del pedestal (el vano queda abierto para cables)
-    pieces.push(makePiece(nextId('PED-FUNDO'), 'Fondo Pedestal', 'fondo', pedInterior, latH - T, BT, 1, pedMidX, (latH + T)/2, BT/2 /* ★ 0.C: trasera = z 0 */, 'none'))
+    pieces.push(makePiece(nextId('PED-FUNDO'), 'Fondo Pedestal', 'fondo', pedInterior, latH - T, BT, 1, pedMidX, (latH + T)/2, BT/2 /* ★ 0.C: trasera = z 0 */, 'none', {}))
   }
 
   // Faldón trasero (modesty panel) — rigidiza el conjunto a la altura correcta:
@@ -817,7 +840,10 @@ function generateFurniture(params) {
     ? cfg.topStyle : (moduleType === 'base' ? 'overlay' : 'inset')
   // Con travesaños (base + cubierta comprada aparte) no hay tapa de MDF que
   // apoyar: el lateral llega arriba y la encimera va sobre él.
-  const countertopTies = (isBase && hasCountertop && moduleType !== 'standard')
+  // ★ Ronda 2A · Ajustes D3 (2026-12-28): la base cierra arriba con TRAVESSAS (frontal+trasera) con o sin
+  //   bancada; el techo completo de MDF queda solo para el módulo independiente (no-base). `hasCountertop`
+  //   ya no cambia la topología: solo agrega la línea «Bancada (externa)» (y la pieza si es MDF).
+  const countertopTies = (isBase && moduleType !== 'standard')
   // ★ ADITIVO 2026-10-12: topTieRails=true reemplaza el techo macizo por travesaños de
   //   amarre (frontal+trasero) también SIN encimera. Con encimera se conserva el alto
   //   histórico de 70mm; sin ella usa cfg.tieRailHeight (50mm por defecto).
@@ -910,7 +936,9 @@ function generateFurniture(params) {
   const fondoZ = (cfg.backStyle === 'grooved') ? grooveDepth + BT/2
     : (cfg.backStyle === 'nailed') ? -BT/2
     : BT/2
-  pieces.push(makePiece(nextId('FUNDO'), 'Fondo', 'fondo', backWidth, backH, BT, 1, W/2, BH3 + T + baseBackH/2, fondoZ, 'none'))
+  pieces.push(makePiece(nextId('FUNDO'), 'Fondo', 'fondo', backWidth, backH, BT, 1, W/2, BH3 + T + baseBackH/2, fondoZ, 'none',
+    backPanelEdgeBanding(cfg),
+    backPanelMount(cfg) === 'sobrepuesto' ? (backPanelEdgeBanding(cfg).all ? 'Fondo sobrepuesto — con tapacanto (sin tamponado)' : 'Fondo sobrepuesto — sin tapacanto (el mueble lleva tamponado)') : 'Fondo embutido/ranurado — sin tapacanto'))
 
   // ★ RODAPIÉ UNIVERSAL 2026-07-20: recuo desde SSOT (BASEBOARD.INSET = 100mm, estándar
   //   BR 10–15cm) con clamp para fondos poco profundos. Antes era `50` hardcodeado, por
@@ -918,10 +946,13 @@ function generateFurniture(params) {
   //   (el `type: 'baseboard'` NO cambia — es la clave que consumen visor, cutlist,
   //   planRenderer y ExportPanel, así que el renombre es seguro).
   if (baseType === 'recessed' && BH3 > 0) {
-    const bbInset = clampBaseboardInset(D, T)
-    const bbNote  = bbInset < BASEBOARD.INSET
-      ? `Recuo reducido a ${bbInset}mm (fondo ${D}mm insuficiente para el estándar de ${BASEBOARD.INSET}mm)`
-      : `Recuo ${bbInset}mm (estándar marcenaria BR)`
+    // ★ Ronda 2A · T7 (B3): recuo del zócalo configurable por diseño (default BASEBOARD.INSET = 100).
+    const _bi = Number(cfg.baseboardInset)
+    const wantInset = (cfg.baseboardInset != null && cfg.baseboardInset !== '' && Number.isFinite(_bi) && _bi >= INSET_LIMITS.min && _bi <= INSET_LIMITS.max) ? _bi : BASEBOARD.INSET
+    const bbInset = clampBaseboardInset(D, T, wantInset)
+    const bbNote  = bbInset < wantInset
+      ? `Recuo reducido a ${bbInset}mm (fondo ${D}mm insuficiente para ${wantInset}mm)`
+      : `Recuo ${bbInset}mm (${wantInset === BASEBOARD.INSET ? 'estándar marcenaria BR' : 'configurado por el taller'})`
     pieces.push(makePiece(nextId('RODAPIE-FRONTAL'), 'Zócalo Frontal', 'baseboard', internalWidth - PV, BH3, T, 1, W/2, BH3/2, D - T/2 - bbInset, 'vertical', { front: true }, bbNote))
     pieces.push(makePiece(nextId('RODAPIE-TRASERO'), 'Zócalo Trasero', 'baseboard', internalWidth - PV, BH3, T, 1, W/2, BH3/2, T/2 + bbInset, 'vertical', { front: true }, bbNote))
   }
@@ -1419,7 +1450,7 @@ function generateFurniture(params) {
       const liftOffset = nicheH > 0 ? nicheH + T : 0
       const liftH = H - BH3 - liftOffset - HARDWARE.DOOR_GAP_H
       const liftY = BH3 + liftOffset + liftH / 2 + HARDWARE.DOOR_GAP_H / 2
-      const leafW = (W / nLeaves) - HARDWARE.DOOR_GAP_W
+      const leafW = (W / nLeaves) - resolveDoorGap(cfg)
       for (let i = 0; i < nLeaves; i++) {
         const xPos = (W / nLeaves) / 2 + i * (W / nLeaves)
         pieces.push(makePiece(
@@ -1465,7 +1496,7 @@ function generateFurniture(params) {
         : null
       if (doorH > 150) {
         const n = Math.min(4, Math.max(1, numDoors || 1))
-        const leafW = (W / n) - HARDWARE.DOOR_GAP_W
+        const leafW = (W / n) - resolveDoorGap(cfg)
         const doorY = aereoLeafH !== null
           ? (BH3 + totalDrawerH + nicheOffset - puxadorOverhang + aereoLeafH/2)
           : (BH3 + plinthReveal + doorLift + nicheOffset + doorH/2 - (plinthReveal > 0 ? HARDWARE.DOOR_GAP_H/2 : 0))
@@ -1590,12 +1621,12 @@ function generateFurniture(params) {
   return { pieces, config: cfg, internalDimensions: { width: internalWidth, height: structuralHeight, depth: internalDepth } }
 }
 
-function estimateNesting(cutList, sheetSize) {
+function estimateNesting(cutList, sheetSize, kerf) {
   // ★ AUDIT-FIX 2026-12-21: placa del MATERIAL elegido si viene; fallback SSOT.
   const sheet = resolvePlate(sheetSize)
   const PW   = sheet.width  - MATERIAL.NESTING_MARGIN * 2
   const PH   = sheet.height - MATERIAL.NESTING_MARGIN * 2
-  const KERF = MATERIAL.SAW_KERF
+  const KERF = (Number.isFinite(kerf) ? kerf : MATERIAL.SAW_KERF)   // ★ T7: kerf del taller
 
   const groups = {}
   for (const piece of cutList) {
@@ -1945,8 +1976,14 @@ function generateProject(params) {
     const edge = resolveEdgeBandThickness(config)
     config.edgeBandThickness = edge.value
     const cutList = generateCutList(pieces, edge.value)
-    const nesting = estimateNesting(cutList, config.sheetSize)
-    const sheet = resolvePlate(config.sheetSize)
+    // ★ Ronda 2A · T7 (B1+B2): placa y kerf del TALLER (si el diseño los declara) ganan a los del
+    //   material/SSOT; sin declarar, todo queda como antes.
+    const plateSize = resolveWorkshopPlate(config) || config.sheetSize
+    const sawKerf = resolveKerf(config)
+    config.sawKerf = sawKerf
+    const nesting = estimateNesting(cutList, plateSize, sawKerf)
+    const sheet = resolvePlate(plateSize)
+    config.plate = { width: sheet.width, height: sheet.height, source: resolveWorkshopPlate(config) ? 'workshop' : sheet.source }
     const hardware = generateHardwareBOM(config, pieces)
 
     // ── Transparencia de fabricación ─────────────────────────────────────────
@@ -2140,6 +2177,7 @@ function loadPreset(presetName, overrides = {}) {
 }
 
 module.exports = {
+  backPanelEdgeBanding, backPanelMount,
   generateProject,
   generateProjectAutoSplit,
   generateFurniture,

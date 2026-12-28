@@ -103,7 +103,8 @@ describe('Armado de tapa: overlay (sobrepuesta) vs inset (DNA V1)', () => {
   it('default por moduleType: base → overlay, standard/aereo → inset', () => {
     const mk = mt => generateProject({ moduleType: mt, width: 600, height: 700, depth: 580,
       thickness: 18, numShelves: 1, hasCountertop: false })
-    assert.strictEqual(lateral(mk('base')).height, 682, 'base debe usar tapa sobrepuesta')
+    // ★ Ajuste D3 2026-12-28: la base cierra con travessas (sin tapa de MDF) con o sin bancada ⇒ lateral completo.
+    assert.strictEqual(lateral(mk('base')).height, 700, 'base cierra con travessas: lateral sin descuento de tapa')
     assert.strictEqual(lateral(mk('standard')).height, 700, 'standard conserva DNA V1')
   })
 

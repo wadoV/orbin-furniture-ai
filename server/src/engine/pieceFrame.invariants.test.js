@@ -82,6 +82,12 @@ const DECLARED_JOINTS = [
   // trasera para el travesaño superior".
   { a: 'Lateral Central', b: 'Travesaño Frontal', maxMinOverlap: 15 + EPS, why: 'muesca frontal (L)' },
   { a: 'Lateral Central', b: 'Travesaño Trasero', maxMinOverlap: 15 + EPS, why: 'muesca trasera' },
+  // baseRegrueso.js · Lateral corto y su capa de regrueso (510 = 530 − retiro 20): "el fondo de 6mm se aloja
+  // en la ranura de este lateral". DECISIÓN del taller 2026-12-28 (BR-013): el solape de BT=6mm es la junta.
+  { a: 'Lateral Izquierdo', b: 'Fondo', maxMinOverlap: 6 + EPS, why: 'fondo alojado en la ranura del lateral corto (D2)' },
+  { a: 'Lateral Derecho', b: 'Fondo', maxMinOverlap: 6 + EPS, why: 'fondo alojado en la ranura del lateral corto (D2)' },
+  { a: 'Regrueso Lateral Izquierdo', b: 'Fondo', maxMinOverlap: 6 + EPS, why: 'fondo alojado en la ranura de la capa de regrueso (D2)' },
+  { a: 'Regrueso Lateral Derecho', b: 'Fondo', maxMinOverlap: 6 + EPS, why: 'fondo alojado en la ranura de la capa de regrueso (D2)' },
 ]
 function isDeclaredJoint(cfg, A, B) {
   if (cfg.moduleType !== 'base_regrueso') return false
@@ -146,9 +152,7 @@ function collectViolations() {
 // T2 (correr) 32→31 · T3a (estantes dentro de gavetas cava45) →25 · T4/T1 (uniones declaradas
 // y plano frontal legacy) →15. Lo que queda son DECISIONES de taller: docs/ETAPA0 §8.
 const KNOWN_VIOLATIONS = new Set([
-  '10|I2|BR-002|BR-013', // DECISIÓN taller R1: lateral corto 510 + retiro 20 = 530 pisa el fondo de 6mm (el central sí usa 504 = 530−20−6)
   '10|I2|BR-003|BR-006', // DECISIÓN taller R2: esquina regrueso lateral × regrueso de base (sin descuento de capa)
-  '10|I2|BR-003|BR-013', // DECISIÓN taller R1: regrueso lateral 510 + retiro 20 pisa el fondo
   '10|I2|BR-005|BR-014', // DECISIÓN taller R5: puerta arranca en 68 (base+3) y el regrueso de base llega a 75 → 7mm
   '10|I2|BR-005|BR-015', // DECISIÓN taller R5
   '10|I2|BR-005|BR-016', // DECISIÓN taller R5

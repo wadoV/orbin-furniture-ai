@@ -18,7 +18,7 @@ REGLAS DE MANUFACTURA INDUSTRIAL (INQUEBRANTABLES):
 2. Espesor MDF (thickness): Asume 18mm por defecto. El fondo (backThickness) es 6mm en muebles bajos/armarios y 15mm obligatorio en aéreos.
 3. Tipos de Módulo:
    - "standard": Para closets, armarios, guarda-roupas, wardrobes.
-   - "base": Para cocinas bajas, base cabinets, muebles inferiores (asume height: 900, depth: 600, hasCountertop: true por defecto si no se especifican).
+   - "base": Para cocinas bajas, base cabinets, muebles inferiores (asume height: 900, depth: 600, hasCountertop: false por defecto; true sólo si el usuario pide bancada/encimera).
    - "aereo": Para cocinas altas, armários aéreos, wall cabinets, gabinetes superiores (asume height: 700, depth: 350 por defecto).
 4. Puertas y Ancho: Si el ancho > 600mm y hay puertas, fuerza un mínimo de 'numDoors: 2'.
 5. Cajones y Columnas: Si hay cajones, define un drawerLayout adecuado ('vertical' por defecto para cajones apilados, 'left' o 'right' si el usuario pide cajonera a un lado).
@@ -127,7 +127,7 @@ Respuesta:
     "doorType": "none",
     "drawerLayout": "vertical",
     "handleType": "standard",
-    "hasCountertop": true,
+    "hasCountertop": false,
     "hasHangingArea": false,
     "baseboard": true,
     "baseboardHeight": 100

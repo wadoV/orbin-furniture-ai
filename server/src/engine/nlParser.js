@@ -69,7 +69,7 @@ const WARDROBE_WORDS = ['armario', 'armário', 'ropero', 'guarda-roupa', 'guarda
 const MODULE_TYPE_RULES = [
   { moduleType: 'base',  type: 'kitchen_low',
     kw: ['cocina baja', 'cozinha baixa', 'modulo bajo', 'módulo bajo', 'mueble bajo', 'bajo de cocina', 'mueble base', 'módulo base', 'modulo base', 'base de cocina', 'cocina base', 'cozinha base', 'gabinete base', 'balcão', 'balcao'],
-    defaults: { height: 900, depth: 600 }, extra: { hasCountertop: true }, note: 'Tipo: Módulo Bajo' },
+    defaults: { height: 900, depth: 600 }, extra: { hasCountertop: false }, note: 'Tipo: Módulo Bajo' },
   { moduleType: 'aereo', type: 'kitchen_high',
     kw: ['cocina alta', 'cozinha alta', 'aereo', 'aéreo', 'módulo aéreo', 'modulo aereo', 'módulo alto', 'modulo alto', 'suspendido'],
     defaults: { height: 700, depth: 350 }, note: 'Tipo: Módulo Alto' },
@@ -87,7 +87,7 @@ const MODULE_TYPE_RULES = [
   { moduleType: 'base',  type: 'kitchen_low',
     kw: ['pia de cocina', 'modulo pia', 'módulo pia', 'modulo de pia', 'módulo de pia', 'fregadero', 'horno', 'forno'],
     not: WARDROBE_WORDS,
-    defaults: { height: 900, depth: 600 }, extra: { hasCountertop: true }, note: 'Tipo: Módulo Bajo' },
+    defaults: { height: 900, depth: 600 }, note: 'Tipo: Módulo Bajo' },
   // Nicho = caja ABIERTA colgada (sin puertas, sin rodapié, sin repisas). Va último: si la
   // frase ya nombra otro tipo ("módulo base con nicho") ese tipo gana y "nicho" es un detalle.
   { moduleType: 'aereo', type: 'kitchen_high',
