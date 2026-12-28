@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo } from 'react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
-import { LayoutGrid, Filter, Search, Copy, Check, X, PackageOpen, Loader2, ShieldCheck, Hammer, AlertTriangle, Trash2 } from 'lucide-react'
+import { LayoutGrid, Filter, Search, Copy, Check, X, PackageOpen, Loader2, Hammer, AlertTriangle, Trash2 } from 'lucide-react'
 // (X ya estaba importado; se reutiliza para el botón cancelar de la confirmación inline)
 import { WORKSHOP_TEMPLATES, auditWorkshopTemplate } from '../data/workshopTemplates.js'
 import { api } from '../api/client.js'
 import { listViable, removeViable } from '../api/viableStore.js'
 import { DEMO_MODE } from '../config/demoMode.js'
 import { GALLERY_CATEGORIES, CATEGORY_LABELS } from '../data/galleryCategories.js'
+import GalleryCard from './GalleryCard.jsx'
 
 /**
  * GalleryCatalog — Verified Templates Catalog (Fase 1).
@@ -166,55 +167,51 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
               <h3 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary mb-3">
                 <Hammer size={13} /> {tr('gal_workshop_title')}
               </h3>
-              <div className="grid gap-3">
+              <div className="grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3">
                 {workshop.map(({ t, audit }) => {
                   const obs = audit.findings.filter(f => f.level !== 'info' || f.code !== 'NOT_ENGINE_READY')
                   const nPieces = (t.cutList || []).reduce((n, p) => n + (p.qty || 0), 0)
+                  const ov = t.declared?.overall
                   return (
-                    <div key={t.id} className="p-4 rounded-2xl border border-primary/25 bg-primary/5">
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <p className="text-[13px] font-black text-white">{t.name}</p>
-                          <p className="text-[11px] text-muted mt-0.5">
-                            {t.declared?.overall ? `${t.declared.overall.width} × ${t.declared.overall.height} × ${t.declared.overall.depth} mm · ` : ''}
-                            {(t.layout || []).length} módulos · {nPieces} piezas · {t.source}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onLoadWorkshopTemplate(t.id)}
-                          className="shrink-0 px-4 py-2 rounded-xl bg-primary text-black text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all"
-                        >
+                    <GalleryCard
+                      key={t.id}
+                      title={t.name}
+                      thumb={ov ? { w: ov.width, h: ov.height } : { w: 0, h: 0 }}
+                      badges={[{ icon: <Hammer size={10} aria-hidden="true" />, text: tr('gal_in_production') }]}
+                      lines={[
+                        ...(ov ? [{ text: `${ov.width} × ${ov.height} × ${ov.depth} mm`, mono: true }] : []),
+                        { text: `${tr('gal_card_modules').replace('{n}', (t.layout || []).length)} · ${tr('gal_card_pieces').replace('{n}', nPieces)} · ${t.source}` },
+                      ]}
+                      actions={
+                        <button type="button" onClick={() => onLoadWorkshopTemplate(t.id)} className="btn-primary flex-1 px-3 py-2 text-xs uppercase tracking-widest">
                           {tr('gal_load_in_viewer')}
                         </button>
-                      </div>
-                      {/* Badge profesional de fabricación — las observaciones del taller son
-                          preguntas al jefe de obra, NO errores del software. Se muestran
-                          colapsadas para consulta técnica, sin alarma visual. */}
-                      <div className="mt-3 flex items-center gap-2 flex-wrap">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sky-500/10 text-sky-300 text-[9px] font-black uppercase tracking-widest border border-sky-400/20">
-                          <Hammer size={10} /> {tr('gal_in_production')}
-                        </span>
-                        {obs.length > 0 && (
+                      }
+                    >
+                      {/* Las observaciones del taller son preguntas al jefe de obra, NO errores del software:
+                          se muestran colapsadas para consulta técnica, sin alarma visual. */}
+                      {obs.length > 0 && (
+                        <>
                           <button
                             type="button"
                             onClick={() => setOpenAudit(o => (o === t.id ? null : t.id))}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 text-muted text-[9px] font-bold border border-white/5 hover:text-white/80 hover:border-white/15 transition-all"
+                            aria-expanded={openAudit === t.id}
+                            className="btn-secondary self-start min-h-[44px] px-3 py-1.5 text-xs text-muted"
                           >
-                            {obs.length} notas técnicas {openAudit === t.id ? '▴' : '▾'}
+                            {tr('gal_card_notes').replace('{n}', obs.length)} {openAudit === t.id ? '▴' : '▾'}
                           </button>
-                        )}
-                      </div>
-                      {openAudit === t.id && obs.length > 0 && (
-                        <ul className="mt-2 space-y-1.5">
-                          {obs.map(f => (
-                            <li key={f.code} className={`text-[11px] leading-snug pl-3 border-l-2 ${f.level === 'error' ? 'border-sky-400/60 text-sky-200/80' : f.level === 'warn' ? 'border-white/15 text-muted' : 'border-white/10 text-muted'}`}>
-                              {f.text}
-                            </li>
-                          ))}
-                        </ul>
+                          {openAudit === t.id && (
+                            <ul className="space-y-1.5">
+                              {obs.map(f => (
+                                <li key={f.code} className={`text-xs leading-snug pl-3 border-l-2 text-muted ${f.level === 'error' ? 'border-primary/60' : 'border-border'}`}>
+                                  {f.text}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </>
                       )}
-                    </div>
+                    </GalleryCard>
                   )
                 })}
               </div>
@@ -249,93 +246,83 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
           )}
 
           {!loading && !error && filtered.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3">
               {filtered.map(d => {
                 const p = d.parametric_json || {}
                 const copied = copiedId === d.id
+                const nDoors = p.hasDoors === false ? 0 : (p.numDoors ?? 0)
+                const layout = p.drawerLayout === 'horizontal' ? tr('gal_card_horizontal') : (p.numDrawers ? tr('gal_card_vertical') : '—')
                 return (
-                  <div
+                  <GalleryCard
                     key={d.id}
-                    className="group flex flex-col gap-3 p-4 rounded-2xl bg-surface-3/40 border border-white/5 hover:border-primary/25 transition-all"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-[12px] font-black text-white leading-tight tracking-tight line-clamp-2">{d.design_name}</h3>
-                      <ShieldCheck size={14} className="text-emerald-400/80 shrink-0 mt-0.5" aria-label={tr('gal_verified')} />
-                    </div>
-
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[8px] font-black uppercase tracking-widest border border-primary/20">
-                        {CATEGORY_LABELS[d.category] ? tr('cat_' + d.category) : tr('cat_unclassified')}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-white/5 text-muted text-[8px] font-black uppercase tracking-widest border border-white/5">
-                        {d.module_type}
-                      </span>
-                    </div>
-
-                    <p className="text-[10px] font-mono font-bold text-muted tracking-tight">
-                      {(p.width ?? '—')} × {(p.height ?? '—')} × {(p.depth ?? '—')} <span className="text-muted">mm</span>
-                    </p>
-
-                    {/* ★ 2026-10-18: detalle uniforme en todas las tarjetas (gavetas · puertas · disposición · rodapié) */}
-                    <p className="text-[10px] font-bold text-muted tracking-tight">
-                      {(p.numDrawers ?? 0)} gav · {(p.hasDoors === false ? 0 : (p.numDoors ?? 0))} puertas · {p.drawerLayout === 'horizontal' ? 'horizontal' : (p.numDrawers ? 'vertical' : '—')} · {p.baseboard ? 'con rodapié' : 'sin rodapié'}
-                    </p>
-
-                    <div className="flex items-center gap-2 mt-auto pt-1">
-                      <button
-                        onClick={() => handleCopy(d)}
-                        className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all ${
-                          copied
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40'
-                            : 'bg-white/5 text-white/70 border-white/5 hover:text-white hover:border-white/15'
-                        }`}
-                        title={tr('gal_copy_title')}
-                      >
-                        {copied ? <><Check size={11} /> {tr('gal_copied')}</> : <><Copy size={11} /> {tr('gal_copy')}</>}
-                      </button>
-                      {typeof onUseTemplate === 'function' && (
+                    title={d.design_name}
+                    thumb={{ w: p.width, h: p.height, drawers: p.numDrawers ?? 0, doors: nDoors, layout: p.drawerLayout }}
+                    verified={{ label: tr('gal_verified') }}
+                    category={CATEGORY_LABELS[d.category] ? tr('cat_' + d.category) : tr('cat_unclassified')}
+                    badges={[{ text: d.module_type }]}
+                    lines={[
+                      { text: `${(p.width ?? '—')} × ${(p.height ?? '—')} × ${(p.depth ?? '—')} mm`, mono: true },
+                      // ★ 2026-10-18: detalle uniforme en todas las tarjetas (gavetas · puertas · disposición · rodapié)
+                      { text: [
+                        tr('gal_card_drawers').replace('{n}', p.numDrawers ?? 0),
+                        tr('gal_card_doors').replace('{n}', nDoors),
+                        layout,
+                        p.baseboard ? tr('gal_card_baseboard') : tr('gal_card_no_baseboard'),
+                      ].join(' · ') },
+                    ]}
+                    actions={
+                      <>
                         <button
-                          onClick={() => onUseTemplate(p)}
-                          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[9px] font-black uppercase tracking-widest bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25 transition-all"
-                          title={tr('gal_load_title')}
+                          onClick={() => handleCopy(d)}
+                          className={`btn-secondary flex-1 flex items-center justify-center gap-1.5 px-2 py-2 text-xs uppercase tracking-widest ${copied ? '!bg-success/15 !text-success !border-success/40' : ''}`}
+                          title={tr('gal_copy_title')}
                         >
-                          {tr('gal_use')}
+                          {copied ? <><Check size={12} /> {tr('gal_copied')}</> : <><Copy size={12} /> {tr('gal_copy')}</>}
                         </button>
-                      )}
-                      {/* ★ 2026-10-10: eliminar de la Galería — confirmación inline (2 pasos) + remoción reactiva */}
-                      {confirmingId === d.id ? (
-                        <>
+                        {typeof onUseTemplate === 'function' && (
                           <button
-                            onClick={() => doDelete(d)}
-                            disabled={deletingId === d.id}
-                            className="shrink-0 flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border bg-rose-500/15 text-rose-300 border-rose-400/40 hover:bg-rose-500/25 transition-all text-[9px] font-black uppercase tracking-widest disabled:opacity-40"
-                            title={tr('gal_confirm_delete')}
-                            aria-label={`Confirmar eliminar ${d.design_name}`}
+                            onClick={() => onUseTemplate(p)}
+                            className="btn-primary flex-1 flex items-center justify-center gap-1.5 px-2 py-2 text-xs uppercase tracking-widest"
+                            title={tr('gal_load_title')}
                           >
-                            {deletingId === d.id ? <Loader2 size={12} className="animate-spin" /> : <><Trash2 size={11} /> Sí</>}
+                            {tr('gal_use')}
                           </button>
+                        )}
+                        {/* ★ 2026-10-10: eliminar de la Galería — confirmación inline (2 pasos) + remoción reactiva */}
+                        {confirmingId === d.id ? (
+                          <>
+                            <button
+                              onClick={() => doDelete(d)}
+                              disabled={deletingId === d.id}
+                              className="btn-secondary shrink-0 flex items-center justify-center gap-1 px-3 py-2 text-xs uppercase tracking-widest !text-danger-fg !border-danger/40 hover:!bg-danger/15 disabled:opacity-40"
+                              title={tr('gal_confirm_delete')}
+                              aria-label={tr('gal_confirm_delete_named').replace('{name}', d.design_name)}
+                            >
+                              {deletingId === d.id ? <Loader2 size={12} className="animate-spin" /> : <><Trash2 size={12} /> {tr('gal_confirm_yes')}</>}
+                            </button>
+                            <button
+                              onClick={() => setConfirmingId(null)}
+                              disabled={deletingId === d.id}
+                              className="btn-secondary shrink-0 flex items-center justify-center w-11 px-0 py-2 text-muted hover:text-white disabled:opacity-40"
+                              title={tr('gal_cancel')}
+                              aria-label={tr('gal_cancel_delete')}
+                            >
+                              <X size={14} />
+                            </button>
+                          </>
+                        ) : (
                           <button
-                            onClick={() => setConfirmingId(null)}
-                            disabled={deletingId === d.id}
-                            className="shrink-0 flex items-center justify-center w-9 py-2 rounded-lg border bg-white/5 text-white/60 border-white/5 hover:text-white transition-all disabled:opacity-40"
-                            title={tr('gal_cancel')}
-                            aria-label={tr('gal_cancel_delete')}
+                            onClick={() => setConfirmingId(d.id)}
+                            className="btn-secondary shrink-0 flex items-center justify-center w-11 px-0 py-2 text-danger-fg hover:!bg-danger/15 hover:!border-danger/40"
+                            title={tr('gal_delete_title')}
+                            aria-label={tr('gal_delete_named').replace('{name}', d.design_name)}
                           >
-                            <X size={12} />
+                            <Trash2 size={14} />
                           </button>
-                        </>
-                      ) : (
-                        <button
-                          onClick={() => setConfirmingId(d.id)}
-                          className="shrink-0 flex items-center justify-center w-9 py-2 rounded-lg border bg-white/5 text-rose-300/70 border-white/5 hover:text-rose-300 hover:border-rose-400/40 hover:bg-rose-500/10 transition-all"
-                          title={tr('gal_delete_title')}
-                          aria-label={`Eliminar ${d.design_name}`}
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                        )}
+                      </>
+                    }
+                  />
                 )
               })}
             </div>
