@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { usePreferences } from '../context/PreferencesContext.jsx'
 import { LayoutGrid, Filter, Search, Copy, Check, X, PackageOpen, Loader2, ShieldCheck, Hammer, AlertTriangle, Trash2 } from 'lucide-react'
 // (X ya estaba importado; se reutiliza para el botón cancelar de la confirmación inline)
 import { WORKSHOP_TEMPLATES, auditWorkshopTemplate } from '../data/workshopTemplates.js'
@@ -20,6 +21,7 @@ import { GALLERY_CATEGORIES, CATEGORY_LABELS } from '../data/galleryCategories.j
  *                          literal, sin motor) en el visor. Local: no depende de Supabase.
  */
 export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopTemplate }) {
+  const { t: tr } = usePreferences()
   const workshop = useMemo(() => WORKSHOP_TEMPLATES.filter(t => t.viewerReady).map(t => ({ t, audit: auditWorkshopTemplate(t) })), [])
   const [openAudit, setOpenAudit] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -118,10 +120,10 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
           <div className="flex items-center gap-2.5">
             <LayoutGrid size={18} className="text-primary" aria-hidden="true" />
             <h2 id="gallery-title" className="text-sm font-black text-white uppercase tracking-widest">
-              {'Galería'} <span className="text-muted font-bold normal-case tracking-normal text-[11px]">· Plantillas verificadas</span>
+              {tr('hdr_gallery')} <span className="text-muted font-bold normal-case tracking-normal text-[11px]">· {tr('gal_subtitle')}</span>
             </h2>
           </div>
-          <button onClick={onClose} aria-label="Cerrar galería" className="text-muted hover:text-white transition-colors">
+          <button onClick={onClose} aria-label={tr('gal_close')} className="text-muted hover:text-white transition-colors">
             <X size={18} />
           </button>
         </div>
@@ -134,7 +136,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Buscar por nombre…"
+              placeholder={tr('gal_search_ph')}
               className="flex-1 bg-transparent text-white text-[12px] font-medium placeholder:text-muted outline-none"
             />
           </div>
@@ -162,7 +164,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
           {typeof onLoadWorkshopTemplate === 'function' && workshop.length > 0 && (
             <section className="mb-6">
               <h3 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary mb-3">
-                <Hammer size={13} /> Plantillas de taller · despiece real
+                <Hammer size={13} /> {tr('gal_workshop_title')}
               </h3>
               <div className="grid gap-3">
                 {workshop.map(({ t, audit }) => {
@@ -183,7 +185,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                           onClick={() => onLoadWorkshopTemplate(t.id)}
                           className="shrink-0 px-4 py-2 rounded-xl bg-primary text-black text-[10px] font-black uppercase tracking-widest hover:brightness-110 transition-all"
                         >
-                          Cargar en el visor
+                          {tr('gal_load_in_viewer')}
                         </button>
                       </div>
                       {/* Badge profesional de fabricación — las observaciones del taller son
@@ -191,7 +193,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                           colapsadas para consulta técnica, sin alarma visual. */}
                       <div className="mt-3 flex items-center gap-2 flex-wrap">
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sky-500/10 text-sky-300 text-[9px] font-black uppercase tracking-widest border border-sky-400/20">
-                          <Hammer size={10} /> Plantilla en fabricación · Taller Brasil
+                          <Hammer size={10} /> {tr('gal_in_production')}
                         </span>
                         {obs.length > 0 && (
                           <button
@@ -221,13 +223,13 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
           {loading && (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted">
               <Loader2 size={28} className="animate-spin text-primary" />
-              <p className="text-[11px] font-bold uppercase tracking-widest">Cargando plantillas…</p>
+              <p className="text-[11px] font-bold uppercase tracking-widest">{tr('gal_loading')}</p>
             </div>
           )}
 
           {!loading && error && (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-              <p className="text-[11px] font-black text-error uppercase tracking-widest">Error</p>
+              <p className="text-[11px] font-black text-error uppercase tracking-widest">{tr('gal_error')}</p>
               <p className="text-[11px] text-muted max-w-sm">{error}</p>
             </div>
           )}
@@ -240,7 +242,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
               </p>
               {designs.length === 0 && (
                 <p className="text-[10px] text-muted max-w-xs">
-                  Guardá un diseño VALIDADO con “Guardar como Diseño Viable” para poblarla.
+                  {tr('gal_empty_hint')}
                 </p>
               )}
             </div>
@@ -258,7 +260,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                   >
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="text-[12px] font-black text-white leading-tight tracking-tight line-clamp-2">{d.design_name}</h3>
-                      <ShieldCheck size={14} className="text-emerald-400/80 shrink-0 mt-0.5" aria-label="Verificado" />
+                      <ShieldCheck size={14} className="text-emerald-400/80 shrink-0 mt-0.5" aria-label={tr('gal_verified')} />
                     </div>
 
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -287,17 +289,17 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                             ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40'
                             : 'bg-white/5 text-white/70 border-white/5 hover:text-white hover:border-white/15'
                         }`}
-                        title="Copiar diseño (Ctrl+C) — pegalo con Ctrl+V en el lienzo"
+                        title={tr('gal_copy_title')}
                       >
-                        {copied ? <><Check size={11} /> Copiado</> : <><Copy size={11} /> Copiar</>}
+                        {copied ? <><Check size={11} /> {tr('gal_copied')}</> : <><Copy size={11} /> {tr('gal_copy')}</>}
                       </button>
                       {typeof onUseTemplate === 'function' && (
                         <button
                           onClick={() => onUseTemplate(p)}
                           className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[9px] font-black uppercase tracking-widest bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25 transition-all"
-                          title="Cargar esta plantilla en el lienzo"
+                          title={tr('gal_load_title')}
                         >
-                          Usar
+                          {tr('gal_use')}
                         </button>
                       )}
                       {/* ★ 2026-10-10: eliminar de la Galería — confirmación inline (2 pasos) + remoción reactiva */}
@@ -307,7 +309,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                             onClick={() => doDelete(d)}
                             disabled={deletingId === d.id}
                             className="shrink-0 flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border bg-rose-500/15 text-rose-300 border-rose-400/40 hover:bg-rose-500/25 transition-all text-[9px] font-black uppercase tracking-widest disabled:opacity-40"
-                            title="Confirmar eliminación"
+                            title={tr('gal_confirm_delete')}
                             aria-label={`Confirmar eliminar ${d.design_name}`}
                           >
                             {deletingId === d.id ? <Loader2 size={12} className="animate-spin" /> : <><Trash2 size={11} /> Sí</>}
@@ -316,8 +318,8 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                             onClick={() => setConfirmingId(null)}
                             disabled={deletingId === d.id}
                             className="shrink-0 flex items-center justify-center w-9 py-2 rounded-lg border bg-white/5 text-white/60 border-white/5 hover:text-white transition-all disabled:opacity-40"
-                            title="Cancelar"
-                            aria-label="Cancelar eliminación"
+                            title={tr('gal_cancel')}
+                            aria-label={tr('gal_cancel_delete')}
                           >
                             <X size={12} />
                           </button>
@@ -326,7 +328,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                         <button
                           onClick={() => setConfirmingId(d.id)}
                           className="shrink-0 flex items-center justify-center w-9 py-2 rounded-lg border bg-white/5 text-rose-300/70 border-white/5 hover:text-rose-300 hover:border-rose-400/40 hover:bg-rose-500/10 transition-all"
-                          title="Eliminar de la Galería"
+                          title={tr('gal_delete_title')}
                           aria-label={`Eliminar ${d.design_name}`}
                         >
                           <Trash2 size={12} />
@@ -346,7 +348,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
             <p className="text-[9px] font-black text-muted uppercase tracking-widest">
               {filtered.length} / {designs.length} plantilla{designs.length === 1 ? '' : 's'}
             </p>
-            <p className="text-[9px] text-muted font-medium hidden sm:block">Copiar → Ctrl+V en el lienzo</p>
+            <p className="text-[9px] text-muted font-medium hidden sm:block">{tr('gal_copy_hint')}</p>
           </div>
         )}
       </div>

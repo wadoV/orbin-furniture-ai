@@ -150,7 +150,7 @@ function sanitizeModulesPositions(mods) {
 }
 
 export default function App() {
-  const { t, lang, clipboardModule } = usePreferences()
+  const { t, lang, clipboardModule, fmtDateTime, fmtDate } = usePreferences()
   const { isFree, canAddModule, canUseChat, planConfig, refreshPlan, user } = useUser()
   const [planAlert, setPlanAlert] = useState(null)   // { message, description }
   // RECOVERY [2026-06-26]: feedback post-checkout (Stripe/Mercado Pago redirige a
@@ -559,7 +559,7 @@ export default function App() {
       }
 
       if (analysisResult.obstacles && analysisResult.obstacles.length > 0) {
-        setTimeout(() => alert(`AI Notó los siguientes obstáculos:\n\n- ${analysisResult.obstacles.join('\n- ')}`), 500)
+        setTimeout(() => alert(`${t('app_ai_obstacles')}\n\n- ${analysisResult.obstacles.join('\n- ')}`), 500)
       }
     } catch (err) {
       alert(err.message || 'Error aplicando diseño de IA Vision')
@@ -947,19 +947,19 @@ export default function App() {
     const project = buildProjectPayload()
     if (!project.modules.length) return
     if (project.modules.some(m => m?._cutListStale)) {
-      flashPaste('error', 'Despiece recalculándose — esperá un segundo y volvé a guardar.')
+      flashPaste('error', t('app_cutlist_recalc_save'))
       return
     }
     setSavingProject(true)
     try {
-      const label = `${project.modules.length} módulo(s) — ${new Date().toLocaleString()}`
-      const r = await api.saveProject(project, label)
+      const label = t('project_label_modules').replace('{n}', project.modules.length).replace('{date}', fmtDateTime(new Date()))
+      const r = await api.saveProject(project, label, lang)
       setHasUnsavedChanges(false)
       flashPaste('ok', r?.local?.file
-        ? `Guardado en disco local: ${r.local.file}`
-        : `Guardado (${r?.storage || 'servidor'})`)
+        ? t('app_saved_local').replace('{file}', r.local.file)
+        : t('app_saved_storage').replace('{storage}', r?.storage || t('app_storage_server')))
     } catch (err) {
-      flashPaste('error', err?.message || 'No se pudo guardar el proyecto.')
+      flashPaste('error', err?.message || t('app_save_failed'))
     } finally {
       setSavingProject(false)
     }
@@ -1006,12 +1006,12 @@ export default function App() {
   //   Pasa por saveHistory → Ctrl+Z vuelve al diseño anterior.
   const handleLoadWorkshopTemplate = (templateId) => {
     const mods = buildWorkshopModules(templateId)
-    if (!mods?.length) { flashPaste('error', 'Plantilla no disponible para el visor.'); return }
+    if (!mods?.length) { flashPaste('error', t('app_template_unavailable')); return }
     saveHistory(mods, 'Plantilla de taller')
     setSelectedModuleId(mods[Math.floor(mods.length / 2)].id)
     setGalleryOpen(false)
     const n = mods.reduce((acc, m) => acc + (m.pieces || []).reduce((k, p) => k + (p.quantity || 0), 0), 0)
-    flashPaste('ok', `Plantilla de taller cargada · ${mods.length} módulos · ${n} piezas (despiece del taller)`)
+    flashPaste('ok', t('app_workshop_template_loaded').replace('{m}', mods.length).replace('{n}', n))
   }
 
   const flashPaste = (type, msg) => {
@@ -1095,7 +1095,7 @@ export default function App() {
   const handleShareRoom = () => {
     if (roomId) {
       navigator.clipboard.writeText(window.location.href)
-      alert('Enlace de la sala copiado al portapapeles!')
+      alert(t('app_room_link_copied'))
     } else {
       const newRoom = 'orbin-' + Math.random().toString(36).substr(2, 6)
       const url = new URL(window.location.href)
@@ -1312,16 +1312,16 @@ export default function App() {
           {/* Mobile view toggle */}
           <div className="desktop:hidden flex items-center justify-between mb-3">
             <span className="text-[10px] font-black text-muted uppercase tracking-widest flex items-center gap-2">
-              {mobileView === 'panel' ? <><PanelLeft size={13} className="text-primary" /> Panel</> : <><Eye size={13} className="text-primary" /> Visor 3D</>}
+              {mobileView === 'panel' ? <><PanelLeft size={13} className="text-primary" /> {t('app_panel')}</> : <><Eye size={13} className="text-primary" /> {t('chip_viewer3d')}</>}
             </span>
             <button onClick={() => setMobileView(v => v === 'panel' ? 'viewer' : 'panel')}
               className="btn-secondary flex items-center gap-2 px-4 py-2 min-h-[44px] text-[10px] font-black text-white uppercase tracking-widest active:scale-95">
-              {mobileView === 'panel' ? <><Eye size={11} /> Ver 3D</> : <><PanelLeft size={11} /> Panel</>}
+              {mobileView === 'panel' ? <><Eye size={11} /> {t('app_see3d')}</> : <><PanelLeft size={11} /> {t('app_panel')}</>}
             </button>
           </div>
           <div className="grid grid-cols-1 desktop:grid-cols-[400px_minmax(0,1fr)] gap-4 desktop:gap-6 tablet:flex-1 tablet:min-h-0">
             {/* Panel de trabajo: móvil = vista conmutada · tablet = cajón superpuesto (se conmuta con el botón) · desktop = columna fija ~400 px */}
-            <aside aria-label="Panel de trabajo" className={`flex-col gap-4 pb-4 scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent tablet:fixed tablet:left-0 tablet:top-[var(--hdr-h,3.75rem)] tablet:bottom-0 tablet:w-[380px] tablet:max-w-[85vw] tablet:z-40 tablet:bg-[#0D0D0D] tablet:border-r tablet:border-white/10 tablet:px-4 tablet:pt-4 tablet:shadow-2xl tablet:overflow-y-auto desktop:static desktop:w-auto desktop:max-w-none desktop:z-auto desktop:bg-transparent desktop:border-0 desktop:px-0 desktop:pt-0 desktop:shadow-none desktop:h-full desktop:min-h-0 desktop:overscroll-contain desktop:pr-1 ${mobileView === "viewer" ? "hidden desktop:flex" : "flex"}`}>
+            <aside aria-label={t('app_panel_aria')} className={`flex-col gap-4 pb-4 scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent tablet:fixed tablet:left-0 tablet:top-[var(--hdr-h,3.75rem)] tablet:bottom-0 tablet:w-[380px] tablet:max-w-[85vw] tablet:z-40 tablet:bg-[#0D0D0D] tablet:border-r tablet:border-white/10 tablet:px-4 tablet:pt-4 tablet:shadow-2xl tablet:overflow-y-auto desktop:static desktop:w-auto desktop:max-w-none desktop:z-auto desktop:bg-transparent desktop:border-0 desktop:px-0 desktop:pt-0 desktop:shadow-none desktop:h-full desktop:min-h-0 desktop:overscroll-contain desktop:pr-1 ${mobileView === "viewer" ? "hidden desktop:flex" : "flex"}`}>
               <div className="flex items-center justify-between border-b border-white/5 pb-3">
                 <h1 className="text-xl font-black text-white leading-tight">
                   {(t('title') || '').split('—')[0]}<br />
@@ -1332,7 +1332,7 @@ export default function App() {
                   <a href="/register?plan=pro"
                      className="flex items-center gap-1 px-2.5 py-1 bg-primary/10 text-primary border border-primary/20 rounded-full text-[9px] font-black uppercase tracking-widest hover:bg-primary/20 transition-all"
                   >
-                    <Crown size={9} /> Free
+                    <Crown size={9} /> {t('app_plan_free')}
                   </a>
                 )}
                 {!isFree && (
@@ -1346,18 +1346,18 @@ export default function App() {
               <div className="flex items-center justify-between bg-zinc-950/40 p-2 rounded-xl border border-zinc-800/40 gap-2">
                 <button onClick={() => setShowExports(v => !v)}
                   className="flex items-center gap-1 px-3 py-1.5 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all"
-                  title="Abrir/Cerrar Listas y Documentos">
+                  title={t('app_toggle_lists')}>
                   {showExports ? 'Ocultar Listas' : 'Ver Listas'}
                 </button>
                 <div className="flex items-center gap-1">
                   <button onClick={undo} disabled={history.length === 0}
                     className="flex items-center gap-1 px-3 py-1.5 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all disabled:opacity-20 disabled:pointer-events-none"
-                    title="Deshacer (Ctrl+Z)">
-                    <Undo2 size={12} /> Deshacer
+                    title={t('undo_title')}>
+                    <Undo2 size={12} /> {t('undo')}
                   </button>
                   <button onClick={redo} disabled={redoStack.length === 0}
                     className="p-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/5 rounded-lg transition-all disabled:opacity-20 disabled:pointer-events-none"
-                    title="Rehacer">
+                    title={t('redo')}>
                     <Redo2 size={14} />
                   </button>
                   {clipboardModule && (
@@ -1366,8 +1366,8 @@ export default function App() {
                       saveHistory([...modules, newModule]);
                     }}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all"
-                      title="Pegar">
-                      Pegar
+                      title={t('paste')}>
+                      {t('paste')}
                     </button>
                   )}
                   <button onClick={handleShareRoom}
@@ -1448,7 +1448,7 @@ export default function App() {
                   <Suspense fallback={
                     <div className="flex items-center justify-center h-full min-h-[280px] gap-3 text-muted">
                       <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                      <span className="text-[11px] font-bold uppercase tracking-widest">Cargando 3D...</span>
+                      <span className="text-[11px] font-bold uppercase tracking-widest">{t('app_loading3d')}</span>
                     </div>
                   }>
                   <Viewer3D
@@ -1486,8 +1486,8 @@ export default function App() {
                 ) : (
                   <div className="w-full h-[600px] flex flex-col items-center justify-center gap-4 text-muted bg-surface/50 backdrop-blur-sm border-dashed border-2 border-white/5">
                     <Box size={48} className="opacity-20" />
-                    <p className="font-medium tracking-widest uppercase text-xs">3D Disabled</p>
-                    <button onClick={() => setShow3D(true)} className="btn-primary px-6 py-2 mt-2">Activate Viewer</button>
+                    <p className="font-medium tracking-widest uppercase text-xs">{t('app_3d_disabled')}</p>
+                    <button onClick={() => setShow3D(true)} className="btn-primary px-6 py-2 mt-2">{t('app_activate_viewer')}</button>
                   </div>
                 )}
               </div>
@@ -1532,9 +1532,9 @@ export default function App() {
 
         {showUndoToast && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-surface-3 border border-white/10 px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-4 animate-in slide-in-from-bottom-4 duration-300 z-50">
-            <span className="text-sm text-white">Module deleted</span>
+            <span className="text-sm text-white">{t('app_module_deleted')}</span>
             <button onClick={undo} className="text-primary text-sm font-bold uppercase tracking-widest hover:underline flex items-center gap-1.5">
-              <RotateCcw size={14} /> Undo
+              <RotateCcw size={14} /> {t('undo')}
             </button>
           </div>
         )}

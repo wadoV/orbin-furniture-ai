@@ -20,7 +20,7 @@ const APP = readFileSync(join(HERE, '..', 'App.jsx'), 'utf8')
 const VIEWER = readFileSync(join(HERE, 'Viewer3D.jsx'), 'utf8')
 
 test('Fix 4: el visor cede al cajón el mismo ancho que el cajón (380 px) y vuelve a 0 en desktop', () => {
-  const asideW = APP.match(/aria-label="Panel de trabajo"[\s\S]{0,900}?tablet:w-\[(\d+)px\]/)
+  const asideW = APP.match(/aria-label=\{t\('app_panel_aria'\)\}[\s\S]{0,900}?tablet:w-\[(\d+)px\]/)
   assert.ok(asideW, 'no se encontró el ancho del cajón (tablet:w-[Npx])')
   const m = APP.match(/mobileView === 'panel' \? '([^']*)' : 'block'/)
   assert.ok(m, 'no se encontró la clase condicional de la columna del visor')
@@ -41,7 +41,7 @@ test('Fix 4: estado vacío, píldora y canvas se posicionan contra el contenedor
 })
 
 test('Fix 1 (R2): en Projetos «Projetos Salvos» va DESPUÉS de los resultados en el ORDEN DEL DOM (no por CSS order)', () => {
-  const aside = APP.slice(APP.indexOf('<aside aria-label="Panel de trabajo"'), APP.indexOf('</aside>'))
+  const aside = APP.slice(APP.indexOf("<aside aria-label={t('app_panel_aria')}"), APP.indexOf('</aside>'))
   const iFirst  = aside.indexOf("{activeTab !== 'projects' && tabPanel}")
   const iAdvisor = aside.indexOf('<CarpentryAdvisor')
   const iExport = aside.indexOf('<ExportPanel')

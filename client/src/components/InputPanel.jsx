@@ -1,6 +1,6 @@
 import { useState, useEffect, useId, useCallback, useRef } from 'react'
 import { Sliders, MessageSquare, RotateCcw, Zap, Box, Info, Bot, Lock, Crown } from 'lucide-react'
-import { usePreferences } from '../context/PreferencesContext.jsx'
+import { usePreferences, mmPerUnit, stepForUnit } from '../context/PreferencesContext.jsx'
 import { useUser } from '../context/UserContext.jsx'
 import { MATERIALS_DB } from '../data/materials.js'
 import { trackEvent, EVENTS } from '../lib/analytics.js'
@@ -16,6 +16,7 @@ import { shelfHintText } from '../lib/shelfHint.js'
 // Uses a local string state; syncs to model only on blur or valid entry.
 
 const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step = 1, suffix = '', disabled = false, describedBy = undefined }) => {
+  const { t } = usePreferences()
   const id = useId()
   const hintId = useId()
   const isFocused = useRef(false)
@@ -62,14 +63,13 @@ const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step =
       if (isNaN(num)) {
         // Restore last valid value from parent — pero ahora avisando.
         setDraft(String(value ?? ''))
-        showNotice(`Valor inválido — se restauró ${value ?? '0'}${suffix}`)
+        showNotice(t('fld_invalid').replace('{value}', `${value ?? '0'}${suffix}`))
       } else {
         const clamped = Math.max(min ?? -Infinity, Math.min(max ?? Infinity, num))
         setDraft(String(clamped))
         onChange(name, clamped)
         if (clamped !== num) {
-          const limit = clamped === (min ?? -Infinity) ? `mínimo ${min}${suffix}` : `máximo ${max}${suffix}`
-          showNotice(`Ajustado al ${limit}`)
+          showNotice(t(clamped === (min ?? -Infinity) ? 'fld_adjusted_min' : 'fld_adjusted_max').replace('{limit}', `${clamped === (min ?? -Infinity) ? min : max}${suffix}`))
         } else {
           setNotice(null)
         }
@@ -375,7 +375,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
   }
 
   // Unit conversion: display value → internal mm value
-  const m = unit === 'cm' ? 10 : 1
+  const m = mmPerUnit(unit)
   const setDimParam = useCallback((k, v) => {
     const num = parseFloat(v)
     if (isNaN(num)) return
@@ -669,7 +669,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   onChange={setDimParam}
                   min={convert(AEREO_MOUNT.MIN)}
                   max={convert(AEREO_MOUNT.MAX)}
-                  step={unit === 'cm' ? 0.1 : 1}
+                  step={stepForUnit(unit)}
                   suffix={unit}
                 />
                 <div className="p-3 bg-sky-500/5 rounded-xl border border-sky-500/20 flex gap-3">
@@ -706,7 +706,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                       onChange={setDimParam}
                       min={convert(300)}
                       max={convert(Math.max(300, params.width - 600))}
-                      step={unit === 'cm' ? 0.1 : 1}
+                      step={stepForUnit(unit)}
                       suffix={unit}
                     />
                     <div className="p-3 bg-sky-500/5 rounded-xl border border-sky-500/20 flex gap-3">
@@ -917,8 +917,8 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             {isPanel ? (
               <>
                 <div className="grid grid-cols-2 gap-3 [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
-                  <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
-                  <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
+                  <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={stepForUnit(unit)} suffix={unit} />
+                  <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={stepForUnit(unit)} suffix={unit} />
                 </div>
                 <TOGGLE
                   label={t('panel_square', 'Cuadrado (W = H)')}
@@ -940,9 +940,9 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               </>
             ) : (
               <div className="grid grid-cols-3 gap-3 [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
-              <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setDimParam} min={convert(300)} max={convert(3000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
-              <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setDimParam} min={convert(300)} max={convert(2800)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
-              <FIELD label={t('depth')}  name="depth"  value={convert(params.depth)}  onChange={setDimParam} min={convert(150)} max={convert(1000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
+              <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setDimParam} min={convert(300)} max={convert(3000)} step={stepForUnit(unit)} suffix={unit} />
+              <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setDimParam} min={convert(300)} max={convert(2800)} step={stepForUnit(unit)} suffix={unit} />
+              <FIELD label={t('depth')}  name="depth"  value={convert(params.depth)}  onChange={setDimParam} min={convert(150)} max={convert(1000)} step={stepForUnit(unit)} suffix={unit} />
             </div>
             )}
             {!isPanel && params.width < params.thickness * 2 + 50 && (
@@ -998,7 +998,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   value={convert(params.drawerHeight)}
                   onChange={setDimParam}
                   min={convert(100)} max={convert(450)}
-                  step={unit === 'cm' ? 0.1 : 1}
+                  step={stepForUnit(unit)}
                   suffix={unit}
                 />
                 <DrawerLayoutButtons
@@ -1081,7 +1081,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 {params.doorType === 'sliding' && (
                   <div className="space-y-3 pl-3 border-l-2 border-primary/30">
                     <FIELD 
-                      label="Hojas de correr"
+                      label={t('sliding_leaves')}
                       name="slidingDoorSheets"
                       value={params.slidingDoorSheets || 2}
                       onChange={setParam}
@@ -1090,14 +1090,14 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                       max={4}
                     />
                     <TOGGLE
-                      label="Puxador Cava 45° (CNC)"
+                      label={t('handle_cava45')}
                       name="puxadorCava45"
                       value={params.puxadorCava45 || false}
                       onChange={setParam}
                     />
                     {params.puxadorCava45 && (
                       <FIELD
-                        label="Altura Traviesa Respaldo"
+                        label={t('back_rail_height')}
                         name="alturaTraviesaCava"
                         value={params.alturaTraviesaCava || 50}
                         onChange={setParam}
@@ -1142,7 +1142,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                       value={convert(params.baseboardHeight)}
                       onChange={setDimParam}
                       min={convert(50)} max={convert(200)}
-                      step={unit === 'cm' ? 0.1 : 1}
+                      step={stepForUnit(unit)}
                       suffix={unit}
                     />
                   </div>

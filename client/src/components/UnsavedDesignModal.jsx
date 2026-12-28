@@ -17,6 +17,7 @@
  */
 
 import { Save, Trash2, X, Loader2, AlertTriangle } from 'lucide-react'
+import { usePreferences } from '../context/PreferencesContext.jsx'
 
 export default function UnsavedDesignModal({
   open,
@@ -27,6 +28,7 @@ export default function UnsavedDesignModal({
   onDiscard,
   onCancel,
 }) {
+  const { t } = usePreferences()
   if (!open) return null
 
   return (
@@ -46,10 +48,9 @@ export default function UnsavedDesignModal({
           </div>
 
           <div>
-            <h2 className="text-lg font-black text-white mb-1.5">Tenés un diseño sin guardar</h2>
+            <h2 className="text-lg font-black text-white mb-1.5">{t('unsaved_title')}</h2>
             <p className="text-sm text-zinc-400 leading-relaxed">
-              Hay {moduleCount} {moduleCount === 1 ? 'módulo' : 'módulos'} en el lienzo actual que todavía no
-              están en tu galería. Si empezás un diseño nuevo sin guardarlo, se pierde.
+              {t(moduleCount === 1 ? 'unsaved_body_one' : 'unsaved_body_many').replace('{n}', moduleCount)}
             </p>
           </div>
 
@@ -66,7 +67,7 @@ export default function UnsavedDesignModal({
               className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 disabled:opacity-60 text-black font-bold py-3 px-4 rounded-xl transition-all"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              {saving ? 'Guardando…' : 'Guardar y continuar'}
+              {saving ? t('unsaved_saving') : t('unsaved_save')}
             </button>
             <button
               onClick={onDiscard}
@@ -74,14 +75,14 @@ export default function UnsavedDesignModal({
               className="w-full flex items-center justify-center gap-2 bg-danger/10 hover:bg-danger/20 disabled:opacity-60 text-danger-fg font-bold py-3 px-4 rounded-xl transition-all border border-danger/20"
             >
               <Trash2 className="w-4 h-4" />
-              Descartar y empezar de nuevo
+              {t('unsaved_discard')}
             </button>
             <button
               onClick={onCancel}
               disabled={saving}
               className="w-full text-center text-zinc-400 hover:text-white text-sm font-semibold py-2 transition-colors disabled:opacity-40"
             >
-              Cancelar
+              {t('unsaved_cancel')}
             </button>
           </div>
         </div>

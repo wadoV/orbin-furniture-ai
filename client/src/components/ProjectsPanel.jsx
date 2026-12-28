@@ -10,7 +10,7 @@ import { usePreferences } from '../context/PreferencesContext.jsx'
 import { buildProjectSavePayload, modulesFromLoadedProject } from '../utils/projectPayload.js'
 
 export default function ProjectsPanel({ modules, onLoadDesign }) {
-  const { t } = usePreferences()
+  const { t, lang, fmtDate } = usePreferences()
   const [projects, setProjects] = useState([])
   const [saving,   setSaving]   = useState(false)
   const [saved,    setSaved]    = useState(false)
@@ -33,9 +33,9 @@ export default function ProjectsPanel({ modules, onLoadDesign }) {
     setSaving(true)
     setError(null)
     try {
-      const designLabel = label.trim() || `Proyecto Modular ${new Date().toLocaleDateString()}`
+      const designLabel = label.trim() || t('project_default_name').replace('{date}', fmtDate(new Date()))
       // El server exige design.id: payload único con id + modules (utils/projectPayload.js)
-      await api.saveProject(buildProjectSavePayload(modules), designLabel)
+      await api.saveProject(buildProjectSavePayload(modules), designLabel, lang)
       setSaved(true)
       setLabel('')
       setTimeout(() => setSaved(false), 2000)

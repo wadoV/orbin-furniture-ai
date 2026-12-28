@@ -161,7 +161,7 @@ export default function Viewer3D({
   onNewProject  = () => {},  // () => void — reinicia el proyecto con confirmación
   onSaveProject = () => {},  // () => void — abre modal de guardado en Galería
 }) {
-  const { t, lang } = usePreferences()
+  const { t, lang, unit, fmtDateTime } = usePreferences()
   const mountRef = useRef(null)
   const resizeRef = useRef(null)
 
@@ -2442,7 +2442,7 @@ export default function Viewer3D({
     const renderer = rendererRef.current, scene = sceneRef.current, grp = groupRef.current
     if (!renderer || !scene || !grp || !items.length) return null
     const sideIds = mode === 'side' ? [items.reduce((a, b) => (b.box.xMax > a.box.xMax ? b : a)).id] : null
-    const ov = buildDimensionOverlay({ items, scale: SCALE, tolMm: 5, mode, sideIds })
+    const ov = buildDimensionOverlay({ items, scale: SCALE, tolMm: 5, mode, sideIds , unit })
     scene.add(ov)
     ov.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(grp).union(new THREE.Box3().setFromObject(ov))
@@ -2503,36 +2503,36 @@ export default function Viewer3D({
       let projectId = ''
       try { projectId = localStorage.getItem('orbin-project-id') || '' } catch (_) {}
       g.textBaseline = 'middle'
-      g.fillStyle = '#F5A623'; g.font = font(800, 54); g.fillText('ORBIN AI · FICHA TÉCNICA DE TALLER', 60, HEAD / 2)
+      g.fillStyle = '#F5A623'; g.font = font(800, 54); g.fillText(t('ficha_title'), 60, HEAD / 2)
       g.fillStyle = '#BDBDBD'; g.font = font(500, 34); g.textAlign = 'right'
-      g.fillText(`${projectId ? projectId + ' · ' : ''}${new Date().toLocaleString()}`, W - 60, HEAD / 2)
+      g.fillText(`${projectId ? projectId + ' · ' : ''}${fmtDateTime(new Date())}`, W - 60, HEAD / 2)
       g.textAlign = 'left'
       const panel = (img, x, title) => {
         g.strokeStyle = '#2A2A2A'; g.lineWidth = 3; g.strokeRect(x, HEAD, PW, PH + 70)
         g.fillStyle = '#E5E5E5'; g.font = font(800, 32); g.fillText(title, x + 24, HEAD + 36)
         g.drawImage(img, x, HEAD + 70)
       }
-      panel(front, 60, 'ALZADO FRONTAL')
-      panel(side, 60 + PW + GAP, 'PERFIL LATERAL (vista desde la derecha)')
+      panel(front, 60, t('ficha_front'))
+      panel(side, 60 + PW + GAP, t('ficha_side'))
       // Pie técnico: cotas netas
       const plan = buildDimensionPlan(items, { tolMm: 5 })
       const ctClusters = buildCountertopClusters(items.filter(i => countertopEligibility(i.module, i.box.rotation).ok))
       const lines = [
-        'Módulos: ' + items.map((it, i) => {
+        t('ficha_modules') + ': ' + items.map((it, i) => {
           const c = it.module.configuration
-          return `M${i + 1} ${c.width}×${c.height}×${c.depth}${it.box.rotation ? ` (giro ${it.box.rotation}°)` : ''}`
+          return `M${i + 1} ${c.width}×${c.height}×${c.depth}${it.box.rotation ? ` (${t('ficha_rotation')} ${it.box.rotation}°)` : ''}`
         }).join('  ·  '),
-        plan.chains.length ? 'Corridas: ' + plan.chains.map(chainLabel).join('  ·  ') : 'Corridas: —',
+        plan.chains.length ? t('ficha_runs') + ': ' + plan.chains.map(chainLabel).join('  ·  ') : t('ficha_runs') + ': —',
         ctClusters.length
-          ? 'Tampos: ' + ctClusters.map(cl => `${cl.width} × ${Math.round(cl.zMax - cl.zMin) + 20} × 30 mm a ${Math.round(cl.topY)} mm`).join('  ·  ')
-          : 'Tampos: —',
-        'Medidas en mm · proyección ortogonal · verificar en obra antes de cortar.',
+          ? t('ficha_tops') + ': ' + ctClusters.map(cl => `${cl.width} × ${Math.round(cl.zMax - cl.zMin) + 20} × 30 mm ${t('ficha_at')} ${Math.round(cl.topY)} mm`).join('  ·  ')
+          : t('ficha_tops') + ': —',
+        t('ficha_note'),
       ]
       const y0 = HEAD + PH + 70 + 50
-      lines.forEach((t, i) => {
+      lines.forEach((ln, i) => {
         g.fillStyle = i === lines.length - 1 ? '#8A8A8A' : '#E5E5E5'
         g.font = font(i === lines.length - 1 ? 500 : 600, 32)
-        g.fillText(t, 60, y0 + i * 52, W - 120)
+        g.fillText(ln, 60, y0 + i * 52, W - 120)
       })
       const blob = await new Promise(res => sheet.toBlob(res, 'image/png'))
       if (!blob) return
@@ -2562,7 +2562,7 @@ export default function Viewer3D({
       setIsExportingSheet(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modules, hiddenModules, isExportingSheet])
+  }, [modules, hiddenModules, isExportingSheet, fmtDateTime, t])
 
   // ─── ★ 2026-10-10 — OVERLAYS: cotas CAD + ejes ─────────────────────────────
   //   Corre DESPUÉS del armado de geometría (mismo ciclo, efecto declarado después).
@@ -2577,7 +2577,7 @@ export default function Viewer3D({
     const { items, selectedBox, selectedInfo } = collectOverlayItems()
     setTransformInfo(selectedInfo)
     if (showDims && items.length) {
-      const g = buildDimensionOverlay({ items, scale: SCALE, tolMm: 5, mode: viewMode })
+      const g = buildDimensionOverlay({ items, scale: SCALE, tolMm: 5, mode: viewMode , unit })
       g.visible = !isDragMoving
       scene.add(g); dimsGroupRef.current = g
     }
@@ -2589,7 +2589,7 @@ export default function Viewer3D({
       g.visible = !isDragMoving
       scene.add(g); axesGroupRef.current = g
     }
-  }, [modules, hiddenModules, showDims, showAxes, selectedModuleId, overlayVersion, isDragMoving, isReady, viewMode])
+  }, [modules, hiddenModules, showDims, showAxes, selectedModuleId, overlayVersion, isDragMoving, isReady, viewMode, unit])
 
   // Limpieza de overlays al desmontar
   useEffect(() => () => {
@@ -2648,7 +2648,7 @@ export default function Viewer3D({
       ctx.fillText('Orbin AI', footer * 0.4, src.height + footer / 2)
       ctx.fillStyle = '#E5E5E5'
       ctx.font = `500 ${Math.round(footer * 0.36)}px Inter, system-ui, sans-serif`
-      const meta = `${mods.length} módulo(s)${dims ? ' · ' + dims + ' mm' : ''} · ${new Date().toLocaleString()}`
+      const meta = `${t('snap_meta_modules').replace('{n}', mods.length)}${dims ? ' · ' + dims + ' mm' : ''} · ${fmtDateTime(new Date())}`
       ctx.fillText(meta, footer * 0.4 + ctx.measureText('Orbin AI ').width * 1.25, src.height + footer / 2)
       const blob = await new Promise(res => out.toBlob(res, 'image/png'))
       if (!blob) return
@@ -2674,7 +2674,7 @@ export default function Viewer3D({
       // puede quedar con el último frame de exportación (o negro).
       if (scene && cam) renderer.render(scene, cam)
     }
-  }, [modules])
+  }, [modules, fmtDateTime, lang, t])
 
   // --- Zoom controls (+ / - buttons) ---
   // Moves the camera along the vector to the orbit target. Distance is clamped
@@ -3141,7 +3141,7 @@ export default function Viewer3D({
           onClick={() => setIsPresentationMode(true)}
           className="p-2.5 rounded-xl transition-all duration-200 group/btn relative
                      hover:bg-white/10 text-white/80 hover:text-white"
-          title="Modo Presentación (turntable)"
+          title={t('viewer_presentation_mode')}
           aria-label="Activar modo presentación"
         >
           <MonitorPlay size={18} />
@@ -3225,7 +3225,7 @@ export default function Viewer3D({
               <span className="text-[9px] font-black text-muted uppercase tracking-widest">{lang === 'PT' ? 'Nome do móvel' : lang === 'EN' ? 'Furniture name' : 'Nombre del mueble'}</span>
               <input autoFocus value={saveName} onChange={e => setSaveName(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') doSaveToGallery() }}
-                placeholder="Balcão Cozinha 1200"
+                placeholder={t('save_viable_name_ph')}
                 className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-[12px] text-white outline-none focus:border-emerald-400/60" />
             </label>
             <label className="block space-y-1">

@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { FileText, Download, Save, Trash2, Box, Wrench, DollarSign, Layers, Package, X, Copy, ShieldCheck, Lock } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
+import { formatMoney } from '../lib/formatLocale.js'
 import { api } from '../api/client.js'
 import CutListTable from './CutListTable.jsx'
 import ValidationReport from './ValidationReport.jsx'
@@ -137,11 +138,12 @@ function HardwareBOM({ hardware, t }) {
 
 // ─── Cost Estimation Panel ──────────────────────────────────────────────────
 function CostEstimationPanel({ design, t }) {
+  const { lang } = usePreferences()
   const materialId = design?.configuration?.materialId || 'mdf_18'
   const cost = calculateCostEstimation(design, materialId)
   if (!cost) return <p className="text-muted text-sm text-center py-8">{t('no_cost_data') || 'No cost data available'}</p>
 
-  const fmt = (v) => `$${v.toFixed(2)}`
+  const fmt = (v) => formatMoney(v, lang)
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -429,7 +431,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                         <button
                           onClick={e => { e.stopPropagation(); onDeletePiece && onDeletePiece(design.id, p.id) }}
                           className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-muted hover:text-error hover:bg-error/10 transition-all"
-                          title="Eliminar pieza (Ctrl+Z para deshacer)"
+                          title={t('cl_delete_piece')}
                         >
                           <X size={11} />
                         </button>
@@ -471,7 +473,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
           <div data-testid="resumo-design-total" className="p-4 bg-surface-3/40 rounded-2xl border border-amber-500/30 flex items-center justify-between">
             <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">{t('design_total_quote') || 'Total do design (cotação)'}</span>
             <span className="text-sm font-mono font-black text-white tabular-nums">
-              {designTotals ? `$${designTotals.total.toFixed(2)} · ${designTotals.moduleCount} mód · ${designTotals.pieceCount} pç` : 'calculando…'}
+              {designTotals ? `${formatMoney(designTotals.total, lang)} · ${designTotals.moduleCount} ${t('pd_mod')} · ${designTotals.pieceCount} ${t('pd_pieces_short')}` : t('pd_calculating')}
             </span>
           </div>
           <CostEstimationPanel design={design} t={t} />

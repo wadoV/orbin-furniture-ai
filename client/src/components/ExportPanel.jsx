@@ -9,6 +9,7 @@
  * PROTECTED: Does not touch Viewer3D.jsx or closetEngine.js.
  */
 
+import { formatDate } from '../lib/formatLocale.js'
 import { useState } from 'react'
 import { jsPDF, AcroFormTextField } from 'jspdf'
 import {
@@ -32,8 +33,9 @@ const TITLE_W = 110, BORDER_W = 0.3, THICK_W = 0.6
 const LBL_W = 60, LBL_H = 40
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function fmtDate() {
-  return new Date().toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric' })
+// UX-1 P2 · B: la fecha sigue al idioma ELEGIDO en la app (antes: 'pt-BR' fijo).
+function fmtDate(lang) {
+  return formatDate(new Date(), lang)
 }
 
 function getModuleDims(mod) {
@@ -251,7 +253,7 @@ function drawExecutivePage(doc, mod, { L, lang, company, companySettings, index 
   doc.setFontSize(7.5)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(30, 30, 30)
-  doc.text(fmtDate(), ROT_X + 4, y + 14)
+  doc.text(fmtDate(L), ROT_X + 4, y + 14)
   doc.text(scaleText, ROT_X + ROT_W / 2 + 4, y + 14)
   // vertical separator line for date/scale inside rotulación
   doc.setLineWidth(0.176)
@@ -540,7 +542,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
       const pieces = extractPieces(modules).map(p => ({
         name: p.name, w: p.w, h: p.h, t: p.t
       }))
-      if(!pieces.length){setError('No pieces'); return}
+      if(!pieces.length){setError(t('export_err_no_pieces')); return}
       setNestingResult(nestPieces(pieces).stats)
     }catch(e){setError(e.message)}
   }
@@ -549,7 +551,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
     if(genPlan) return
     setGenPlan(true); setError(null)
     try { await generatePlanoPDF({ modules, captureWireframe, user, lang, t, companySettings }) }
-    catch(e) { console.error("PLANO ERROR:", e); setError('PLANO ERROR: ' + e.message) }
+    catch(e) { console.error("PLANO ERROR:", e); setError(t('export_err_plan').replace('{msg}', e.message)) }
     finally { setGenPlan(false) }
   }
 
@@ -611,7 +613,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
         empresa:    company.empresa || '',
         setor:      company.setor || '',
         desenhista: company.desenhista || '',
-        data:       company.data || new Date().toLocaleDateString(),
+        data:       company.data || formatDate(new Date(), lang),
       }
       const addEditableCajetin = () => {
         const page = pdf.getNumberOfPages()
@@ -646,7 +648,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
       for (const sheet of cutSheets) await addSVG(sheet, false, false)
       pdf.save(`orbin-plano-${mode}-${Date.now()}.pdf`)
       trackEvent(EVENTS.FILE_EXPORTED, { format: 'plano-pro-' + mode })
-    } catch (err) { console.error('PLANO PRO ERROR:', err); setError('PLANO ERROR: ' + err.message) }
+    } catch (err) { console.error('PLANO PRO ERROR:', err); setError(t('export_err_plan').replace('{msg}', err.message)) }
     finally { setGenPlan(false) }
   }
 
@@ -654,7 +656,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
     if(genEtiquetas) return
     setGenEtiquetas(true); setError(null)
     try { generateEtiquetasPDF({ modules, user, lang, t }) }
-    catch(e) { console.error("ETIQUETAS ERROR:", e); setError('ETIQUETAS ERROR: ' + e.message) }
+    catch(e) { console.error("ETIQUETAS ERROR:", e); setError(t('export_err_labels').replace('{msg}', e.message)) }
     finally { setGenEtiquetas(false) }
   }
 
