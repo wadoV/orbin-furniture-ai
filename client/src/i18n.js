@@ -861,6 +861,14 @@ export const translations = {
     door_type_label: "Tipo de porta",
     upgrade_feature_exclusive: "O recurso {feature} é exclusivo para assinantes do plano {plan}. Atualize agora para desbloquear esta funcionalidade.",
     upgrade_see_plans: "Ver todos os planos",
+    lists_hide: "Ocultar listas",
+    lists_show: "Ver listas",
+    exp_sector: "Setor",
+    exp_assembly_plan: "Plano de Montagem",
+    exp_assembly_plan_desc: "3 vistas (alçado, planta, isométrico) + lista de cortes",
+    exp_overview: "Vista de Conjunto (todos os móveis)",
+    exp_tag_titleblock: "Cabeçalho",
+    exp_one_sheet_per_module: " · 1 folha por módulo",
   },
 
   ES: {
@@ -1714,6 +1722,14 @@ export const translations = {
     door_type_label: "Tipo de puerta",
     upgrade_feature_exclusive: "La función {feature} es exclusiva para suscriptores del plan {plan}. Actualizá ahora para desbloquear esta funcionalidad.",
     upgrade_see_plans: "Ver todos los planes",
+    lists_hide: "Ocultar listas",
+    lists_show: "Ver listas",
+    exp_sector: "Sector",
+    exp_assembly_plan: "Plano de Montaje",
+    exp_assembly_plan_desc: "3 vistas (alzado, planta, isométrico) + lista de cortes",
+    exp_overview: "Vista de Conjunto (todos los muebles)",
+    exp_tag_titleblock: "Carátula",
+    exp_one_sheet_per_module: " · 1 hoja por módulo",
   },
 
   EN: {
@@ -2568,6 +2584,14 @@ export const translations = {
     door_type_label: "Door type",
     upgrade_feature_exclusive: "The {feature} feature is exclusive to {plan} plan subscribers. Upgrade now to unlock it.",
     upgrade_see_plans: "See all plans",
+    lists_hide: "Hide lists",
+    lists_show: "Show lists",
+    exp_sector: "Department",
+    exp_assembly_plan: "Assembly Plan",
+    exp_assembly_plan_desc: "3 views (elevation, plan, isometric) + cut list",
+    exp_overview: "Overview (all furniture)",
+    exp_tag_titleblock: "Title block",
+    exp_one_sheet_per_module: " · 1 sheet per module",
   },
 }
 

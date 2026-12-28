@@ -100,3 +100,15 @@ test('3. archivos barridos: ningún texto visible fuera del catálogo (salvo exc
   }
   assert.deepEqual(problems, [])
 })
+
+// UX-1 P2 fixes · Fix 2 — ternarios de DOS ramas («isPT ? portugués : español») dejan el español a los usuarios EN.
+test('4. sin ternarios de dos idiomas en componentes (isPT ? a : b deja EN con español)', () => {
+  const files = [...walk(join(SRC, 'components')), join(SRC, 'App.jsx')].filter(f => /\.jsx$/.test(f))
+  const re = /(?<!:\s*)(?:isPT|isES|lang\s*===\s*'(?:PT|ES)')\s*\?\s*(?:'[^'\n]*'|"[^"\n]*")\s*:\s*(?:'|")/g
+  const bad = []
+  for (const f of files) for (const m of readFileSync(f, 'utf8').matchAll(re)) bad.push(`${f.split('src')[1]}: ${m[0].slice(0, 70)}`)
+  assert.deepEqual(bad, [], 'usá el catálogo (t(...)) o un ternario de TRES ramas PT/ES/EN')
+})
+test('4b. «Ocultar Listas» fijo no vuelve', () => {
+  assert.ok(!/'Ocultar Listas'|'Ver Listas'/.test(read('App.jsx')))
+})

@@ -836,7 +836,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{isPT?'Setor':'Sector'}</label>
+                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('exp_sector')}</label>
                 <input
                   type="text"
                   value={companySettings?.setor || ''}
@@ -886,7 +886,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                 </div>
                 <p className="text-[11px] text-white/50 mt-1">{isES?'Hoja A4 horizontal con carátula técnica y vista wireframe':isPT?'Folha A4 paisagem com cabeçalho técnico e vista wireframe':'A4 landscape with title block and wireframe view'}</p>
                 <div className="flex gap-2 mt-1.5">
-                  {['A4 Horizontal','Wireframe','Carátula'].map(tag=>(
+                  {['A4 Horizontal','Wireframe',t('exp_tag_titleblock')].map(tag=>(
                     <span key={tag} className="text-[8px] font-bold text-primary/60 uppercase tracking-widest bg-primary/6 border border-primary/15 px-1.5 py-0.5 rounded">{tag}</span>
                   ))}
                 </div>
@@ -907,10 +907,10 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-black text-sm text-white group-hover:text-primary transition-colors">{isPT?'Plano de Montagem':'Plano de Montaje'}</span>
+                  <span className="font-black text-sm text-white group-hover:text-primary transition-colors">{t('exp_assembly_plan')}</span>
                   <span className="text-[9px] font-bold text-primary/80 uppercase tracking-widest bg-primary/10 px-1.5 py-0.5 rounded shrink-0">.PDF</span>
                 </div>
-                <p className="text-[11px] text-white/50 mt-1">{isPT?'3 vistas (alçado, planta, isométrico) + lista de cortes':'3 vistas (alzado, planta, isométrico) + lista de cortes'}{modules.length>1?(isPT?' · 1 folha por módulo':' · 1 hoja por módulo'):''}</p>
+                <p className="text-[11px] text-white/50 mt-1">{t('exp_assembly_plan_desc')}{modules.length>1?t('exp_one_sheet_per_module'):''}</p>
               </div>
             </div>
           </button>
@@ -918,7 +918,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
             <button onClick={() => handlePlanoPro('conjunto')} disabled={genPlan}
               className="w-full text-left p-3 rounded-xl border border-white/10 bg-surface-3/40 hover:border-primary/40 transition-all disabled:opacity-60 flex items-center gap-3">
               <Box size={16} className="text-primary shrink-0"/>
-              <span className="text-[12px] font-bold text-white">{isPT?'Vista de Conjunto (todos os móveis)':'Vista de Conjunto (todos los muebles)'}</span>
+              <span className="text-[12px] font-bold text-white">{t('exp_overview')}</span>
               <span className="ml-auto text-[9px] font-bold text-primary/80 uppercase bg-primary/10 px-1.5 py-0.5 rounded">.PDF</span>
             </button>
           )}
