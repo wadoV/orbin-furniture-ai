@@ -9,6 +9,7 @@ import { getDimensionWarnings, WARNING_CODES } from '../engine/dimensionWarnings
 import { DEFAULTS, hydrateForm, markDirty } from '../lib/formState.js'
 import { api } from '../api/client.js'
 import DisabledReason from './DisabledReason.jsx'
+import { shelfHintText } from '../lib/shelfHint.js'
 
 // ─── FIELD ────────────────────────────────────────────────────────────────────
 // Flexible numeric input: allows clearing and re-typing without state locking.
@@ -977,7 +978,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             {shelfBlock && (
               <p id="shelf-blocked-hint" role="status" aria-live="polite" data-testid="shelf-blocked-hint"
                 className="px-3 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-[11px] leading-snug text-amber-300">
-                ⚠ {t('shelf_blocked_drawers_full').replace('{n}', String(shelfBlock.drawers))}
+                ⚠ {shelfHintText(t, params.moduleType, shelfBlock.drawers)}
               </p>
             )}
 
