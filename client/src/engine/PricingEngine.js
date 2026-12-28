@@ -209,6 +209,38 @@ function calcPiecesAreaM2(pieces = []) {
 }
 
 /**
+ * ★ Ronda 2A · T6 (B8) — HERRAJES DESDE EL DISEÑO REAL.
+ * Antes las cantidades salían de un perfil fijo por tipo de módulo (p. ej. un balcão de 3 gavetas sin puertas
+ * caía en «COCINA_BASE_PUERTA»: 0 correderas, 4 pinos de una repisa inexistente, 2 manijas). Ahora, si el diseño
+ * trae el BOM del motor (`mod.hardware`, generado de las piezas reales), las cantidades salen de ahí:
+ *   · correderas = pares del BOM («Corredica Telescopica»: 1 par por frente de gaveta REAL)
+ *   · bisagras   = unidades del BOM («Dobradica»: por hoja abatible REAL, 2/3/4 según su alto)
+ *   · pinos      = pinos del BOM (4 por repisa real)
+ *   · manijas    = 1 por frente real (gaveta + hoja abatible) cuando el diseño lleva tirador externo
+ *                  (handleType standard/bar, sin cava 45°/CNC/interna). Push y gola no son manijas del catálogo.
+ * Precios unitarios: HARDWARE_MATRIX (catálogo vigente). Sin BOM (módulos viejos) se usa el perfil estimado.
+ * @returns {{hinges:number, slides:number, handles:number, shelfPins:number}|null}
+ */
+function hardwareFromDesign(mod, cfg) {
+  const bom = Array.isArray(mod && mod.hardware) ? mod.hardware : null
+  if (!bom) return null
+  const sum = (type) => bom.filter(h => h && h.type === type).reduce((a, h) => a + (Number(h.quantity) || 0), 0)
+  const pieces = Array.isArray(mod.pieces) ? mod.pieces : []
+  const qty = (p) => Math.max(1, Number(p.quantity) || 1)
+  const drawerFronts = pieces.filter(p => p.type === 'drawer_front').reduce((a, p) => a + qty(p), 0)
+  const hingedLeaves = pieces.filter(p => p.type === 'standard_door' && !String(p.name || '').startsWith('Puerta elevable')).reduce((a, p) => a + qty(p), 0)
+  const externalHandle = ['standard', 'bar'].includes(cfg.handleType || 'standard') && !cfg.puxadorCava45
+  const drawerHandle = externalHandle && (!cfg.drawerFrontStyle || cfg.drawerFrontStyle === 'flat')
+  const doorHandle = externalHandle && cfg.doorType !== 'sliding' && !cfg.puxadorCavaAereo
+  return {
+    hinges: sum('Dobradica'),
+    slides: sum('Corredica Telescopica'),
+    shelfPins: sum('Pino para Prateleira'),
+    handles: (drawerHandle ? drawerFronts : 0) + (doorHandle ? hingedLeaves : 0),
+  }
+}
+
+/**
  * Calcula el área de encimera si el módulo la tiene (m²).
  */
 function calcCountertopAreaM2(cfg) {
@@ -236,8 +268,9 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
   let totalHinges       = 0
   let totalDrawerSlides = 0
   let totalHandles      = 0
-  let totalShelves      = 0
   let totalCountertopM2 = 0
+  let totalShelfPins    = 0     // ★ T6: pinos (del BOM real o 4 por repisa estimada)
+  let designModules = 0, estimatedModules = 0   // ★ T6: de dónde salen las cantidades de herrajes
   let totalLaborCost    = 0
 
   modules.forEach(mod => {
@@ -276,21 +309,32 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
       'DEFAULT'
     )
     const profile = getHardwareProfile(moduleType)
-    // ★ ADITIVO 2026-10-29 — en base_regrueso el número de hojas es variable
-    //   (1–4); el perfil fijo de 4 mentiría si el usuario cambia numDoors.
-    const doorCount = cfg.moduleType === 'base_regrueso'
-      ? Math.max(1, Math.min(4, Number(cfg.numDoors) || 4))
-      : profile.doors
+    const fromDesign = hardwareFromDesign(mod, cfg)
+    if (fromDesign) {
+      // ★ Ronda 2A · T6 (B8): cantidades derivadas del diseño real (ver hardwareFromDesign).
+      designModules++
+      totalHinges       += fromDesign.hinges
+      totalDrawerSlides += fromDesign.slides
+      totalHandles      += fromDesign.handles
+      totalShelfPins    += fromDesign.shelfPins
+    } else {
+      estimatedModules++
+      // ★ ADITIVO 2026-10-29 — en base_regrueso el número de hojas es variable
+      //   (1–4); el perfil fijo de 4 mentiría si el usuario cambia numDoors.
+      const doorCount = cfg.moduleType === 'base_regrueso'
+        ? Math.max(1, Math.min(4, Number(cfg.numDoors) || 4))
+        : profile.doors
 
-    // ★ 2026-12-27 (Tarea 6 · B): herrajes coherentes con el diseño. El perfil por tipo de módulo sigue
-    //   siendo la fuente de las cantidades (decisión de catálogo, sin cambiar), pero un módulo que declara
-    //   NO tener puertas no cobra bisagras, y sin puertas ni gavetas no cobra manijas/tiradores.
-    const noDoors   = cfg.hasDoors === false || (cfg.numDoors !== undefined && cfg.numDoors !== null && Number(cfg.numDoors) === 0)
-    const noDrawers = cfg.numDrawers !== undefined && cfg.numDrawers !== null && Number(cfg.numDrawers) === 0
-    totalHinges       += noDoors ? 0 : doorCount * 2   // 2 bisagras por puerta
-    totalDrawerSlides += profile.drawers           // 1 par de correderas por cajón
-    totalHandles      += (noDoors && noDrawers) ? 0 : profile.handles
-    totalShelves      += profile.shelves
+      // ★ 2026-12-27 (Tarea 6 · B): herrajes coherentes con el diseño. El perfil por tipo de módulo sigue
+      //   siendo la fuente de las cantidades (decisión de catálogo, sin cambiar), pero un módulo que declara
+      //   NO tener puertas no cobra bisagras, y sin puertas ni gavetas no cobra manijas/tiradores.
+      const noDoors   = cfg.hasDoors === false || (cfg.numDoors !== undefined && cfg.numDoors !== null && Number(cfg.numDoors) === 0)
+      const noDrawers = cfg.numDrawers !== undefined && cfg.numDrawers !== null && Number(cfg.numDrawers) === 0
+      totalHinges       += noDoors ? 0 : doorCount * 2   // 2 bisagras por puerta
+      totalDrawerSlides += profile.drawers           // 1 par de correderas por cajón
+      totalHandles      += (noDoors && noDrawers) ? 0 : profile.handles
+      totalShelfPins    += profile.shelves * 4           // 4 pinos/estante
+    }
 
     // 3. Encimera
     totalCountertopM2 += calcCountertopAreaM2(cfg)
@@ -307,7 +351,7 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
   const hingesCost       = totalHinges       * HARDWARE_MATRIX.hinge.unitCost
   const slidesCost       = totalDrawerSlides * HARDWARE_MATRIX.drawer_slide.unitCost
   const handlesCost      = totalHandles      * HARDWARE_MATRIX.handle.unitCost
-  const shelfPinsCost    = totalShelves * 4  * HARDWARE_MATRIX.shelf_pin.unitCost  // 4 pinos/estante
+  const shelfPinsCost    = totalShelfPins    * HARDWARE_MATRIX.shelf_pin.unitCost
   const countertopCost   = totalCountertopM2 * HARDWARE_MATRIX.countertop.unitCost
   // ★ Ronda 2A · T1 (A3) — la bancada es una LÍNEA PROPIA («Bancada (externa)»): ya no se suma al total de
   //   herrajes ni se mezcla con el material. Sigue entrando en subtotal/overhead/margen (mismo precio final
@@ -349,8 +393,10 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
       hinges:       { qty: totalHinges,                 unit: 'un',  cost: round2(hingesCost)    },
       drawerSlides: { qty: totalDrawerSlides,            unit: 'par', cost: round2(slidesCost)   },
       handles:      { qty: totalHandles,                 unit: 'un',  cost: round2(handlesCost)  },
-      shelfPins:    { qty: totalShelves * 4,             unit: 'un',  cost: round2(shelfPinsCost)},
+      shelfPins:    { qty: totalShelfPins,               unit: 'un',  cost: round2(shelfPinsCost)},
       total:        hardwareC,
+      // ★ T6: 'design' = cantidades del BOM real · 'estimate' = perfil por tipo (módulos sin BOM) · 'mixed'
+      source:       estimatedModules === 0 ? 'design' : (designModules === 0 ? 'estimate' : 'mixed'),
     },
 
     // ── Bancada (externa): línea propia, fuera de materiales y de herrajes ──
