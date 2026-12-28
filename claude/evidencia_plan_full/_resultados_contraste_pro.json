@@ -1,0 +1,57 @@
+{
+ "perfil": "Demo Taller (plan pro, sin sesión Supabase)",
+ "modulo_generado": true,
+ "badge_PRO": true,
+ "badge_ENTERPRISE": true,
+ "aviso_enterprise_only": true,
+ "items": {
+  "etiquetas_termicas": {
+   "presente": true,
+   "bloqueado": true,
+   "aria": "Etiquetas de Corte Térmicas — disponível no plano Enterprise",
+   "descargo_al_click": false
+  },
+  "gcode_cnc": {
+   "presente": false
+  },
+  "plano_ejecutivo_pdf": {
+   "presente": true,
+   "bloqueado": false,
+   "aria": null,
+   "descargo_al_click": "n/a (no se hizo click, botón habilitado)"
+  },
+  "lista_cortes_csv": {
+   "presente": true,
+   "bloqueado": false,
+   "aria": null,
+   "descargo_al_click": "n/a (no se hizo click, botón habilitado)"
+  },
+  "dxf": {
+   "presente": true,
+   "bloqueado": false,
+   "aria": null,
+   "descargo_al_click": "n/a (no se hizo click, botón habilitado)"
+  },
+  "dae": {
+   "presente": true,
+   "bloqueado": false,
+   "aria": null,
+   "descargo_al_click": "n/a (no se hizo click, botón habilitado)"
+  }
+ },
+ "candados_en_panel": [
+  "Etiquetas de Corte Térmicas — disponível no plano Enterprise"
+ ],
+ "insignia_cabecera": [
+  "PRO",
+  "PRO",
+  "ENTERPRISE"
+ ],
+ "cnc": {
+  "div_bloqueado_visible": true,
+  "boton_exportar_cnc_presente": false
+ },
+ "api": [
+  "POST /api/design/generate 200"
+ ]
+}

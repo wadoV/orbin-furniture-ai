@@ -83,3 +83,67 @@ La causa del bloqueo es el modo demo, no el plan. Para entrar como dueño hay qu
 
 > Regla de equipo: **avisar a Jess antes de cambiar valores en `server/.env`.** En esta tarea no se editó ningún `.env`; las pruebas pasaron esas variables solo al proceso.
 > Al volver a activar `DEMO_MODE=true` el piloto vuelve a Pro, que es lo esperado.
+
+## 3. Tarea 3 — Tests en vivo (míos)
+
+### 3.1 Método
+
+- App real: servidor Express (puerto 3003) + cliente Vite, **con el modo demo apagado solo por variables de proceso** (`DEMO_MODE=false`, `VITE_DEMO_MODE=false`; ningún `.env` editado) y contra el Supabase real. Se ejecutó en una copia de trabajo de `client/` y `server/` (el repo no se tocó); código idéntico al commit actual.
+- Navegador: Chromium headless (Playwright). Sesión: se generó una sesión de `ejvm280890@gmail.com` con el service_role (`generateLink` + `verifyOtp`, sin enviar email ni teclear contraseña; los tokens no se imprimieron ni se guardaron en el repo). Esto registra un inicio de sesión en esa cuenta.
+- El navegador de la app de escritorio no puede abrir un `localhost` levantado por Claude, por eso se usó el Chromium headless.
+- Flujo: abrir `/app` → insignia **ENTERPRISE** visible → generar 2 módulos con el motor real → pestaña Exportar → clic en cada exportación y captura de la descarga.
+
+### 3.2 Archivos de exportación reales (cuenta del dueño, plan enterprise)
+
+Carpeta: `claude/evidencia_plan_full/` (hashes SHA-256 en `_MANIFIESTO_sha256.txt`).
+
+| Función | Archivo | Tamaño | Verificación del contenido | Resultado |
+|---|---|---|---|---|
+| Plano Ejecutivo 2D (PDF) | `01_plano_ejecutivo__plano-ejecutivo-proyecto-2mod-1798487370953.pdf` | 17.653 B | PDF válido. 2 pág. | OK |
+| Plano de Montaje (PDF) | `02_plano_montaje__orbin-plano-module-1798487390128.pdf` | 415.604 B | PDF válido. 3 pág. | OK |
+| Plano de conjunto (PDF) | `03_plano_conjunto__orbin-plano-conjunto-1798487408742.pdf` | 437.096 B | PDF válido. 2 pág. | OK |
+| Lista de Cortes (CSV) | `04_lista_cortes_csv__lista-de-corte-orbin-1798487420291.csv` | 2.312 B | 22 líneas (cabecera + 20 piezas) | OK |
+| Etiquetas térmicas 60×40 (PDF) | `05_etiquetas_termicas__etiquetas-termicas-ORB-6818EF48-1798487430766.pdf` | 89.801 B | PDF válido. 20 pág. | OK |
+| DXF (AutoCAD) | `06_dxf__orbin-cad-1798487439154.dxf` | 6.265 B | DXF con SECTION/EOF. 84 entidades | OK |
+| SketchUp (.dae) | `07_sketchup_dae__orbin-sketchup-1798487443386.dae` | 20.250 B | COLLADA válido. 20 geometrías | OK |
+| G-code CNC (.cnc) | `08_gcode_cnc__orbin-cnc-1798487456388.cnc` | 2.649 B | 216 líneas. 161 movimientos G0–G3. cierra con M5/M30 | OK |
+| Optimizar Nesting | `09_nesting_resultado_pantalla.txt` | — | 2 chapas necesarias · 51,4 % de aprovechamiento · 20 piezas · 48,6 % de desperdicio | OK |
+
+Capturas: `dueno_enterprise_panel_exportar.png`, `dueno_enterprise_tras_exportar.png`, `dueno_enterprise_5_modulos_y_chat.png`. Resultados crudos: `_resultados_dueno.json`, `_resultados_otras_funciones_dueno.json`.
+
+### 3.3 Otras funciones restringidas por el mapa (misma sesión)
+
+| Función | Resultado |
+|---|---|
+| Espesores | El selector ofrece 15mm, 18mm, 25mm; con 25 mm el motor recibió espesor 25 en los 5 módulos |
+| Más de 3 módulos | 5 módulos generados con 200 (contador en pantalla: 5 MÓD); sin modal de upgrade |
+| Chat con IA (cuota de servidor) | Panel sin candado; `POST /api/chat/design` → 200, respuesta del agente recibida, sin cabeceras de límite (ilimitado) |
+
+### 3.4 Contraste: perfil Pro (el «PRO» que bloqueaba) sigue cerrado
+
+Misma app con el demo activo (`DEMO_MODE=true` / `VITE_DEMO_MODE=true`, como está hoy en tus `.env`), sin sesión Supabase:
+
+| Elemento | Perfil Pro | Dueño enterprise |
+|---|---|---|
+| Insignia de cabecera | PRO | ENTERPRISE |
+| Etiquetas térmicas | **Bloqueada** (`Etiquetas de Corte Térmicas — disponível no plano Enterprise`); el clic no descarga nada: True | Descarga PDF de 20 pág. |
+| G-code CNC | **Cerrado**: solo aparece el bloque «CNC Ent.» sin acción; botón de exportar presente: False | Descarga `.cnc` |
+| Aviso «exclusivos del plan Industrial/Empresa» | visible: True | no aparece |
+| Plano PDF, CSV, DXF, DAE | habilitados (Pro) | habilitados |
+
+Evidencia: `contraste_pro_panel_exportar.png`, `_resultados_contraste_pro.json`. No se pudo contrastar con una cuenta `free` real: las 2 cuentas `free` de la base no son de esta prueba y no se usaron.
+
+### 3.5 Hallazgos de las pruebas
+
+1. **Primer request autenticado en frío → 401.** `requireAuth` corta `supabase.auth.getUser` a los 3000 ms (`AUTH_TIMEOUT_MS`); desde este entorno la primera llamada lo excedió y el servidor respondió «sesión expirada»; el reintento pasó. En una red lenta un usuario real vería ese error.
+2. **`server/.env` no define `SUPABASE_ANON_KEY`** (ver §2.3): con demo apagado todo lo autenticado devuelve 503 hasta agregarla. Verificar que el entorno de deploy sí la tenga.
+3. **G-code con caracteres no ASCII en comentarios** (`·`, `Ó` en las líneas `;`). Algunos controladores CNC los rechazan; conviene normalizarlos a ASCII.
+4. `server/.env` local trae `NODE_ENV=production` + `DEMO_MODE=true`: si ese archivo llegara a un deploy, cualquiera con `Bearer demo-token` sería `admin`/Pro. Confirmar que el deploy real tiene `DEMO_MODE` apagado o es intencional.
+
+### 3.6 Candados
+
+- **No se modificó ningún archivo fuente**, por lo que las suites quedan como estaban. Línea base medida antes de empezar: cliente **152/152 en verde**; servidor **864 tests, 8 fallos, exactamente los 8 conocidos** (`base_regrueso` ×7 y `exportAdapters` CSV ×1), `test-gate OK`.
+- El dorado y las exportaciones de la Ronda 1 no cambian de comportamiento (no se tocó código).
+- Sin claves i18n nuevas, por lo tanto sin paridad PT/ES/EN pendiente.
+- Sin secretos en este informe ni en los commits. Los resultados JSON contienen el email de la cuenta y el id de usuario, que no son secretos.
+- Push: **NO**.

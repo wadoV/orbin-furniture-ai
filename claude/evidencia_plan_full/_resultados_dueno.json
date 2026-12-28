@@ -1,0 +1,120 @@
+{
+ "cuenta": "ejvm280890@gmail.com (plan enterprise en app_metadata)",
+ "fecha": "2026-12-28T19:51:08.976Z",
+ "results": [
+  {
+   "step": "sesion",
+   "badge_enterprise_visible": true
+  },
+  {
+   "step": "diseno",
+   "modulo1": true,
+   "modulo2": true,
+   "api": [
+    "POST /api/design/generate 200",
+    "POST /api/design/generate 200"
+   ]
+  },
+  {
+   "step": "01_plano_ejecutivo",
+   "ok": true,
+   "locked_ui": false,
+   "file": "01_plano_ejecutivo__plano-ejecutivo-proyecto-2mod-1798487370953.pdf",
+   "sha256": "0aaebf5d2a1e257288167e24c87ee60d02e659bfb5805632c2dfdec56239cd8a",
+   "bytes": 17653,
+   "magic_ok": true,
+   "pages": 2
+  },
+  {
+   "step": "02_plano_montaje",
+   "ok": true,
+   "locked_ui": false,
+   "file": "02_plano_montaje__orbin-plano-module-1798487390128.pdf",
+   "sha256": "5ab79bfa380986e149e071971c6af57496d632e3b175c6fe6f2776af15e1ec51",
+   "bytes": 415604,
+   "magic_ok": true,
+   "pages": 3
+  },
+  {
+   "step": "03_plano_conjunto",
+   "ok": true,
+   "locked_ui": false,
+   "file": "03_plano_conjunto__orbin-plano-conjunto-1798487408742.pdf",
+   "sha256": "a8215cebc48363a2509dfa855288bef8ace27ecc36e36a38f6f7a5c77eeab14c",
+   "bytes": 437096,
+   "magic_ok": true,
+   "pages": 2
+  },
+  {
+   "step": "04_lista_cortes_csv",
+   "ok": true,
+   "locked_ui": false,
+   "file": "04_lista_cortes_csv__lista-de-corte-orbin-1798487420291.csv",
+   "sha256": "a3c504e69afddcee12a23f14cdaa4135e75b29bf7edd7f52c9c1245a2b1bec92",
+   "bytes": 2312,
+   "lines": 22,
+   "header": "﻿\"Medidas de corte (bruto) · canto indicado por borde\""
+  },
+  {
+   "step": "05_etiquetas_termicas",
+   "ok": true,
+   "locked_ui": false,
+   "file": "05_etiquetas_termicas__etiquetas-termicas-ORB-6818EF48-1798487430766.pdf",
+   "sha256": "40ce146b890a4ad0974569907684dfec6a8380e30d8505a625f77a417a9492d4",
+   "bytes": 89801,
+   "magic_ok": true,
+   "pages": 20
+  },
+  {
+   "step": "06_dxf",
+   "ok": true,
+   "locked_ui": false,
+   "file": "06_dxf__orbin-cad-1798487439154.dxf",
+   "sha256": "3c4dc4048d2bb9e68ade3dd935fedd62bad3047ffc4eec981305afd8504b3407",
+   "bytes": 6265,
+   "has_SECTION": true,
+   "has_EOF": true,
+   "entities": 84
+  },
+  {
+   "step": "07_sketchup_dae",
+   "ok": true,
+   "locked_ui": false,
+   "file": "07_sketchup_dae__orbin-sketchup-1798487443386.dae",
+   "sha256": "051fffa463bafdb4794c909e2327107ed37c0ca68c85ea3ba8475d415a9e0e6a",
+   "bytes": 20250,
+   "has_COLLADA": true,
+   "geometries": 20
+  },
+  {
+   "step": "08_gcode_cnc",
+   "ok": true,
+   "locked_ui": false,
+   "file": "08_gcode_cnc__orbin-cnc-1798487456388.cnc",
+   "sha256": "e69a12f701382f16eacb40c60d3fed1993a17a03842c2c9930bc2a8d17baebf9",
+   "bytes": 2649,
+   "lines": 216,
+   "gcode_moves": 161,
+   "head": [
+    "; Orbin CNC",
+    "; project: Orbin Project",
+    "; company: Orbin AI",
+    "; date: 2026-12-28T19:50:56.387Z",
+    "; units: mm (G21) Â· sheet: 2750x1840 Â· kerf: 4",
+    "G21"
+   ]
+  },
+  {
+   "step": "09_nesting",
+   "ok": true,
+   "texto": " Modelo 3D para SketchUp FABRICACIÓN AVANZADA Cortes CNC (G-code) Optimizar Nesting RESULTADO DEL NESTING 2 CHAPAS NECESARIAS 51.4% APROVECHAMIENTO 20 pcs 48.6% desperdício ÁRBOL DE CAPAS 2 CAPA · 20 "
+  },
+  {
+   "step": "api_mutaciones",
+   "calls": [
+    "POST /api/design/generate 200",
+    "POST /api/design/generate 200"
+   ]
+  }
+ ]
+}

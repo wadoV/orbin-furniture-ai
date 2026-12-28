@@ -1,0 +1,41 @@
+{
+ "cuenta": "ejvm280890@gmail.com (enterprise)",
+ "fecha": "2026-12-28T20:00:01.152Z",
+ "espesores_disponibles": [
+  "15mm",
+  "18mm",
+  "25mm"
+ ],
+ "modulos_generados_200": 5,
+ "contador_en_pantalla": "5 MÓD",
+ "espesor_enviado_al_motor": [
+  "25",
+  "25",
+  "25",
+  "25",
+  "25"
+ ],
+ "modal_de_upgrade_visible": false,
+ "chat_bloqueado_por_plan": false,
+ "chat_input_presente": true,
+ "chat_texto_visible": "armario de 120 cm de ancho, 200 de alto y 55 de profundidad con 2 puertas ¡Hola, Eduardo! Qué gusto saludarte. Para tu proyecto, he diseñado un armario de 1,20 m de ancho, 2,00 m de alto y 0,55 m de profundidad, equipado con 2 puertas abatibles para un acceso cómodo y limpio. Como no especificaste los detalles internos, he configurado una distribución estándar lista para tus ne",
+ "chat": [
+  {
+   "status": 200,
+   "keys": [
+    "success",
+    "reply",
+    "source",
+    "design",
+    "params",
+    "specAdjustments",
+    "validation",
+    "status"
+   ],
+   "planHeader": null,
+   "aiLimit": null,
+   "code": null,
+   "reply": "¡Hola, Eduardo! Qué gusto saludarte. \n\nPara tu proyecto, he diseñado un armario de 1,20 m de ancho, 2,00 m de alto y 0,55 m de profundidad, equipado con 2 puert"
+  }
+ ]
+}
