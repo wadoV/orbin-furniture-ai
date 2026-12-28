@@ -3142,7 +3142,7 @@ export default function Viewer3D({
           className="p-2.5 rounded-xl transition-all duration-200 group/btn relative
                      hover:bg-white/10 text-white/80 hover:text-white"
           title={t('viewer_presentation_mode')}
-          aria-label="Activar modo presentación"
+          aria-label={t('present_enter_aria')}
         >
           <MonitorPlay size={18} />
           <span className="absolute right-12 top-1/2 -translate-y-1/2 bg-black border border-white/10
@@ -3201,7 +3201,7 @@ export default function Viewer3D({
             onClick={() => { setArModelUrl(null); URL.revokeObjectURL(arModelUrl); }}
             className="absolute top-6 right-6 text-white hover:text-primary z-[60] p-2 bg-surface/40 rounded-full"
           >
-            Cerrar
+            {t('common_close')}
           </button>
           
           {/* ★ FIX: No children React inside model-viewer — slots se mueven al shadow DOM
@@ -3219,7 +3219,7 @@ export default function Viewer3D({
                 <BookmarkPlus size={15} className="text-emerald-300" />
                 {lang === 'PT' ? 'Salvar na Galeria' : lang === 'EN' ? 'Save to Gallery' : 'Guardar en Galería'}
               </h3>
-              <button onClick={() => !saving && setSaveOpen(false)} className="text-white/50 hover:text-white p-1" aria-label="Cerrar"><X size={16} /></button>
+              <button onClick={() => !saving && setSaveOpen(false)} className="text-white/50 hover:text-white p-1" aria-label={t('common_close')}><X size={16} /></button>
             </div>
             <label className="block space-y-1">
               <span className="text-[9px] font-black text-muted uppercase tracking-widest">{lang === 'PT' ? 'Nome do móvel' : lang === 'EN' ? 'Furniture name' : 'Nombre del mueble'}</span>
@@ -3233,7 +3233,7 @@ export default function Viewer3D({
               <select value={saveCat} onChange={e => setSaveCat(e.target.value)}
                 className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-[12px] text-white outline-none focus:border-emerald-400/60 cursor-pointer">
                 <option value="" className="bg-[#151518]">{lang === 'PT' ? 'Sem categoria' : lang === 'EN' ? 'Uncategorized' : 'Sin clasificar'}</option>
-                {GALLERY_CATEGORIES.map(c => <option key={c.value} value={c.value} className="bg-[#151518]">{c.label}</option>)}
+                {GALLERY_CATEGORIES.map(c => <option key={c.value} value={c.value} className="bg-[#151518]">{t('cat_' + c.value)}</option>)}
               </select>
             </label>
             <div className="flex gap-2 pt-1">

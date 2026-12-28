@@ -79,7 +79,7 @@ export default function MemoryPanel({
                 )}
                 {i === 0 && (
                   <span className="text-[9px] uppercase tracking-widest text-primary font-bold px-1.5 py-0.5 bg-primary/10 rounded">
-                    current
+                    {t('mem_current')}
                   </span>
                 )}
               </div>
@@ -137,7 +137,7 @@ export default function MemoryPanel({
               onClick={() => setConfirmClear(false)}
               className="text-[10px] text-muted px-2 py-1 rounded hover:bg-surface-3"
             >
-              Cancel
+              {t('common_cancel')}
             </button>
           </div>
         ) : (

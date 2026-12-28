@@ -88,7 +88,7 @@ const SWEPT = [
   'App.jsx', 'components/PricingDisplay.jsx', 'components/ResultPanel.jsx', 'components/CutListTable.jsx',
   'components/Header.jsx', 'components/GalleryCatalog.jsx', 'components/ImageToParametricPanel.jsx',
   'components/PresentationMode.jsx', 'components/UnsavedDesignModal.jsx', 'components/ProjectsPanel.jsx', 'components/ChatPanel.jsx',
-  'components/ExportPanel.jsx',
+  'components/ExportPanel.jsx', 'components/ValidationReport.jsx','components/DesignHealthPanel.jsx','components/CarpentryAdvisor.jsx','components/LayerTree.jsx','components/Viewer3D.jsx','components/InputPanel.jsx','components/DisabledReason.jsx','components/MemoryPanel.jsx','components/ConnectionBanner.jsx','components/UpgradePrompt.jsx',
 ]
 test('3. archivos barridos: ningún texto visible fuera del catálogo (salvo excepciones con motivo)', () => {
   const problems = []

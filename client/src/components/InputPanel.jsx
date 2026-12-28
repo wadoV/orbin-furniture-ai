@@ -545,7 +545,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   <label className="label flex justify-between">
                     {t('material_thickness')}
                     <span className="text-yellow-400/70 text-[8px] font-black uppercase tracking-tighter flex items-center gap-0.5">
-                      <Lock size={8} /> Free
+                      <Lock size={8} /> {t('plan_free_badge')}
                     </span>
                   </label>
                   <div className="relative">
@@ -1068,7 +1068,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 ) : (
                   <>
                 <SELECT
-                  label="Tipo de puerta"
+                  label={t('door_type_label')}
                   name="doorType"
                   value={params.doorType || 'hinged'}
                   onChange={setParam}

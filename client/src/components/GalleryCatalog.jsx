@@ -98,7 +98,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
     }
   }
 
-  const CHIPS = [{ value: 'todos', label: 'Todos' }, ...GALLERY_CATEGORIES]
+  const CHIPS = [{ value: 'todos', label: tr('cat_todos') }, ...GALLERY_CATEGORIES.map(c => ({ ...c, label: tr('cat_' + c.value) }))]
 
   return (
     <div
@@ -265,7 +265,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
 
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[8px] font-black uppercase tracking-widest border border-primary/20">
-                        {CATEGORY_LABELS[d.category] || 'Sin clasificar'}
+                        {CATEGORY_LABELS[d.category] ? tr('cat_' + d.category) : tr('cat_unclassified')}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-white/5 text-muted text-[8px] font-black uppercase tracking-widest border border-white/5">
                         {d.module_type}

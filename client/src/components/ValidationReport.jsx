@@ -1,8 +1,10 @@
 import { CheckCircle, XCircle, AlertTriangle, Info } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
+import { localizeValidationMessage } from '../engine/validationMessages.js'
 
 export default function ValidationReport({ validation }) {
-  const { t } = usePreferences()
+  const { t, lang } = usePreferences()
+  const lm = (m) => localizeValidationMessage(m, t, lang)
   if (!validation) return null
   const { status, errors, warnings, summary } = validation
   const isValid = status === 'VALIDADO'
@@ -20,7 +22,7 @@ export default function ValidationReport({ validation }) {
               {isValid ? '✓' : '✗'} {isValid ? t('validated') : t('rejected')}
             </span>
           </div>
-          <p className="text-sm text-muted">{summary}</p>
+          <p className="text-sm text-muted">{lm(summary)}</p>
         </div>
       </div>
 
@@ -30,7 +32,7 @@ export default function ValidationReport({ validation }) {
           {errors.map((e, i) => (
             <div key={i} className="flex items-start gap-2 bg-danger/10 border border-danger/20 rounded-lg px-3 py-2">
               <XCircle size={13} className="text-danger-fg mt-0.5 shrink-0" />
-              <span className="text-sm text-white">{e}</span>
+              <span className="text-sm text-white">{lm(e)}</span>
             </div>
           ))}
         </div>
@@ -42,7 +44,7 @@ export default function ValidationReport({ validation }) {
           {warnings.map((w, i) => (
             <div key={i} className="flex items-start gap-2 bg-warning/10 border border-warning/20 rounded-lg px-3 py-2">
               <AlertTriangle size={13} className="text-warning mt-0.5 shrink-0" />
-              <span className="text-sm text-white">{w}</span>
+              <span className="text-sm text-white">{lm(w)}</span>
             </div>
           ))}
         </div>

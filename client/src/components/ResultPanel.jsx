@@ -62,7 +62,7 @@ function SaveViableButton({ design, t }) {
           >
             <option value="" className="bg-[#151518]">{t('gallery_uncategorized') || 'Sin clasificar'}</option>
             {GALLERY_CATEGORIES.map(c => (
-              <option key={c.value} value={c.value} className="bg-[#151518]">{c.label}</option>
+              <option key={c.value} value={c.value} className="bg-[#151518]">{t('cat_' + c.value)}</option>
             ))}
           </select>
         </label>

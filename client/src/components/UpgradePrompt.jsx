@@ -24,7 +24,7 @@ function detectRegion() {
 }
 
 export const UpgradePrompt = ({ featureName, featureCode, requiredPlan = 'Pro', price = 'R$99/mês', onClose, details }) => {
-  const { lang } = usePreferences()
+  const { lang, t } = usePreferences()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -87,7 +87,7 @@ export const UpgradePrompt = ({ featureName, featureCode, requiredPlan = 'Pro', 
               </>
             ) : (
               <>
-                O recurso <strong className="text-white">{featureLabel}</strong> é exclusivo para assinantes do plano {requiredPlan}. Atualize agora para desbloquear esta funcionalidade.
+                {t('upgrade_feature_exclusive').split(/(\{feature\})/).map((part, i) => part === '{feature}' ? <strong key={i} className="text-white">{featureLabel}</strong> : part.replace('{plan}', requiredPlan))}
               </>
             )}
           </p>
@@ -106,7 +106,7 @@ export const UpgradePrompt = ({ featureName, featureCode, requiredPlan = 'Pro', 
               )}
             </button>
             <a href="/pricing" className="w-full flex items-center justify-center text-zinc-400 hover:text-white font-medium py-3 px-4 rounded-lg transition-colors">
-              Ver todos os planos
+              {t('upgrade_see_plans')}
             </a>
           </div>
         </div>
