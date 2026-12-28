@@ -63,3 +63,21 @@ test('Fix 2: la tarjeta de pieza usa el área segura y conserva su contenido (no
   assert.ok(/translateY\(-\$\{cardLift\}px\)/.test(VIEWER))
   for (const l of ["'W'", "'H'", "'D'"]) assert.ok(VIEWER.includes(`{ l: ${l}`), `falta la celda ${l}`)
 })
+
+// ─── Bloque E (UX-1 Parte 2): el panel de posición no puede quedar bajo el riel de zoom ─────────────
+test('Bloque E: panel de posición fuera del riel de zoom (a su izquierda; apilado encima si el visor es estrecho)', () => {
+  const panel = VIEWER.match(/data-testid="transform-panel" className=\{`([^`]*)`\}/)
+  assert.ok(panel, 'el panel de posición debe llevar data-testid="transform-panel" y className en template')
+  // visor ancho: margen derecho = ancho del riel (right-4 + ~54 px) + aire → NO right-4 a secas
+  assert.ok(/right-\[5\.25rem\]/.test(panel[1]), 'visor ancho: el panel va a la izquierda del riel (right-[5.25rem])')
+  // visor estrecho: misma columna derecha, el riel se apila encima
+  assert.ok(/'right-4 max-w-\[calc\(100%-2rem\)\]'/.test(panel[1]), 'visor estrecho: panel en right-4')
+  const rail = VIEWER.match(/data-testid="zoom-rail" className=\{`([^`]*)`\}/)
+  assert.ok(rail, 'el riel debe seguir con data-testid="zoom-rail"')
+  assert.ok(/narrowViewer && transformInfo && typeof onUpdateTransform === 'function' \? 'bottom-\[15\.25rem\] flex-row'/.test(rail[1]), 'visor estrecho + panel visible: riel horizontal encima del panel')
+  assert.ok(/'top-1\/2 -translate-y-1\/2 flex-col'/.test(rail[1]), 'sin panel o visor ancho: el riel conserva su posición original (centrado, vertical)')
+  assert.ok(/const VIEWER_NARROW_PX = 440/.test(VIEWER) && /setNarrowViewer\(el\.getBoundingClientRect\(\)\.width < VIEWER_NARROW_PX\)/.test(VIEWER), 'el umbral de visor estrecho se mide sobre el ancho del propio visor')
+  // solo presentación: el contenido y la edición del panel no cambian
+  for (const l of ["'Posição (mm)'", "'Position (mm)'", "'Posición (mm)'"]) assert.ok(VIEWER.includes(l), `falta el título ${l}`)
+  assert.ok(/onBlur=\{\(\) => commit\(axis\)\}/.test(VIEWER) && /e\.key === 'Enter'/.test(VIEWER), 'la edición X/Y/Z (blur/Enter) sigue igual')
+})

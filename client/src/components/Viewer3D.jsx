@@ -34,6 +34,9 @@ import { normalizeRotation, rotationOffset, moduleWorldBox, buildDimensionPlan, 
 import { buildDimensionOverlay, buildAxesOverlay, disposeOverlay } from '../lib/dimensionOverlay.js'
 import { countertopEligibility, buildCountertopClusters } from '../lib/countertopLayout.js'
 import { pieceCardLift } from '../lib/pieceCardPlacement.js'
+
+// Ancho del visor (px) por debajo del cual el panel de posición no cabe junto al riel de zoom y a la tarjeta de pieza.
+const VIEWER_NARROW_PX = 440
 import { emptyStatePadX, emptyStateShiftY } from '../lib/emptyStateLayout.js'
 
 // Captura técnica (plano gris CAD): esconde y restaura las texturas PBR (bumpMap)
@@ -195,6 +198,20 @@ export default function Viewer3D({
   const viewerRootRef = useRef(null)
   const pieceCardRef = useRef(null)
   const [cardLift, setCardLift] = useState(0)
+  // ★ UX-1 Bloque E (2026-12-28): panel de posición vs riel de zoom. En un visor ancho el panel va a la
+  //   IZQUIERDA del riel; en uno estrecho (cajón de tablet abierto ≈ 354 px) ya no cabe junto a la tarjeta de
+  //   pieza, así que el riel pasa a horizontal y se apila ENCIMA del panel (misma columna derecha, sin solape).
+  const [narrowViewer, setNarrowViewer] = useState(false)
+  useEffect(() => {
+    const el = viewerRootRef.current
+    if (!el) return undefined
+    const measure = () => setNarrowViewer(el.getBoundingClientRect().width < VIEWER_NARROW_PX)
+    measure()
+    window.addEventListener('resize', measure)
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    if (ro) ro.observe(el)
+    return () => { window.removeEventListener('resize', measure); if (ro) ro.disconnect() }
+  }, [])
   useEffect(() => {
     if (!hoveredInfo) { setCardLift(0); return undefined }
     const measure = () => {
@@ -3091,6 +3108,7 @@ export default function Viewer3D({
           key={`${transformInfo.id}:${transformInfo.x}:${transformInfo.y}:${transformInfo.z}`}
           info={transformInfo}
           lang={lang}
+          narrow={narrowViewer}
           onCommit={(axis, value) => {
             if (!Number.isFinite(value)) return
             if (axis === 'y' && transformInfo.isAereo) onUpdateModule(transformInfo.id, { mountHeight: Math.max(0, Math.round(value)) })
@@ -3154,7 +3172,7 @@ export default function Viewer3D({
       {/* ─── [2026-10-11] Old standalone right toolbar — fusionada en barra unificada ─── */}
 
       {/* ─── Zoom controls (+ / -) — right side, vertically centered ─── */}
-      <div data-testid="zoom-rail" className="absolute top-1/2 -translate-y-1/2 right-4 flex flex-col gap-2 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20">
+      <div data-testid="zoom-rail" className={`absolute right-4 flex gap-2 ${narrowViewer && transformInfo && typeof onUpdateTransform === 'function' ? 'bottom-[15.25rem] flex-row' : 'top-1/2 -translate-y-1/2 flex-col'} bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20`}>
         <button
           onClick={() => zoomCamera('in')}
           className="p-2.5 rounded-xl transition-all duration-200 group/btn relative hover:bg-white/10 text-white/80 hover:text-white"
@@ -3247,7 +3265,7 @@ export default function Viewer3D({
 
 
 // ─── ★ 2026-10-10 — Panel compacto de coordenadas (mm) ─────────────────────────
-function TransformPanel({ info, lang, onCommit }) {
+function TransformPanel({ info, lang, onCommit, narrow = false }) {
   const [vals, setVals] = useState({ x: info.x, y: info.y, z: info.z })
   const L = lang === 'PT'
     ? { title: 'Posição (mm)', y: info.isAereo ? 'Y · instalação' : 'Y', rot: 'Giro' }
@@ -3274,7 +3292,7 @@ function TransformPanel({ info, lang, onCommit }) {
     </label>
   )
   return (
-    <div className="absolute bottom-24 right-4 z-30 bg-black/70 backdrop-blur-xl border border-white/10 rounded-2xl p-3 shadow-2xl space-y-2">
+    <div data-testid="transform-panel" className={`absolute bottom-24 ${narrow ? 'right-4 max-w-[calc(100%-2rem)]' : 'right-[5.25rem] max-w-[calc(100%-6.25rem)]'} z-30 bg-black/70 backdrop-blur-xl border border-white/10 rounded-2xl p-3 shadow-2xl space-y-2`}>
       <div className="flex items-center justify-between gap-4">
         <span className="text-[9px] font-black uppercase tracking-widest text-muted">{L.title}</span>
         <span className="text-[9px] font-black uppercase tracking-widest text-primary">{L.rot} {info.rotation}°</span>
