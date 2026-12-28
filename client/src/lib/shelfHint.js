@@ -17,3 +17,13 @@ export function shelfHintKey(moduleType, drawers) {
 export function shelfHintText(t, moduleType, drawers) {
   return t(shelfHintKey(moduleType, drawers)).replace('{n}', String(drawers))
 }
+
+/**
+ * UX-1 P2 fixes · Fix 4 — con el candado activo el campo de repisas permite VOLVER A 0 (quitar la
+ * repisa) pero nunca fijar ≥1. Devuelve el valor a aplicar (0) o null si el cambio se ignora.
+ * Cuando el valor pasa a 0, `params.numShelves` = 0 → la clave del pre-chequeo se apaga → el aviso desaparece.
+ */
+export function shelfLockedChange(value) {
+  const n = Number(value)
+  return Number.isFinite(n) && n <= 0 ? 0 : null
+}

@@ -25,7 +25,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { translations } from '../i18n.js'
-import { shelfHintKey, shelfHintText } from '../lib/shelfHint.js'
+import { shelfHintKey, shelfHintText, shelfLockedChange } from '../lib/shelfHint.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SRC = readFileSync(join(HERE, 'InputPanel.jsx'), 'utf8')
@@ -60,11 +60,13 @@ test('con shelfBlock el campo de repisas se deshabilita, muestra 0 y enlaza el a
   const field = (SRC.match(/<FIELD[^>]*name="numShelves"[\s\S]{0,400}?\/>/) || [])[0] || ''
   assert.ok(field, 'no se encontró el FIELD numShelves')
   assert.match(field, /value=\{shelfBlock \? 0 : params\.numShelves\}/, 'el campo ya no vuelve a 0 con shelfBlock')
-  assert.match(field, /disabled=\{!!shelfBlock\}/, 'el campo ya no se deshabilita con shelfBlock')
+  assert.doesNotMatch(field, /disabled=/, 'Fix 4: el campo NO debe deshabilitarse (debe permitir volver a 0)')
+  assert.match(field, /max=\{shelfBlock \? 0 : 10\}/, 'con shelfBlock el máximo es 0 (no fija ≥1)')
+  assert.match(field, /shelfLockedChange\(v\)/, 'el cambio con shelfBlock debe pasar por shelfLockedChange')
   assert.match(field, /describedBy=\{shelfBlock \? 'shelf-blocked-hint' : undefined\}/, 'el campo ya no enlaza el aviso')
   assert.match(SRC, /\{shelfBlock && \([\s\S]{0,300}id="shelf-blocked-hint"[\s\S]{0,300}shelfHintText\(t, params\.moduleType, shelfBlock\.drawers\)/,
     'el aviso visible ya no usa shelfHintText con el tipo de módulo y el número de gavetas')
-  assert.match(SRC, /import \{ shelfHintText \} from '\.\.\/lib\/shelfHint\.js'/, 'InputPanel ya no importa shelfHintText')
+  assert.match(SRC, /import \{ shelfHintText, shelfLockedChange \} from '\.\.\/lib\/shelfHint\.js'/, 'InputPanel ya no importa shelfHintText')
 })
 
 // Textos APROBADOS por Jess (2026-12-27), verbatim. El candado fija estos, no los anteriores.
@@ -147,4 +149,23 @@ test('las otras dos cadenas del evento (tarjeta de ajustes y reconciliador de IA
   const ADJ = readFileSync(join(HERE, '..', 'engine', 'adjustmentMessages.js'), 'utf8')
   assert.ok(ADJ.includes("'Sem prateleira: as {drawers} gavetas ocupam toda a altura. {requested} prateleira(s) e o separador foram omitidos (não há vão).'"))
   assert.doesNotMatch(ADJ.split('SHELF_DROPPED_DRAWERS_FULL_ONE')[0].split('SHELF_DROPPED_DRAWERS_FULL: [')[1] || '', /Reduza|adicione portas/i)
+})
+
+test('Fix 4 · secuencia: 1 bloqueada → 0 permitido → el aviso desaparece; ≥1 se ignora', () => {
+  // Simula el cableado: setParam + la clave del pre-chequeo (solo con numShelves>0 y numDrawers>0).
+  let params = { numShelves: 1, numDrawers: 3 }
+  let shelfBlock = { drawers: 3 }          // el motor ya respondió shelfDropped
+  const setParam = (_n, v) => { params = { ...params, numShelves: v } }
+  const preflightKey = () => (params.numShelves > 0 && params.numDrawers > 0) ? JSON.stringify(params) : null
+  const onChange = (n, v) => { const z = shelfLockedChange(v); if (z !== null) setParam(n, z) }
+
+  assert.ok(preflightKey(), 'estado inicial: candado activo')
+  onChange('numShelves', 1); onChange('numShelves', 3)
+  assert.strictEqual(params.numShelves, 1, '≥1 con el candado activo se ignora')
+  onChange('numShelves', 0)
+  assert.strictEqual(params.numShelves, 0, '0 está permitido')
+  if (!preflightKey()) shelfBlock = null     // el efecto: sin clave → setShelfBlock(null)
+  assert.strictEqual(shelfBlock, null, 'el aviso desaparece al llegar a 0')
+  assert.strictEqual(shelfLockedChange(NaN), null)
+  assert.strictEqual(shelfLockedChange(-1), 0)
 })

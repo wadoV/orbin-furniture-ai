@@ -9,7 +9,7 @@ import { getDimensionWarnings, WARNING_CODES } from '../engine/dimensionWarnings
 import { DEFAULTS, hydrateForm, markDirty } from '../lib/formState.js'
 import { api } from '../api/client.js'
 import DisabledReason from './DisabledReason.jsx'
-import { shelfHintText } from '../lib/shelfHint.js'
+import { shelfHintText, shelfLockedChange } from '../lib/shelfHint.js'
 
 // ─── FIELD ────────────────────────────────────────────────────────────────────
 // Flexible numeric input: allows clearing and re-typing without state locking.
@@ -969,8 +969,10 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             <div className="grid grid-cols-2 gap-4">
               {/* ★ F1 2026-07-19: en desk se OCULTAN estantes/divisores (sin sentido en
                   esa topología) — renderizado condicional, el estado no se toca. */}
-              {!isDesk && <FIELD label={t('fixed_shelves')} name="numShelves"  value={shelfBlock ? 0 : params.numShelves}  onChange={setParam} type="number" min={0} max={10}
-                  disabled={!!shelfBlock} describedBy={shelfBlock ? 'shelf-blocked-hint' : undefined} />}
+              {!isDesk && <FIELD label={t('fixed_shelves')} name="numShelves"  value={shelfBlock ? 0 : params.numShelves}
+                  onChange={shelfBlock ? ((n, v) => { const z = shelfLockedChange(v); if (z !== null) setParam(n, z) }) : setParam}
+                  type="number" min={0} max={shelfBlock ? 0 : 10}
+                  describedBy={shelfBlock ? 'shelf-blocked-hint' : undefined} />}
               {!isDesk && <FIELD label={t('num_dividers')}  name="numDividers" value={params.numDividers} onChange={setParam} type="number" min={0} max={10} />}
               {!deskNoPedestal && <FIELD label={t('drawers')}        name="numDrawers"  value={params.numDrawers}  onChange={setParam} type="number" min={0} max={10} />}
             </div>
