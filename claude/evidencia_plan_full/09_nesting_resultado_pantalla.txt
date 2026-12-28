@@ -1,0 +1,29 @@
+
+
+Modelo 3D para SketchUp
+
+FABRICACIÓN AVANZADA
+
+Cortes CNC (G-code)
+Optimizar Nesting
+
+RESULTADO DEL NESTING
+
+2
+
+CHAPAS NECESARIAS
+
+51.4%
+
+APROVECHAMIENTO
+
+20 pcs
+48.6% desperdício
+ÁRBOL DE CAPAS
+2 CAPA · 20 PIEZAS
+Proyecto
+Estándar (Clóset)
+10 PIEZAS
+Lateral Izquierdo
+580×720
+L
