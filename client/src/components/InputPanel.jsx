@@ -1063,6 +1063,8 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               <div className="space-y-4 animate-in zoom-in-95 duration-200">
                 <div className="grid grid-cols-2 gap-4">
                   <FIELD label={t('num_doors')} name="numDoors" value={params.numDoors} onChange={setParam} type="number" min={1} max={4} />
+                  {/* ★ Ronda 2A · T3 (B5): holgura por hoja de puerta, configurable (predeterminado 3 mm). */}
+                  {!isRegrueso && <FIELD label={t('door_gap')} name="doorGap" value={params.doorGap ?? 3} onChange={setParam} type="number" min={0} max={10} step={0.5} suffix="mm" />}
                 </div>
                 {isRegrueso ? (
                   <p className="text-[10px] text-primary/80 font-semibold leading-relaxed bg-primary/5 border border-primary/10 rounded-xl px-3 py-2">

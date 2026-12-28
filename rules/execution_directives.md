@@ -19,7 +19,7 @@ constantes globales del motor.
 |---|---|---|---|
 | Códigos `ENC-` / `OP-` / `ACB-` | Inexistentes en `cutList` | `closetEngine.js:301` (`generateCutList`) emite `{id,name,type,nominalWidth,nominalHeight,cutWidth,cutHeight,thickness,grainDirection,edgeBanding,notes}`; los códigos solo viven en `agentes/artesano_pro.md:45-47,139-152,79-86` | Emitir únicamente en documentos externos de taller, **nunca** en el esquema del motor |
 | Densidades y desperdicios (15% / 25%) | Inexistentes como campos de motor | `agentes/artesano_pro.md:16-28,241`; `agentes/carpinteria_fina.md:78-82` | Manejar exclusivamente en la capa de reportes o presupuestos |
-| Holgura de 3 mm (madera maciza) | Constante fija `DOOR_GAP_W = 2.5` | `constants.js:71` (por hoja; `DOOR_GAP_H = 4` en `:72`) | No alterar la constante global; tratarlo como chequeo manual externo |
+| Holgura de puerta 3 mm | **Implementado (Ronda 2A · T3):** ajuste `doorGap` por diseño, predeterminado 3 mm; `closetEngine.js` `resolveDoorGap(cfg)`. `DOOR_GAP_W = 2.5` queda sólo como referencia histórica (no gobierna el ancho de hoja); `DOOR_GAP_H = 4` sigue fijo | `constants.js:87-88`, `closetEngine.js` (`leafW`) | No alterar `DOOR_GAP_W`; la holgura se cambia con `doorGap` |
 | Límite repisa maciza > 750 mm | Constante fija `MAX_SHELF_SPAN = 900` | `constants.js:78` | No alterar el límite de MDF; el 750 es criterio de taller, no invariante |
 | Puntuación de complejidad (1–5) | Inexistente en el motor/despiece | sin ocurrencias en `server/src/**` | Reportar solo de forma descriptiva si se solicita |
 
@@ -65,8 +65,8 @@ Hardware schedule, man-hours, m³/kg (densities: artesano_pro.md) and waste
 (15% standard / 25% complex joinery) are report-layer outputs, not engine invariants.
 
 ## Craft validation — manual checklist, NOT global constants
-1. Solid-wood doors: 3 mm clearance. Species-specific check; do NOT change
-   `DOOR_GAP_W = 2.5`, which governs MDF for every existing test.
+1. Doors: 3 mm per-leaf clearance is now the engine default (`doorGap`, Ronda 2A · T3);
+   `DOOR_GAP_W = 2.5` stays untouched as a historical reference. Species-specific check for solid wood stays manual.
 2. `grainDirection` must be defined on decorative panels (`makePiece` already sets it;
    back panels legitimately use `'none'`).
 3. Solid-wood shelf span > 750 mm → warn. Do not touch `MAX_SHELF_SPAN = 900` (MDF).

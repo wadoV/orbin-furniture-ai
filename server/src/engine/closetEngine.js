@@ -101,6 +101,9 @@ const DEFAULTS = {
   topStyle: null,   // null = auto por moduleType ('base'→overlay, resto→inset)
   doorStyle: null,  // null = auto por moduleType ('base'→overlay, resto→legacy)
   tamponado: 'none',
+  // ★ Ronda 2A · T3 (B5): holgura horizontal por HOJA de puerta (mm), configurable. Predeterminado 3 mm (práctica del
+  //   taller del dueño; antes 2,5 fijo = HARDWARE.DOOR_GAP_W, que ya no gobierna el ancho de hoja).
+  doorGap: 3,
   hasCountertop: false,   // ★ Ronda 2A · T1 (A3): nace apagada en todos los tipos (antes true)
   handleType: 'standard',
   // ── ADITIVO 2026-07-19 (tendencias 2026 + BOM completo). Defaults neutros:
@@ -145,6 +148,14 @@ const DEFAULTS = {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+// ★ Ronda 2A · T3 (B5) — holgura horizontal por hoja de puerta: ajuste configurable (cfg.doorGap), predeterminado 3 mm.
+//   Valor no numérico o negativo ⇒ 3 mm. No altera HARDWARE.DOOR_GAP_W (2,5, referencia histórica del manual).
+const DOOR_GAP_DEFAULT = 3
+function resolveDoorGap(cfg) {
+  const v = Number(cfg && cfg.doorGap)
+  return (cfg && cfg.doorGap !== undefined && cfg.doorGap !== null && cfg.doorGap !== '' && Number.isFinite(v) && v >= 0) ? v : DOOR_GAP_DEFAULT
+}
 
 // ★ Ronda 2A · T2 (A4) — CANTO DEL FONDO DE 6 mm SEGÚN MONTAJE (regla del dueño).
 //   El fondo lleva tapacanto SOLO cuando va SOBREPUESTO en los laterales (backStyle 'nailed': clavado sobre
@@ -1433,7 +1444,7 @@ function generateFurniture(params) {
       const liftOffset = nicheH > 0 ? nicheH + T : 0
       const liftH = H - BH3 - liftOffset - HARDWARE.DOOR_GAP_H
       const liftY = BH3 + liftOffset + liftH / 2 + HARDWARE.DOOR_GAP_H / 2
-      const leafW = (W / nLeaves) - HARDWARE.DOOR_GAP_W
+      const leafW = (W / nLeaves) - resolveDoorGap(cfg)
       for (let i = 0; i < nLeaves; i++) {
         const xPos = (W / nLeaves) / 2 + i * (W / nLeaves)
         pieces.push(makePiece(
@@ -1479,7 +1490,7 @@ function generateFurniture(params) {
         : null
       if (doorH > 150) {
         const n = Math.min(4, Math.max(1, numDoors || 1))
-        const leafW = (W / n) - HARDWARE.DOOR_GAP_W
+        const leafW = (W / n) - resolveDoorGap(cfg)
         const doorY = aereoLeafH !== null
           ? (BH3 + totalDrawerH + nicheOffset - puxadorOverhang + aereoLeafH/2)
           : (BH3 + plinthReveal + doorLift + nicheOffset + doorH/2 - (plinthReveal > 0 ? HARDWARE.DOOR_GAP_H/2 : 0))
