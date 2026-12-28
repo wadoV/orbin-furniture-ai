@@ -44,9 +44,9 @@ function resolvePlate(sheetSize) {
 
 // ★ Ronda 2A · T7 (B1) — PLACA POR TALLER. Presets de tamaño comercial (largo × corto, mm).
 //   [Suponiendo] medidas nominales de mercado; el taller con otra placa usa 'custom'.
-//   'br' = el default histórico de la SSOT (2750×1840) ⇒ sin preset todo sigue igual.
+//   'br' = nominal corriente del mercado brasileño 2750×1850 (Ajuste D5, 2026-12-28). OJO: ya NO coincide con el default SSOT 2750×1840 (que rige sin preset).
 const PLATE_PRESETS = {
-  br: { width: 2750, height: 1840, label: 'Brasil 2750×1840' },
+  br: { width: 2750, height: 1850, label: 'Brasil 2750×1850' },
   us: { width: 2440, height: 1220, label: 'EE.UU. 4×8 ft (2440×1220)' },
   ve: { width: 2440, height: 1830, label: 'Venezuela 2440×1830' },
   cl: { width: 2440, height: 1520, label: 'Chile 2440×1520' },

@@ -130,7 +130,7 @@ describe('Módulo sin recorte: no muestra ningún aviso de recorte', () => {
   })
 
   it('sin travesaño no hay recorte ni aviso', () => {
-    const d = generateProject({ ...CASO_CEU, hasCountertop: false, topTieRails: false })
+    const d = generateProject({ ...CASO_CEU, moduleType: 'standard', hasCountertop: false, topTieRails: false })   // ★ D3: la base ya cierra siempre con travessas; sin travesaño = módulo independiente
     assert.equal(clamps(d).length, 0)
   })
 

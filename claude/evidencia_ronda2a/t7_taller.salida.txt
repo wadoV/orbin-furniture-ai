@@ -1,6 +1,6 @@
 — PLACA (mueble 1200×2100×580, 3 repisas)
 {} → placa 2750×1840 default | placas usadas 3 | avisos fuera de placa 0
-{"platePreset":"br"} → placa 2750×1840 workshop | placas usadas 3 | avisos fuera de placa 0
+{"platePreset":"br"} → placa 2750×1850 workshop | placas usadas 3 | avisos fuera de placa 0
 {"platePreset":"us"} → placa 2440×1220 workshop | placas usadas 4 | avisos fuera de placa 0
 {"platePreset":"ve"} → placa 2440×1830 workshop | placas usadas 3 | avisos fuera de placa 0
 {"platePreset":"cl"} → placa 2440×1520 workshop | placas usadas 4 | avisos fuera de placa 0

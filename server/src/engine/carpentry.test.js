@@ -154,7 +154,7 @@ describe('PDF 12/10 — caso 1: módulo de horno 800×900×520', () => {
     assert.equal(fake.z, 520 - T + T / 2 + 0)   // CD + T/2, con CD = D − T
     // la repisa sostiene el horno: nicho libre = ovenNicheHeight sobre su cara superior
     // ★ 2026-10-12: el nicho se mide desde la cara INFERIOR de la estructura superior (travesaño 70 / techo T)
-    assert.equal(shelf.y + T / 2, (r.params.hasCountertop ? 900 - 70 : 900 - T) - C.OVEN_NICHE_HEIGHT)
+    assert.equal(shelf.y + T / 2, (900 - 70) - C.OVEN_NICHE_HEIGHT)   // ★ Ajuste D3 2026-12-28: la base cierra SIEMPRE con travessas de 70 (con o sin bancada)
   })
   it('sin bisagras en el BOM (puerta fija) y con escuadras de fijación', () => {
     const types = (r.design.bom || r.design.hardware || []).map(b => b.type)

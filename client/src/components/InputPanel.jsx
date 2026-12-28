@@ -1178,7 +1178,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 <SELECT label={t('plate_preset')} name="platePreset" value={params.platePreset ?? 'material'} onChange={setParam}
                   options={[
                     { value: 'material', label: t('plate_material') },
-                    { value: 'br', label: 'Brasil 2750×1840' },
+                    { value: 'br', label: 'Brasil 2750×1850' },
                     { value: 'us', label: 'EE.UU. / US 2440×1220' },
                     { value: 've', label: 'Venezuela 2440×1830' },
                     { value: 'cl', label: 'Chile 2440×1520' },

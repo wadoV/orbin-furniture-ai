@@ -1,0 +1,4 @@
+sin bancada    material 35.09 | herrajes 33.9 | bancada 0 | mano obra 42.11 | subtotal 111.1 | overhead 13.33 | costBase 124.43 | FINAL 191.43
+con bancada    material 35.09 | herrajes 33.9 | bancada 20.88 | mano obra 42.11 | subtotal 131.98 | overhead 15.84 | costBase 147.82 | FINAL 227.42
+diferencia de precio final = 35.99 | exacta sin redondeos = 20,88×1,12/0,65 = 35.9778 (→ 35.98 )
+finales sin redondear: 191.43077 227.41538 → dif sin redondear final = 35.98462
