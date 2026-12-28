@@ -9,6 +9,7 @@
  * PROTECTED: Does not touch Viewer3D.jsx or closetEngine.js.
  */
 
+import { formatDate } from '../lib/formatLocale.js'
 import { useState } from 'react'
 import { jsPDF, AcroFormTextField } from 'jspdf'
 import {
@@ -32,8 +33,9 @@ const TITLE_W = 110, BORDER_W = 0.3, THICK_W = 0.6
 const LBL_W = 60, LBL_H = 40
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function fmtDate() {
-  return new Date().toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric' })
+// UX-1 P2 · B: la fecha sigue al idioma ELEGIDO en la app (antes: 'pt-BR' fijo).
+function fmtDate(lang) {
+  return formatDate(new Date(), lang)
 }
 
 function getModuleDims(mod) {
@@ -251,7 +253,7 @@ function drawExecutivePage(doc, mod, { L, lang, company, companySettings, index 
   doc.setFontSize(7.5)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(30, 30, 30)
-  doc.text(fmtDate(), ROT_X + 4, y + 14)
+  doc.text(fmtDate(L), ROT_X + 4, y + 14)
   doc.text(scaleText, ROT_X + ROT_W / 2 + 4, y + 14)
   // vertical separator line for date/scale inside rotulación
   doc.setLineWidth(0.176)
@@ -479,7 +481,7 @@ function LockedBtn({ label, tier = 'Pro', reason }) {
               <Crown size={8} /> {tier}
             </span>
           </div>
-          {reason && <p className="text-[10px] text-muted/50 mt-1">{reason}</p>}
+          {reason && <p className="text-[10px] text-muted mt-1">{reason}</p>}
         </div>
       </div>
     </button>
@@ -540,7 +542,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
       const pieces = extractPieces(modules).map(p => ({
         name: p.name, w: p.w, h: p.h, t: p.t
       }))
-      if(!pieces.length){setError('No pieces'); return}
+      if(!pieces.length){setError(t('export_err_no_pieces')); return}
       setNestingResult(nestPieces(pieces).stats)
     }catch(e){setError(e.message)}
   }
@@ -549,7 +551,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
     if(genPlan) return
     setGenPlan(true); setError(null)
     try { await generatePlanoPDF({ modules, captureWireframe, user, lang, t, companySettings }) }
-    catch(e) { console.error("PLANO ERROR:", e); setError('PLANO ERROR: ' + e.message) }
+    catch(e) { console.error("PLANO ERROR:", e); setError(t('export_err_plan').replace('{msg}', e.message)) }
     finally { setGenPlan(false) }
   }
 
@@ -611,7 +613,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
         empresa:    company.empresa || '',
         setor:      company.setor || '',
         desenhista: company.desenhista || '',
-        data:       company.data || new Date().toLocaleDateString(),
+        data:       company.data || formatDate(new Date(), lang),
       }
       const addEditableCajetin = () => {
         const page = pdf.getNumberOfPages()
@@ -646,7 +648,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
       for (const sheet of cutSheets) await addSVG(sheet, false, false)
       pdf.save(`orbin-plano-${mode}-${Date.now()}.pdf`)
       trackEvent(EVENTS.FILE_EXPORTED, { format: 'plano-pro-' + mode })
-    } catch (err) { console.error('PLANO PRO ERROR:', err); setError('PLANO ERROR: ' + err.message) }
+    } catch (err) { console.error('PLANO PRO ERROR:', err); setError(t('export_err_plan').replace('{msg}', err.message)) }
     finally { setGenPlan(false) }
   }
 
@@ -654,7 +656,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
     if(genEtiquetas) return
     setGenEtiquetas(true); setError(null)
     try { generateEtiquetasPDF({ modules, user, lang, t }) }
-    catch(e) { console.error("ETIQUETAS ERROR:", e); setError('ETIQUETAS ERROR: ' + e.message) }
+    catch(e) { console.error("ETIQUETAS ERROR:", e); setError(t('export_err_labels').replace('{msg}', e.message)) }
     finally { setGenEtiquetas(false) }
   }
 
@@ -752,8 +754,8 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
     <div className="bg-zinc-900/60 backdrop-blur-lg border-r border-zinc-800/50 rounded-2xl p-4 space-y-4 shadow-xl">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3 className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 flex items-center gap-2">
-          <Download size={16} className="text-zinc-500 animate-pulse" />
+        <h3 className="text-[10px] tracking-widest uppercase font-semibold text-muted flex items-center gap-2">
+          <Download size={16} className="text-muted animate-pulse" />
           {t('export_panel_title') || 'Exportação Industrial'}
         </h3>
         <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-primary/10 text-primary rounded-full border border-primary/20">PRO CAD</span>
@@ -783,15 +785,15 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
       <div className="border-t border-zinc-800/30 pt-3">
         <button
           onClick={() => setShowCompanyForm(v => !v)}
-          className="w-full flex items-center justify-between text-left text-[10px] tracking-widest uppercase font-semibold text-zinc-500 hover:text-white transition-colors"
+          className="w-full flex items-center justify-between text-left text-[10px] tracking-widest uppercase font-semibold text-muted hover:text-white transition-colors"
         >
           <span>{t('exp_company_section') || '📋 Datos de Emisión'}</span>
-          <span className="text-zinc-600">{showCompanyForm ? '▲' : '▼'}</span>
+          <span className="text-muted">{showCompanyForm ? '▲' : '▼'}</span>
         </button>
         {showCompanyForm && (
           <div className="mt-3 space-y-3 p-4 border border-zinc-800/40 rounded-lg bg-zinc-950/20">
             <div className="space-y-1">
-              <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{t('hdr_company_name') || 'Nombre de Empresa'}</label>
+              <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('hdr_company_name') || 'Nombre de Empresa'}</label>
               <input
                 type="text"
                 value={companySettings?.name || ''}
@@ -802,7 +804,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{t('hdr_phone') || 'Teléfono'}</label>
+                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('hdr_phone') || 'Teléfono'}</label>
                 <input
                   type="text"
                   value={companySettings?.phone || ''}
@@ -812,7 +814,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{t('hdr_address') || 'Dirección'}</label>
+                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('hdr_address') || 'Dirección'}</label>
                 <input
                   type="text"
                   value={companySettings?.address || ''}
@@ -824,7 +826,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{isPT?'Desenhista':isES?'Diseñador':'Designer'}</label>
+                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{isPT?'Desenhista':isES?'Diseñador':'Designer'}</label>
                 <input
                   type="text"
                   value={companySettings?.desenhista || ''}
@@ -834,7 +836,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{isPT?'Setor':'Sector'}</label>
+                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('exp_sector')}</label>
                 <input
                   type="text"
                   value={companySettings?.setor || ''}
@@ -845,7 +847,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-[9px] uppercase font-bold text-zinc-500 tracking-wider block">{t('material') || 'Material'}</label>
+              <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('material') || 'Material'}</label>
               <input
                 type="text"
                 value={companySettings?.material || ''}
@@ -861,7 +863,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                 onChange={handleCheckboxChange}
                 className="rounded border-zinc-800 bg-zinc-950/40 text-[#F5A623] focus:ring-0"
               />
-              <span className="text-[10px] text-zinc-500 uppercase tracking-wider">{t('hdr_save_default') || 'Guardar como predeterminado'}</span>
+              <span className="text-[10px] text-muted uppercase tracking-wider">{t('hdr_save_default') || 'Guardar como predeterminado'}</span>
             </label>
           </div>
         )}
@@ -884,7 +886,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                 </div>
                 <p className="text-[11px] text-white/50 mt-1">{isES?'Hoja A4 horizontal con carátula técnica y vista wireframe':isPT?'Folha A4 paisagem com cabeçalho técnico e vista wireframe':'A4 landscape with title block and wireframe view'}</p>
                 <div className="flex gap-2 mt-1.5">
-                  {['A4 Horizontal','Wireframe','Carátula'].map(tag=>(
+                  {['A4 Horizontal','Wireframe',t('exp_tag_titleblock')].map(tag=>(
                     <span key={tag} className="text-[8px] font-bold text-primary/60 uppercase tracking-widest bg-primary/6 border border-primary/15 px-1.5 py-0.5 rounded">{tag}</span>
                   ))}
                 </div>
@@ -905,10 +907,10 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-black text-sm text-white group-hover:text-primary transition-colors">{isPT?'Plano de Montagem':'Plano de Montaje'}</span>
+                  <span className="font-black text-sm text-white group-hover:text-primary transition-colors">{t('exp_assembly_plan')}</span>
                   <span className="text-[9px] font-bold text-primary/80 uppercase tracking-widest bg-primary/10 px-1.5 py-0.5 rounded shrink-0">.PDF</span>
                 </div>
-                <p className="text-[11px] text-white/50 mt-1">{isPT?'3 vistas (alçado, planta, isométrico) + lista de cortes':'3 vistas (alzado, planta, isométrico) + lista de cortes'}{modules.length>1?(isPT?' · 1 folha por módulo':' · 1 hoja por módulo'):''}</p>
+                <p className="text-[11px] text-white/50 mt-1">{t('exp_assembly_plan_desc')}{modules.length>1?t('exp_one_sheet_per_module'):''}</p>
               </div>
             </div>
           </button>
@@ -916,7 +918,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
             <button onClick={() => handlePlanoPro('conjunto')} disabled={genPlan}
               className="w-full text-left p-3 rounded-xl border border-white/10 bg-surface-3/40 hover:border-primary/40 transition-all disabled:opacity-60 flex items-center gap-3">
               <Box size={16} className="text-primary shrink-0"/>
-              <span className="text-[12px] font-bold text-white">{isPT?'Vista de Conjunto (todos os móveis)':'Vista de Conjunto (todos los muebles)'}</span>
+              <span className="text-[12px] font-bold text-white">{t('exp_overview')}</span>
               <span className="ml-auto text-[9px] font-bold text-primary/80 uppercase bg-primary/10 px-1.5 py-0.5 rounded">.PDF</span>
             </button>
           )}
@@ -1010,7 +1012,7 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
 
       {/* ── 5. CNC + NESTING — Enterprise ─────────────────────────────────── */}
       <div className="space-y-2">
-        <p className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 px-1">
+        <p className="text-[10px] tracking-widest uppercase font-semibold text-muted px-1">
           {isES?'Fabricación Avanzada':isPT?'Fabricação Avançada':'Advanced Manufacturing'}
         </p>
         <div className="grid grid-cols-2 gap-2">
@@ -1038,20 +1040,20 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
 
       {nestingResult && (
         <div className="bg-surface-3/50 border border-white/5 rounded-xl p-3 space-y-2">
-          <p className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500">{t('nesting_result')}</p>
+          <p className="text-[10px] tracking-widest uppercase font-semibold text-muted">{t('nesting_result')}</p>
           <div className="grid grid-cols-2 gap-2 text-center">
             <div className="bg-surface-2/40 rounded-lg p-2 border border-white/5">
               <p className="text-xl font-extrabold text-white tabular-nums">{nestingResult.sheetCount}</p>
-              <p className="text-[9px] text-white/40 uppercase font-semibold mt-0.5">{t('sheets_used')}</p>
+              <p className="text-[9px] text-white/60 uppercase font-semibold mt-0.5">{t('sheets_used')}</p>
             </div>
             <div className="bg-surface-2/40 rounded-lg p-2 border border-white/5">
               <p className={"text-xl font-extrabold tabular-nums "+(parseFloat(nestingResult.utilization)>=70?'text-emerald-400':'text-amber-400')}>
                 {nestingResult.utilization}%
               </p>
-              <p className="text-[9px] text-white/40 uppercase font-semibold mt-0.5">{t('utilization')}</p>
+              <p className="text-[9px] text-white/60 uppercase font-semibold mt-0.5">{t('utilization')}</p>
             </div>
           </div>
-          <div className="flex justify-between text-[10px] text-white/40 px-1">
+          <div className="flex justify-between text-[10px] text-white/60 px-1">
             <span>{nestingResult.totalPieces} pcs</span>
             <span>{nestingResult.wastePercent}% {isES?'desperdício':isPT?'desperdício':'waste'}</span>
           </div>

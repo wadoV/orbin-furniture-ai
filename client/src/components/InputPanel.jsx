@@ -1,6 +1,6 @@
 import { useState, useEffect, useId, useCallback, useRef } from 'react'
 import { Sliders, MessageSquare, RotateCcw, Zap, Box, Info, Bot, Lock, Crown } from 'lucide-react'
-import { usePreferences } from '../context/PreferencesContext.jsx'
+import { usePreferences, mmPerUnit, stepForUnit } from '../context/PreferencesContext.jsx'
 import { useUser } from '../context/UserContext.jsx'
 import { MATERIALS_DB } from '../data/materials.js'
 import { trackEvent, EVENTS } from '../lib/analytics.js'
@@ -8,12 +8,15 @@ import { AEREO_MOUNT, DIMENSION_WARNINGS_BLOCK } from '../engine/domainConstants
 import { getDimensionWarnings, WARNING_CODES } from '../engine/dimensionWarnings.js'
 import { DEFAULTS, hydrateForm, markDirty } from '../lib/formState.js'
 import { api } from '../api/client.js'
+import DisabledReason from './DisabledReason.jsx'
+import { shelfHintText, shelfLockedChange } from '../lib/shelfHint.js'
 
 // ─── FIELD ────────────────────────────────────────────────────────────────────
 // Flexible numeric input: allows clearing and re-typing without state locking.
 // Uses a local string state; syncs to model only on blur or valid entry.
 
 const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step = 1, suffix = '', disabled = false, describedBy = undefined }) => {
+  const { t } = usePreferences()
   const id = useId()
   const hintId = useId()
   const isFocused = useRef(false)
@@ -60,14 +63,13 @@ const FIELD = ({ label, name, value, onChange, type = 'number', min, max, step =
       if (isNaN(num)) {
         // Restore last valid value from parent — pero ahora avisando.
         setDraft(String(value ?? ''))
-        showNotice(`Valor inválido — se restauró ${value ?? '0'}${suffix}`)
+        showNotice(t('fld_invalid').replace('{value}', `${value ?? '0'}${suffix}`))
       } else {
         const clamped = Math.max(min ?? -Infinity, Math.min(max ?? Infinity, num))
         setDraft(String(clamped))
         onChange(name, clamped)
         if (clamped !== num) {
-          const limit = clamped === (min ?? -Infinity) ? `mínimo ${min}${suffix}` : `máximo ${max}${suffix}`
-          showNotice(`Ajustado al ${limit}`)
+          showNotice(t(clamped === (min ?? -Infinity) ? 'fld_adjusted_min' : 'fld_adjusted_max').replace('{limit}', `${clamped === (min ?? -Infinity) ? min : max}${suffix}`))
         } else {
           setNotice(null)
         }
@@ -167,7 +169,7 @@ const DrawerLayoutButtons = ({ value, onChange, t }) => {
   ]
   return (
     <div>
-      <p className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-2">{t('drawer_layout')}</p>
+      <p className="text-[10px] tracking-widest uppercase font-semibold text-muted mb-2">{t('drawer_layout')}</p>
       <div className="flex gap-2">
         {options.map(opt => (
           <button
@@ -197,7 +199,7 @@ const PedestalSideButtons = ({ value, onChange, t }) => {
   ]
   return (
     <div>
-      <p className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-2">{t('pedestal_side', 'Lado del gavetero')}</p>
+      <p className="text-[10px] tracking-widest uppercase font-semibold text-muted mb-2">{t('pedestal_side', 'Lado del gavetero')}</p>
       <div className="flex gap-2" role="group" aria-label={t('pedestal_side', 'Lado del gavetero')}>
         {options.map(opt => (
           <button
@@ -227,7 +229,7 @@ const DRAWER_PRESETS = [
 
 const DrawerPresets = ({ onChange, t }) => (
   <div>
-    <p className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-2">{t('drawer_presets') || 'Presets de Gavetas'}</p>
+    <p className="text-[10px] tracking-widest uppercase font-semibold text-muted mb-2">{t('drawer_presets') || 'Presets de Gavetas'}</p>
     <div className="grid grid-cols-4 gap-1.5">
       {DRAWER_PRESETS.map(preset => (
         <button
@@ -373,7 +375,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
   }
 
   // Unit conversion: display value → internal mm value
-  const m = unit === 'cm' ? 10 : 1
+  const m = mmPerUnit(unit)
   const setDimParam = useCallback((k, v) => {
     const num = parseFloat(v)
     if (isNaN(num)) return
@@ -500,7 +502,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
 
           {/* ── Typology & Material ────────────────────────────────────────── */}
           <fieldset className="space-y-4">
-            <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4 flex items-center gap-2">
+            <legend className="text-[10px] tracking-widest uppercase font-semibold text-muted mb-4 flex items-center gap-2">
                <Box size={12} /> {t('module_type')} & {t('material_thickness')}
             </legend>
             <div className="grid grid-cols-2 gap-4">
@@ -543,7 +545,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   <label className="label flex justify-between">
                     {t('material_thickness')}
                     <span className="text-yellow-400/70 text-[8px] font-black uppercase tracking-tighter flex items-center gap-0.5">
-                      <Lock size={8} /> Free
+                      <Lock size={8} /> {t('plan_free_badge')}
                     </span>
                   </label>
                   <div className="relative">
@@ -667,7 +669,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   onChange={setDimParam}
                   min={convert(AEREO_MOUNT.MIN)}
                   max={convert(AEREO_MOUNT.MAX)}
-                  step={unit === 'cm' ? 0.1 : 1}
+                  step={stepForUnit(unit)}
                   suffix={unit}
                 />
                 <div className="p-3 bg-sky-500/5 rounded-xl border border-sky-500/20 flex gap-3">
@@ -704,7 +706,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                       onChange={setDimParam}
                       min={convert(300)}
                       max={convert(Math.max(300, params.width - 600))}
-                      step={unit === 'cm' ? 0.1 : 1}
+                      step={stepForUnit(unit)}
                       suffix={unit}
                     />
                     <div className="p-3 bg-sky-500/5 rounded-xl border border-sky-500/20 flex gap-3">
@@ -729,7 +731,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
           {/* Acabamiento y Base (tamponado / mueble independiente) */}
           {!isPanel && (<>
           <fieldset className="space-y-4">
-            <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('finishing_base') || 'Acabamiento y base'}</legend>
+            <legend className="text-[10px] tracking-widest uppercase font-semibold text-muted mb-4">{t('finishing_base') || 'Acabamiento y base'}</legend>
             {/* La plantilla base_regrueso fija zócalo retranqueado y no usa
                 tamponado/patas: se ocultan esos controles para no prometer algo
                 que el motor no consume en esta topología. */}
@@ -768,7 +770,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             {/* ★ 2026-10-17 — Espesor de cinta: el despiece descuenta este valor por cada lado canteado. */}
             <div>
               <FIELD label={t('edge_band_thickness') || 'Espesor de la cinta de canto (mm)'} name="edgeBandThickness" value={params.edgeBandThickness ?? 0.5} onChange={setParam} min={0.1} max={5} step={0.1} suffix="mm" />
-              <p className="text-[9px] text-zinc-500 mt-1 leading-tight">
+              <p className="text-[9px] text-muted mt-1 leading-tight">
                 {t('edge_band_hint') || 'El corte se descuenta este espesor por cada lado con cinta. Comunes: 0,45 · 0,5 · 1 · 2 · 3.'}
               </p>
             </div>
@@ -781,7 +783,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               que el motor no consume en esta topología. */}
           {!isRegrueso && (<>
           <fieldset className="space-y-4">
-            <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('extras_2026', 'Extras')}</legend>
+            <legend className="text-[10px] tracking-widest uppercase font-semibold text-muted mb-4">{t('extras_2026', 'Extras')}</legend>
             <TOGGLE label={t('has_led', 'Iluminación LED')} name="hasLed" value={!!params.hasLed} onChange={setParam} />
             {params.moduleType === 'standard' && (
               <TOGGLE label={t('has_hanging_rod', 'Cabideiro (barra de colgar)')} name="hasHangingRod" value={!!params.hasHangingRod} onChange={setParam} />
@@ -903,7 +905,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
 
           {/* ── Dimensions ────────────────────────────────────────────────── */}
           <fieldset className="space-y-4">
-            <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('external_dimensions')}</legend>
+            <legend className="text-[10px] tracking-widest uppercase font-semibold text-muted mb-4">{t('external_dimensions')}</legend>
             {/* ★ UX FIX 2026-07-23: sin este aviso, editar dimensiones con un módulo
                 seleccionado pero en modo "Creando nuevo" no modificaba el mueble y no
                 había feedback (parecía roto). Aditivo: NO cambia la lógica de estado. */}
@@ -915,8 +917,8 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             {isPanel ? (
               <>
                 <div className="grid grid-cols-2 gap-3 [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
-                  <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
-                  <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
+                  <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={stepForUnit(unit)} suffix={unit} />
+                  <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setPanelDim} min={convert(50)} max={convert(6000)} step={stepForUnit(unit)} suffix={unit} />
                 </div>
                 <TOGGLE
                   label={t('panel_square', 'Cuadrado (W = H)')}
@@ -938,9 +940,9 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               </>
             ) : (
               <div className="grid grid-cols-3 gap-3 [&_.label]:min-h-[2.1rem] [&_.label]:flex [&_.label]:items-end">
-              <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setDimParam} min={convert(300)} max={convert(3000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
-              <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setDimParam} min={convert(300)} max={convert(2800)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
-              <FIELD label={t('depth')}  name="depth"  value={convert(params.depth)}  onChange={setDimParam} min={convert(150)} max={convert(1000)} step={unit === 'cm' ? 0.1 : 1} suffix={unit} />
+              <FIELD label={t('width')}  name="width"  value={convert(params.width)}  onChange={setDimParam} min={convert(300)} max={convert(3000)} step={stepForUnit(unit)} suffix={unit} />
+              <FIELD label={t('height')} name="height" value={convert(params.height)} onChange={setDimParam} min={convert(300)} max={convert(2800)} step={stepForUnit(unit)} suffix={unit} />
+              <FIELD label={t('depth')}  name="depth"  value={convert(params.depth)}  onChange={setDimParam} min={convert(150)} max={convert(1000)} step={stepForUnit(unit)} suffix={unit} />
             </div>
             )}
             {!isPanel && params.width < params.thickness * 2 + 50 && (
@@ -963,12 +965,14 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
           {/* ── Interior & Dividers ───────────────────────────────────────── */}
           {!isPanel && !isRegrueso && (<>
           <fieldset className="space-y-4">
-            <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('interior')}</legend>
+            <legend className="text-[10px] tracking-widest uppercase font-semibold text-muted mb-4">{t('interior')}</legend>
             <div className="grid grid-cols-2 gap-4">
               {/* ★ F1 2026-07-19: en desk se OCULTAN estantes/divisores (sin sentido en
                   esa topología) — renderizado condicional, el estado no se toca. */}
-              {!isDesk && <FIELD label={t('fixed_shelves')} name="numShelves"  value={shelfBlock ? 0 : params.numShelves}  onChange={setParam} type="number" min={0} max={10}
-                  disabled={!!shelfBlock} describedBy={shelfBlock ? 'shelf-blocked-hint' : undefined} />}
+              {!isDesk && <FIELD label={t('fixed_shelves')} name="numShelves"  value={shelfBlock ? 0 : params.numShelves}
+                  onChange={shelfBlock ? ((n, v) => { const z = shelfLockedChange(v); if (z !== null) setParam(n, z) }) : setParam}
+                  type="number" min={0} max={shelfBlock ? 0 : 10}
+                  describedBy={shelfBlock ? 'shelf-blocked-hint' : undefined} />}
               {!isDesk && <FIELD label={t('num_dividers')}  name="numDividers" value={params.numDividers} onChange={setParam} type="number" min={0} max={10} />}
               {!deskNoPedestal && <FIELD label={t('drawers')}        name="numDrawers"  value={params.numDrawers}  onChange={setParam} type="number" min={0} max={10} />}
             </div>
@@ -976,7 +980,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             {shelfBlock && (
               <p id="shelf-blocked-hint" role="status" aria-live="polite" data-testid="shelf-blocked-hint"
                 className="px-3 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-[11px] leading-snug text-amber-300">
-                ⚠ {t('shelf_blocked_drawers_full').replace('{n}', String(shelfBlock.drawers))}
+                ⚠ {shelfHintText(t, params.moduleType, shelfBlock.drawers)}
               </p>
             )}
 
@@ -996,7 +1000,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   value={convert(params.drawerHeight)}
                   onChange={setDimParam}
                   min={convert(100)} max={convert(450)}
-                  step={unit === 'cm' ? 0.1 : 1}
+                  step={stepForUnit(unit)}
                   suffix={unit}
                 />
                 <DrawerLayoutButtons
@@ -1008,8 +1012,8 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
 
                 <div className="space-y-4 pt-4 border-t border-white/5">
                   <div className="flex items-center justify-between group/row">
-                    <label className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 flex items-center gap-2">
-                      <Bot size={12} className="text-zinc-500" />
+                    <label className="text-[10px] tracking-widest uppercase font-semibold text-muted flex items-center gap-2">
+                      <Bot size={12} className="text-muted" />
                       {t('divide_drawers')}
                     </label>
                     <button
@@ -1049,7 +1053,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
 
           {/* ── Doors & Baseboard ─────────────────────────────────────────── */}
           <fieldset className="space-y-4">
-            <legend className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 mb-4">{t('doors_and_baseboard')}</legend>
+            <legend className="text-[10px] tracking-widest uppercase font-semibold text-muted mb-4">{t('doors_and_baseboard')}</legend>
             {/* ★ F1 2026-07-19: puertas ocultas en desk (topología sin puertas) */}
             {!isDesk && !isRegrueso && <TOGGLE label={t('with_doors')} name="hasDoors" value={params.hasDoors} onChange={setParam} />}
             {params.hasDoors && !isDesk && (
@@ -1064,7 +1068,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 ) : (
                   <>
                 <SELECT
-                  label="Tipo de puerta"
+                  label={t('door_type_label')}
                   name="doorType"
                   value={params.doorType || 'hinged'}
                   onChange={setParam}
@@ -1079,7 +1083,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 {params.doorType === 'sliding' && (
                   <div className="space-y-3 pl-3 border-l-2 border-primary/30">
                     <FIELD 
-                      label="Hojas de correr"
+                      label={t('sliding_leaves')}
                       name="slidingDoorSheets"
                       value={params.slidingDoorSheets || 2}
                       onChange={setParam}
@@ -1088,14 +1092,14 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                       max={4}
                     />
                     <TOGGLE
-                      label="Puxador Cava 45° (CNC)"
+                      label={t('handle_cava45')}
                       name="puxadorCava45"
                       value={params.puxadorCava45 || false}
                       onChange={setParam}
                     />
                     {params.puxadorCava45 && (
                       <FIELD
-                        label="Altura Traviesa Respaldo"
+                        label={t('back_rail_height')}
                         name="alturaTraviesaCava"
                         value={params.alturaTraviesaCava || 50}
                         onChange={setParam}
@@ -1140,7 +1144,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                       value={convert(params.baseboardHeight)}
                       onChange={setDimParam}
                       min={convert(50)} max={convert(200)}
-                      step={unit === 'cm' ? 0.1 : 1}
+                      step={stepForUnit(unit)}
                       suffix={unit}
                     />
                   </div>
@@ -1178,7 +1182,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
             }}
             className={`px-4 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${
               editMode
-                ? 'bg-primary text-black border-primary shadow-[0_0_10px_rgba(245,166,35,0.3)]'
+                ? 'bg-primary/15 text-primary border-primary/60'
                 : 'bg-surface-4 text-muted border-white/10 hover:border-primary/30 hover:text-white'
             }`}
           >
@@ -1220,9 +1224,15 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
         </button>
       </div>
       {/* ★ 2026-12-21: motivo visible cuando generar está bloqueado por conexión */}
-      {disabledReason && (
-        <p data-testid="generate-disabled-reason" className="mt-2 text-[11px] font-bold text-danger text-center" role="status">{disabledReason}</p>
-      )}
+      {disabledReason
+        ? <DisabledReason tone="danger" testId="generate-disabled-reason">{disabledReason}</DisabledReason>
+        : editMode
+          ? <DisabledReason testId="generate-disabled-reason-edit">{t('gen_reason_edit')}</DisabledReason>
+          : (mode === 'nl' && !nlText.trim())
+            ? <DisabledReason testId="generate-disabled-reason-nl">{t('gen_reason_nl_empty')}</DisabledReason>
+            : blocksByWarnings
+              ? <DisabledReason testId="generate-disabled-reason-warn">{t('gen_reason_warnings')}</DisabledReason>
+              : null}
     </div>
   )
 }

@@ -35,3 +35,16 @@ export function suggestCategory(moduleType) {
     default:      return '' // sin sugerencia → el usuario elige
   }
 }
+
+/**
+ * Código de tipo de módulo → clave del catálogo, las MISMAS que usa el selector «Tipo de Módulo» del formulario
+ * (InputPanel). Un código sin clave se muestra tal cual (no se inventa un nombre).
+ */
+export const MODULE_TYPE_KEYS = Object.freeze({
+  standard: 'standard',
+  base: 'base',
+  aereo: 'aereo',
+  desk: 'desk',
+  panel: 'module_panel',
+  base_regrueso: 'module_base_regrueso',
+})

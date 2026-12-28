@@ -15,26 +15,20 @@ import { useState, useEffect, useRef } from 'react'
 import { getLatestPriceUpdateDate } from '../engine/PricingEngine.js'
 import { ChevronDown, ChevronUp, DollarSign, Package, Wrench, Layers } from 'lucide-react'
 import { trackEvent, EVENTS } from '../lib/analytics.js'
+import { usePreferences } from '../context/PreferencesContext.jsx'
+import { formatMoney, formatNumber } from '../lib/formatLocale.js'
 
 // ─── FORMATEADOR ─────────────────────────────────────────────────
 const CURRENCY_SYMBOLS = { USD: '$', BRL: 'R$', CLP: '$' }
 const CURRENCY_LOCALES = { USD: 'en-US', BRL: 'pt-BR', CLP: 'es-CL' }
 
-function formatPrice(value, currency = 'USD', decimals = 0) {
-  try {
-    return new Intl.NumberFormat(CURRENCY_LOCALES[currency] || 'en-US', {
-      style:    'currency',
-      currency: currency,
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-    }).format(value)
-  } catch {
-    return `${CURRENCY_SYMBOLS[currency] || '$'}${Math.round(value).toLocaleString()}`
-  }
+function formatPrice(value, currency = 'USD', decimals = 0, lang = 'PT') {
+  // UX-1 P2 · B: el locale sale del IDIOMA ELEGIDO en la app (no de la moneda ni del SO).
+  return formatMoney(value, lang, { currency, decimals })
 }
 
 // ─── FILA DE DETALLE ─────────────────────────────────────────────
-function DetailRow({ label, value, currency, sub = false, highlight = false }) {
+function DetailRow({ label, value, currency, lang, sub = false, highlight = false }) {
   // ★ 2026-12-27 (Tarea 6 · B): sin animación (mostraba montos intermedios falsos) y en CENTAVOS, para
   //   que el desglose cuadre a la vista: componentes = costo base; costo base + margen = total.
   return (
@@ -45,7 +39,7 @@ function DetailRow({ label, value, currency, sub = false, highlight = false }) {
     >
       <span>{label}</span>
       <span className={sub ? 'tabular-nums' : 'tabular-nums font-medium'}>
-        {formatPrice(value, currency, 2)}
+        {formatPrice(value, currency, 2, lang)}
       </span>
     </div>
   )
@@ -66,9 +60,10 @@ function HardwareChip({ icon, label, qty, unit }) {
 // ─── COMPONENTE PRINCIPAL ─────────────────────────────────────────
 // ★ 2026-12-27 (Tarea 6 · B): NO calcula. Recibe `totals` (lib/designTotals.js) calculado UNA vez en App.
 //   `totals === null` ⇒ la tabla de precios aún no se resolvió ⇒ «calculando…», nunca un número provisorio.
-export default function PricingDisplay({ modules = [], totals = null, currency = 'USD' }) {
+export default function PricingDisplay({ modules = [], totals = null, currency = 'USD', defaultExpanded = false }) {
+  const { t, lang } = usePreferences()
   const quote = totals ? totals.quote : null
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(defaultExpanded)   // defaultExpanded: solo para renderizar el desglose en tests (SSR)
   const [flash,    setFlash]    = useState(false)
   const [updateDate, setUpdateDate] = useState(() => getLatestPriceUpdateDate())
   const prevPriceRef            = useRef(null)
@@ -129,13 +124,13 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
 
         {/* Total único (sin animación: nunca un número intermedio) */}
         <span data-testid="design-total" className="text-xs font-mono text-amber-500 font-bold leading-none tabular-nums">
-          {quote ? formatPrice(quote.finalPrice, currency) : 'calculando…'}
+          {quote ? formatPrice(quote.finalPrice, currency, 0, lang) : t('pd_calculating')}
         </span>
 
         {/* Módulos Count Badge — mismo contador que el árbol y el Resumo */}
         <span className="text-[8px] bg-primary/10 text-primary border border-primary/20 px-1.5 py-0.5 rounded font-black uppercase tracking-wider scale-90 shrink-0">
-          {totals ? totals.moduleCount : modules.length} {(totals ? totals.moduleCount : modules.length) !== 1 ? 'móds' : 'mód'}
-          {totals ? ` · ${totals.pieceCount} pç` : ''}
+          {totals ? totals.moduleCount : modules.length} {(totals ? totals.moduleCount : modules.length) !== 1 ? t('pd_mods') : t('pd_mod')}
+          {totals ? ` · ${totals.pieceCount} ${t('pd_pieces_short')}` : ''}
         </span>
 
         {/* Toggle expand */}
@@ -145,20 +140,20 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
       {/* ── Desglose expandible en formato Dropdown absoluto ───────────────────────────── */}
       {expanded && quote && (
         <div
-          className="absolute right-0 top-full mt-2 w-64 bg-zinc-950/95 backdrop-blur-md border border-zinc-800 rounded-xl shadow-2xl p-3 space-y-2 text-white z-[200] animate-in zoom-in-95 duration-200"
+          className="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-zinc-950/95 backdrop-blur-md border border-zinc-800 rounded-xl shadow-2xl p-3 space-y-2 text-white z-[200] animate-in zoom-in-95 duration-200"
         >
           {/* Materiales */}
           <div>
             <div className="flex items-center gap-1.5 text-[10px] text-muted uppercase tracking-widest mb-1">
               <Layers size={10} />
-              Materiales — {quote.totalMaterialM2} m²
+              {t('pd_materials')} — {formatNumber(quote.totalMaterialM2, lang, { maximumFractionDigits: 2 })} m²
             </div>
             {quote.materials.map(m => (
               <DetailRow
                 key={m.id}
-                label={`${m.name} (${m.m2}m²)`}
+                label={`${m.name} (${formatNumber(m.m2, lang, { maximumFractionDigits: 2 })}m²)`}
                 value={m.cost}
-                currency={currency}
+                currency={currency} lang={lang}
                 sub
               />
             ))}
@@ -168,46 +163,46 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
           <div>
             <div className="flex items-center gap-1.5 text-[10px] text-muted uppercase tracking-widest mb-1">
               <Wrench size={10} />
-              Herrajes
+              {t('pd_hardware')}
             </div>
             <div className="flex flex-wrap gap-1 mb-1">
               <HardwareChip
-                label="Bisagras"
+                label={t('pd_hinges')}
                 qty={quote.hardware.hinges.qty}
-                unit="un"
+                unit={t('pd_un')}
               />
               <HardwareChip
-                label="Correderas"
+                label={t('pd_slides')}
                 qty={quote.hardware.drawerSlides.qty}
-                unit="par"
+                unit={t('pd_par')}
               />
               <HardwareChip
-                label="Manijas"
+                label={t('pd_handles')}
                 qty={quote.hardware.handles.qty}
-                unit="un"
+                unit={t('pd_un')}
               />
             </div>
             <DetailRow
-              label="Total herrajes"
+              label={t('pd_hardware_total')}
               value={quote.hardware.total}
-              currency={currency}
+              currency={currency} lang={lang}
               sub
             />
           </div>
 
           {/* Mano de obra */}
           <DetailRow
-            label="Mano de obra"
+            label={t('pd_labor')}
             value={quote.labor}
-            currency={currency}
+            currency={currency} lang={lang}
             sub
           />
 
           {/* Overhead */}
           <DetailRow
-            label="Overhead (12%)"
+            label={t('pd_overhead')}
             value={quote.overhead}
-            currency={currency}
+            currency={currency} lang={lang}
             sub
           />
 
@@ -215,11 +210,11 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
           <div className="border-t border-white/8" />
 
           {/* Subtotal y margen */}
-          <DetailRow label="Costo base"        value={quote.costBase}     currency={currency} />
+          <DetailRow label={t('pd_base_cost')} value={quote.costBase} currency={currency} lang={lang} />
           <DetailRow
-            label={`Margen (${Math.round(quote.marginRate * 100)}%)`}
+            label={`${t('pd_margin')} (${Math.round(quote.marginRate * 100)}%)`}
             value={quote.marginAmount}
-            currency={currency}
+            currency={currency} lang={lang}
             sub
           />
 
@@ -227,9 +222,9 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
           <div
             className="flex justify-between items-center pt-1 border-t border-[#F5A623]/20 mt-1"
           >
-            <span className="text-sm font-bold text-white">PRECIO VENTA</span>
+            <span className="text-sm font-bold text-white">{t('pd_sale_price')}</span>
             <span className="text-base font-mono text-amber-500 font-bold tabular-nums">
-              {formatPrice(quote.finalPrice, currency, 2)}
+              {formatPrice(quote.finalPrice, currency, 2, lang)}
             </span>
           </div>
 
@@ -237,14 +232,14 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
           {quote.hardware.countertop.m2 > 0 && (
             <div className="flex items-center gap-1.5 text-[10px] text-muted mt-1">
               <Package size={10} />
-              Encimera incluida: {quote.hardware.countertop.m2} m²
+              {t('pd_countertop_incl')}: {formatNumber(quote.hardware.countertop.m2, lang, { maximumFractionDigits: 2 })} m²
             </div>
           )}
 
           {/* Badge de precios actualizados */}
           {updateDate && (
-            <div className="text-[9px] text-zinc-500 text-center pt-2 border-t border-zinc-800/55 mt-2 select-none">
-              Preços atualizados: {updateDate}
+            <div className="text-[9px] text-muted text-center pt-2 border-t border-zinc-800/55 mt-2 select-none">
+              {t('pd_prices_updated')}: {updateDate}
             </div>
           )}
         </div>

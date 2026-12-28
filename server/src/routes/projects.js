@@ -10,6 +10,7 @@
  */
 
 const express     = require('express')
+const { defaultProjectName } = require('../utils/defaultProjectName')
 const router      = express.Router()
 const { requireAuth } = require('../middleware/auth')
 
@@ -69,7 +70,7 @@ router.use(requireAuth)
 
 router.post('/save', async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  const { design, label } = req.body || {}
+  const { design, label, lang } = req.body || {}
   if (!design || !design.id) {
     return res.status(400).json({ success: false, error: 'El campo "design" con "id" es obligatorio.' })
   }
@@ -86,7 +87,7 @@ router.post('/save', async (req, res) => {
   const record = {
     id:         design.id || `PRJ-${Date.now()}`,
     owner_id:   userId,
-    label:      label || `Proyecto Modular ${new Date().toLocaleDateString()}`,
+    label:      label || defaultProjectName(lang, req.headers?.['accept-language']),
     modules,
     created_at: new Date().toISOString(),
   }

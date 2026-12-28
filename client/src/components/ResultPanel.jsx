@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react'
 import { FileText, Download, Save, Trash2, Box, Wrench, DollarSign, Layers, Package, X, Copy, ShieldCheck, Lock } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
+import { formatMoney, formatThickness } from '../lib/formatLocale.js'
+import { localizePieceName } from '../engine/pieceNames.js'
 import { api } from '../api/client.js'
 import CutListTable from './CutListTable.jsx'
 import ValidationReport from './ValidationReport.jsx'
@@ -56,11 +58,11 @@ function SaveViableButton({ design, t }) {
           <select
             value={category}
             onChange={e => setCategory(e.target.value)}
-            className="flex-1 bg-transparent text-white text-[11px] font-bold outline-none cursor-pointer"
+            className="flex-1 bg-transparent text-white text-[11px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-primary rounded cursor-pointer"
           >
             <option value="" className="bg-[#151518]">{t('gallery_uncategorized') || 'Sin clasificar'}</option>
             {GALLERY_CATEGORIES.map(c => (
-              <option key={c.value} value={c.value} className="bg-[#151518]">{c.label}</option>
+              <option key={c.value} value={c.value} className="bg-[#151518]">{t('cat_' + c.value)}</option>
             ))}
           </select>
         </label>
@@ -74,7 +76,7 @@ function SaveViableButton({ design, t }) {
         className={`w-full h-14 flex items-center justify-center gap-3 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] border transition-all
           ${viable
             ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/25 hover:border-emerald-400/70 shadow-xl shadow-emerald-500/10 hover:shadow-emerald-500/25 active:scale-[0.98]'
-            : 'bg-surface-3/30 text-muted/50 border-white/5 cursor-not-allowed'}`}
+            : 'bg-surface-3/30 text-muted border-white/5 cursor-not-allowed'}`}
       >
         {saving
           ? <span className="w-5 h-5 border-3 border-emerald-300/30 border-t-emerald-300 rounded-full animate-spin" aria-hidden="true" />
@@ -86,7 +88,7 @@ function SaveViableButton({ design, t }) {
       </button>
 
       {!viable && blockedMsg && (
-        <p className="text-[10px] text-muted/70 font-medium text-center leading-snug px-2">{blockedMsg}</p>
+        <p className="text-[10px] text-muted font-medium text-center leading-snug px-2">{blockedMsg}</p>
       )}
 
       {status && (
@@ -137,11 +139,12 @@ function HardwareBOM({ hardware, t }) {
 
 // ─── Cost Estimation Panel ──────────────────────────────────────────────────
 function CostEstimationPanel({ design, t }) {
+  const { lang } = usePreferences()
   const materialId = design?.configuration?.materialId || 'mdf_18'
   const cost = calculateCostEstimation(design, materialId)
   if (!cost) return <p className="text-muted text-sm text-center py-8">{t('no_cost_data') || 'No cost data available'}</p>
 
-  const fmt = (v) => `$${v.toFixed(2)}`
+  const fmt = (v) => formatMoney(v, lang)
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -355,7 +358,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                 </div>
                 <div>
                   <p className="text-[10px] font-black text-muted uppercase tracking-widest leading-none mb-1">{t('validation_unavailable') || 'Validation unavailable'}</p>
-                  <p className="text-[10px] text-muted/60 font-medium">{t('validation_unavailable_desc') || 'No structural validation data for this design.'}</p>
+                  <p className="text-[10px] text-muted font-medium">{t('validation_unavailable_desc') || 'No structural validation data for this design.'}</p>
                 </div>
               </div>
             )
@@ -410,9 +413,9 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                             p.type === 'lateral' ? 'bg-primary' :
                             p.type === 'drawer_front' ? 'bg-[#00BFFF]' :
                             p.type === 'standard_door' ? 'bg-[#FFA500]' :
-                            'bg-muted/30'
+                            'bg-subtle/30'
                           }`} />
-                          <span className={`text-[11px] font-black tracking-tight uppercase transition-colors ${isSelected ? 'text-primary' : 'text-white group-hover:text-primary'}`}>{p.name}</span>
+                          <span className={`text-[11px] font-black tracking-tight uppercase transition-colors ${isSelected ? 'text-primary' : 'text-white group-hover:text-primary'}`}>{localizePieceName(p.name, lang)}</span>
                           {exceedsMdf && (
                             <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
                               {plateOverflowLabel(plateIssue)}
@@ -423,13 +426,13 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                       <td className="py-3.5 text-center text-[11px] font-black text-white/60">{p.quantity}</td>
                       <td className={`py-3.5 text-right text-[11px] font-mono font-bold tracking-tighter ${exceedsMdf ? 'text-amber-400 font-black' : 'text-white'}`}>{convert(p.width)}</td>
                       <td className={`py-3.5 text-right text-[11px] font-mono font-bold tracking-tighter ${exceedsMdf ? 'text-amber-400 font-black' : 'text-white'}`}>{convert(p.height)}</td>
-                      <td className="py-3.5 text-right pr-2 text-[10px] font-black text-muted">{p.thickness != null ? `${p.thickness}mm` : '—'}</td>
+                      <td className="py-3.5 text-right pr-2 text-[10px] font-black text-muted">{formatThickness(p.thickness, unit, lang)}</td>
 
                       <td className="py-3.5 pr-3 rounded-r-2xl">
                         <button
                           onClick={e => { e.stopPropagation(); onDeletePiece && onDeletePiece(design.id, p.id) }}
                           className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-muted hover:text-error hover:bg-error/10 transition-all"
-                          title="Eliminar pieza (Ctrl+Z para deshacer)"
+                          title={t('cl_delete_piece')}
                         >
                           <X size={11} />
                         </button>
@@ -471,7 +474,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
           <div data-testid="resumo-design-total" className="p-4 bg-surface-3/40 rounded-2xl border border-amber-500/30 flex items-center justify-between">
             <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">{t('design_total_quote') || 'Total do design (cotação)'}</span>
             <span className="text-sm font-mono font-black text-white tabular-nums">
-              {designTotals ? `$${designTotals.total.toFixed(2)} · ${designTotals.moduleCount} mód · ${designTotals.pieceCount} pç` : 'calculando…'}
+              {designTotals ? `${formatMoney(designTotals.total, lang)} · ${designTotals.moduleCount} ${t('pd_mod')} · ${designTotals.pieceCount} ${t('pd_pieces_short')}` : t('pd_calculating')}
             </span>
           </div>
           <CostEstimationPanel design={design} t={t} />

@@ -203,7 +203,7 @@ export default function LandingPage() {
             </a>
           </div>
 
-          <div className="pt-12 flex items-center justify-center gap-2 text-sm text-white/40 font-medium">
+          <div className="pt-12 flex items-center justify-center gap-2 text-sm text-white/60 font-medium">
             <Users size={16} />
             <span>{t('social_proof', L)}</span>
           </div>
@@ -393,7 +393,7 @@ export default function LandingPage() {
                         : <X size={18} className="text-white/20 shrink-0" />
                       }
                       <span className={`text-sm font-medium ${
-                        f.ok ? 'text-white/90' : 'text-white/25 line-through'
+                        f.ok ? 'text-white/90' : 'text-white/60 line-through'
                       }`}>
                         {l(f.label)}
                       </span>

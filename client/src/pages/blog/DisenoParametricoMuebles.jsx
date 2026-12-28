@@ -42,7 +42,7 @@ export default function DisenoParametricoMuebles() {
           <p className="text-base text-muted leading-relaxed">
             El diseno parametrico transforma la manera en que los carpinteros crean muebles. En lugar de dibujar cada pieza manualmente, defines las reglas — y el software genera todo automaticamente.
           </p>
-          <div className="flex items-center gap-4 text-[11px] text-muted/60">
+          <div className="flex items-center gap-4 text-[11px] text-muted">
             <span>Orbin Technologies</span><span>•</span><span>Mayo 2026</span><span>•</span><span>7 min lectura</span>
           </div>
         </header>

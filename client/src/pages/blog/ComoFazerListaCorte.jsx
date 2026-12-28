@@ -44,7 +44,7 @@ export default function ComoFazerListaCorte() {
           <p className="text-base text-muted leading-relaxed">
             Aprenda a gerar listas de corte MDF precisas, evitar desperdicio de chapa e usar software automatico para calcular todas as pecas do seu movel em segundos.
           </p>
-          <div className="flex items-center gap-4 text-[11px] text-muted/60">
+          <div className="flex items-center gap-4 text-[11px] text-muted">
             <span>Orbin Technologies</span>
             <span>•</span>
             <span>Maio 2026</span>

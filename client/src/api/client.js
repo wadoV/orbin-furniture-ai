@@ -96,12 +96,12 @@ export const api = {
   chatParse:      (text)     => request('POST', '/chat/parse', { text }),
 
   // Projects (persistence)
-  saveProject(design, label) {
+  saveProject(design, label, lang) {
     // ★ FIX 2026-10-10: antes un módulo suelto se enviaba como { design: { design: mod } }
     //   → el server no veía `design.id` y respondía 400 (todo guardado desde el chat se
     //   perdía en silencio). El server ya acepta ambas formas: { id, modules:[…] } o un
     //   módulo con `id` (lo envuelve en [design]). Se envía tal cual.
-    return request('POST', '/projects/save', { design, label });
+    return request('POST', '/projects/save', { design, label, lang });
   },
   listProjects:   ()         => request('GET',  '/projects'),
 

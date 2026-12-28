@@ -76,7 +76,7 @@ class ErrorBoundary extends Component {
       return (
         <div className="min-h-screen bg-[#0D0D0D] flex items-center justify-center p-6 text-center">
           <div className="max-w-md space-y-6 card border-danger/20">
-            <div className="w-16 h-16 bg-danger/10 text-danger rounded-full flex items-center justify-center mx-auto">
+            <div className="w-16 h-16 bg-danger/10 text-danger-fg rounded-full flex items-center justify-center mx-auto">
               <Box size={32} />
             </div>
             <div className="space-y-2">
@@ -150,7 +150,7 @@ function sanitizeModulesPositions(mods) {
 }
 
 export default function App() {
-  const { t, lang, clipboardModule } = usePreferences()
+  const { t, lang, clipboardModule, fmtDateTime, fmtDate } = usePreferences()
   const { isFree, canAddModule, canUseChat, planConfig, refreshPlan, user } = useUser()
   const [planAlert, setPlanAlert] = useState(null)   // { message, description }
   // RECOVERY [2026-06-26]: feedback post-checkout (Stripe/Mercado Pago redirige a
@@ -559,7 +559,7 @@ export default function App() {
       }
 
       if (analysisResult.obstacles && analysisResult.obstacles.length > 0) {
-        setTimeout(() => alert(`AI Notó los siguientes obstáculos:\n\n- ${analysisResult.obstacles.join('\n- ')}`), 500)
+        setTimeout(() => alert(`${t('app_ai_obstacles')}\n\n- ${analysisResult.obstacles.join('\n- ')}`), 500)
       }
     } catch (err) {
       alert(err.message || 'Error aplicando diseño de IA Vision')
@@ -947,19 +947,19 @@ export default function App() {
     const project = buildProjectPayload()
     if (!project.modules.length) return
     if (project.modules.some(m => m?._cutListStale)) {
-      flashPaste('error', 'Despiece recalculándose — esperá un segundo y volvé a guardar.')
+      flashPaste('error', t('app_cutlist_recalc_save'))
       return
     }
     setSavingProject(true)
     try {
-      const label = `${project.modules.length} módulo(s) — ${new Date().toLocaleString()}`
-      const r = await api.saveProject(project, label)
+      const label = t('project_label_modules').replace('{n}', project.modules.length).replace('{date}', fmtDateTime(new Date()))
+      const r = await api.saveProject(project, label, lang)
       setHasUnsavedChanges(false)
       flashPaste('ok', r?.local?.file
-        ? `Guardado en disco local: ${r.local.file}`
-        : `Guardado (${r?.storage || 'servidor'})`)
+        ? t('app_saved_local').replace('{file}', r.local.file)
+        : t('app_saved_storage').replace('{storage}', r?.storage || t('app_storage_server')))
     } catch (err) {
-      flashPaste('error', err?.message || 'No se pudo guardar el proyecto.')
+      flashPaste('error', err?.message || t('app_save_failed'))
     } finally {
       setSavingProject(false)
     }
@@ -1006,12 +1006,12 @@ export default function App() {
   //   Pasa por saveHistory → Ctrl+Z vuelve al diseño anterior.
   const handleLoadWorkshopTemplate = (templateId) => {
     const mods = buildWorkshopModules(templateId)
-    if (!mods?.length) { flashPaste('error', 'Plantilla no disponible para el visor.'); return }
+    if (!mods?.length) { flashPaste('error', t('app_template_unavailable')); return }
     saveHistory(mods, 'Plantilla de taller')
     setSelectedModuleId(mods[Math.floor(mods.length / 2)].id)
     setGalleryOpen(false)
     const n = mods.reduce((acc, m) => acc + (m.pieces || []).reduce((k, p) => k + (p.quantity || 0), 0), 0)
-    flashPaste('ok', `Plantilla de taller cargada · ${mods.length} módulos · ${n} piezas (despiece del taller)`)
+    flashPaste('ok', t('app_workshop_template_loaded').replace('{m}', mods.length).replace('{n}', n))
   }
 
   const flashPaste = (type, msg) => {
@@ -1095,7 +1095,7 @@ export default function App() {
   const handleShareRoom = () => {
     if (roomId) {
       navigator.clipboard.writeText(window.location.href)
-      alert('Enlace de la sala copiado al portapapeles!')
+      alert(t('app_room_link_copied'))
     } else {
       const newRoom = 'orbin-' + Math.random().toString(36).substr(2, 6)
       const url = new URL(window.location.href)
@@ -1138,6 +1138,69 @@ export default function App() {
       </ErrorBoundary>
     )
   }
+
+  // ★ UX-1 micro-fixes R2 · Punto 1: contenido de la pestaña activa, definido UNA vez. Se coloca en el aside según la
+  //   pestaña: Projetos al FINAL (tras resultados), el resto donde siempre (tras el selector de pestañas).
+  const tabPanel = (
+    <div id={'panel-' + activeTab}>
+                {activeTab === 'params' && (
+                  <>
+                    {/* ★ FIX [presets-silenciosos] 2026-07-19: con el server caído, el clic en un
+                        preset moría en un banner renderizado DEBAJO del formulario (fuera de
+                        pantalla) → "los presets no funcionan". Aviso visible ARRIBA, aditivo. */}
+                    <ConnectionBanner connection={connection} className="mb-4" />
+                    <InputPanel
+                      onGenerate={(p) => handleGenerate(p, { fromForm: !!(p && p.params) })}
+                      formState={formState}
+                      loading={loading}
+                      disabledReason={serverOnline ? null : t('conn_generate_blocked', 'Generar deshabilitado: API sin conexión')}
+                      currentConfig={currentResult && currentResult.configuration}
+                      formSeed={formSeed}
+                      moduleId={selectedModuleId ?? null}
+                      onUpdateConfig={(newConfig) => handleUpdateModule(selectedModuleId, newConfig)}
+                    />
+                    {error && (
+                      <div id="generate-error" className="mt-4 bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 text-sm text-danger-fg" role="alert">
+                        {error}
+                      </div>
+                    )}
+                  </>
+                )}
+                {activeTab === 'chat' && (
+                  <ChatPanel
+                    messages={chatMessages}
+                    onSendMessage={handleSendMessage}
+                    loading={chatLoading}
+                    aiStatus={aiStatus}
+                    connection={connection}
+                    lastPrompt={lastPrompt}
+                    currentDesign={currentResult}
+                    planLocked={!canUseChat}
+                    pendingValidation={!!volatileOverlay}
+                    pendingReplace={proposalReplacesDesign(volatileOverlay)}
+                    onConfirmModule={confirmVolatileModule}
+                    onUndoModule={discardVolatileModule}
+                  />
+                )}
+                {activeTab === 'vision' && <ImageToParametricPanel onApplyDesign={handleGenerateFromVision} onPlanLimit={setPlanAlert} />}
+                {activeTab === 'projects' && (
+                  <ProjectsPanel
+                    modules={modules}
+                    onLoadDesign={(data) => {
+                      if (data.modules) setModules(data.modules)
+                      else if (data.design) setModules([data.design])
+                      // ★ Tarea 6 · C: la base sobre la que se confirma es ESTE diseño, ya (no tras el efecto).
+                      modulesRef.current = data.modules || (data.design ? [data.design] : modulesRef.current)
+                      // ★ 2026-12-27 (Tarea 5b · B4): abrir un proyecto es carga EXPLÍCITA → el formulario
+                      //   toma los valores del proyecto (último módulo con configuración).
+                      const loadedMods = data.modules || (data.design ? [data.design] : [])
+                      const lastCfg = [...loadedMods].reverse().find(m => m && m.configuration)
+                      if (lastCfg) setFormSeed({ config: lastCfg.configuration, token: 'load:' + (lastCfg.id || '') + ':' + Date.now(), explicit: true })
+                    }}
+                  />
+                )}
+    </div>
+  )
 
   return (
     <ErrorBoundary>
@@ -1245,19 +1308,20 @@ export default function App() {
             1366 px reporta ~1093 px CSS → la app caía al modo alternante "Ver 3D / Panel".
             Desde lg: alto acotado bajo el Header (3.75rem), sin scroll global, y cada
             columna con scroll interno propio. */}
-        <main className="max-w-screen-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6 pb-24 lg:py-4 lg:pb-4 lg:h-[calc(100vh-3.75rem)] lg:overflow-hidden lg:flex lg:flex-col">
+        <main className="max-w-screen-2xl desktop:max-w-none mx-auto px-3 sm:px-4 py-4 sm:py-6 pb-24 tablet:py-4 tablet:pb-4 tablet:h-[calc(100dvh-var(--hdr-h,3.75rem))] tablet:overflow-hidden tablet:flex tablet:flex-col">
           {/* Mobile view toggle */}
-          <div className="lg:hidden flex items-center justify-between mb-3">
+          <div className="desktop:hidden flex items-center justify-between mb-3">
             <span className="text-[10px] font-black text-muted uppercase tracking-widest flex items-center gap-2">
-              {mobileView === 'panel' ? <><PanelLeft size={13} className="text-primary" /> Panel</> : <><Eye size={13} className="text-primary" /> Visor 3D</>}
+              {mobileView === 'panel' ? <><PanelLeft size={13} className="text-primary" /> {t('app_panel')}</> : <><Eye size={13} className="text-primary" /> {t('chip_viewer3d')}</>}
             </span>
             <button onClick={() => setMobileView(v => v === 'panel' ? 'viewer' : 'panel')}
-              className="flex items-center gap-2 px-4 py-2 bg-primary/10 border border-primary/25 rounded-xl text-[10px] font-black text-primary uppercase tracking-widest hover:bg-primary/20 transition-all active:scale-95">
-              {mobileView === 'panel' ? <><Eye size={11} /> Ver 3D</> : <><PanelLeft size={11} /> Panel</>}
+              className="btn-secondary flex items-center gap-2 px-4 py-2 min-h-[44px] text-[10px] font-black text-white uppercase tracking-widest active:scale-95">
+              {mobileView === 'panel' ? <><Eye size={11} /> {t('app_see3d')}</> : <><PanelLeft size={11} /> {t('app_panel')}</>}
             </button>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)] gap-4 xl:gap-6 lg:flex-1 lg:min-h-0">
-            <aside className={`space-y-4 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1 pb-4 scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === "viewer" ? "hidden lg:block" : "block"}`}>
+          <div className="grid grid-cols-1 desktop:grid-cols-[400px_minmax(0,1fr)] gap-4 desktop:gap-6 tablet:flex-1 tablet:min-h-0">
+            {/* Panel de trabajo: móvil = vista conmutada · tablet = cajón superpuesto (se conmuta con el botón) · desktop = columna fija ~400 px */}
+            <aside aria-label={t('app_panel_aria')} className={`flex-col gap-4 pb-4 scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent tablet:fixed tablet:left-0 tablet:top-[var(--hdr-h,3.75rem)] tablet:bottom-0 tablet:w-[380px] tablet:max-w-[85vw] tablet:z-40 tablet:bg-[#0D0D0D] tablet:border-r tablet:border-white/10 tablet:px-4 tablet:pt-4 tablet:shadow-2xl tablet:overflow-y-auto desktop:static desktop:w-auto desktop:max-w-none desktop:z-auto desktop:bg-transparent desktop:border-0 desktop:px-0 desktop:pt-0 desktop:shadow-none desktop:h-full desktop:min-h-0 desktop:overscroll-contain desktop:pr-1 ${mobileView === "viewer" ? "hidden desktop:flex" : "flex"}`}>
               <div className="flex items-center justify-between border-b border-white/5 pb-3">
                 <h1 className="text-xl font-black text-white leading-tight">
                   {(t('title') || '').split('—')[0]}<br />
@@ -1268,7 +1332,7 @@ export default function App() {
                   <a href="/register?plan=pro"
                      className="flex items-center gap-1 px-2.5 py-1 bg-primary/10 text-primary border border-primary/20 rounded-full text-[9px] font-black uppercase tracking-widest hover:bg-primary/20 transition-all"
                   >
-                    <Crown size={9} /> Free
+                    <Crown size={9} /> {t('app_plan_free')}
                   </a>
                 )}
                 {!isFree && (
@@ -1282,18 +1346,18 @@ export default function App() {
               <div className="flex items-center justify-between bg-zinc-950/40 p-2 rounded-xl border border-zinc-800/40 gap-2">
                 <button onClick={() => setShowExports(v => !v)}
                   className="flex items-center gap-1 px-3 py-1.5 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all"
-                  title="Abrir/Cerrar Listas y Documentos">
-                  {showExports ? 'Ocultar Listas' : 'Ver Listas'}
+                  title={t('app_toggle_lists')}>
+                  {showExports ? t('lists_hide') : t('lists_show')}
                 </button>
                 <div className="flex items-center gap-1">
                   <button onClick={undo} disabled={history.length === 0}
                     className="flex items-center gap-1 px-3 py-1.5 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all disabled:opacity-20 disabled:pointer-events-none"
-                    title="Deshacer (Ctrl+Z)">
-                    <Undo2 size={12} /> Deshacer
+                    title={t('undo_title')}>
+                    <Undo2 size={12} /> {t('undo')}
                   </button>
                   <button onClick={redo} disabled={redoStack.length === 0}
                     className="p-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/5 rounded-lg transition-all disabled:opacity-20 disabled:pointer-events-none"
-                    title="Rehacer">
+                    title={t('redo')}>
                     <Redo2 size={14} />
                   </button>
                   {clipboardModule && (
@@ -1302,8 +1366,8 @@ export default function App() {
                       saveHistory([...modules, newModule]);
                     }}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all"
-                      title="Pegar">
-                      Pegar
+                      title={t('paste')}>
+                      {t('paste')}
                     </button>
                   )}
                   <button onClick={handleShareRoom}
@@ -1326,64 +1390,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div id={'panel-' + activeTab}>
-                {activeTab === 'params' && (
-                  <>
-                    {/* ★ FIX [presets-silenciosos] 2026-07-19: con el server caído, el clic en un
-                        preset moría en un banner renderizado DEBAJO del formulario (fuera de
-                        pantalla) → "los presets no funcionan". Aviso visible ARRIBA, aditivo. */}
-                    <ConnectionBanner connection={connection} className="mb-4" />
-                    <InputPanel
-                      onGenerate={(p) => handleGenerate(p, { fromForm: !!(p && p.params) })}
-                      formState={formState}
-                      loading={loading}
-                      disabledReason={serverOnline ? null : t('conn_generate_blocked', 'Generar deshabilitado: API sin conexión')}
-                      currentConfig={currentResult && currentResult.configuration}
-                      formSeed={formSeed}
-                      moduleId={selectedModuleId ?? null}
-                      onUpdateConfig={(newConfig) => handleUpdateModule(selectedModuleId, newConfig)}
-                    />
-                    {error && (
-                      <div id="generate-error" className="mt-4 bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 text-sm text-danger" role="alert">
-                        {error}
-                      </div>
-                    )}
-                  </>
-                )}
-                {activeTab === 'chat' && (
-                  <ChatPanel
-                    messages={chatMessages}
-                    onSendMessage={handleSendMessage}
-                    loading={chatLoading}
-                    aiStatus={aiStatus}
-                    connection={connection}
-                    lastPrompt={lastPrompt}
-                    currentDesign={currentResult}
-                    planLocked={!canUseChat}
-                    pendingValidation={!!volatileOverlay}
-                    pendingReplace={proposalReplacesDesign(volatileOverlay)}
-                    onConfirmModule={confirmVolatileModule}
-                    onUndoModule={discardVolatileModule}
-                  />
-                )}
-                {activeTab === 'vision' && <ImageToParametricPanel onApplyDesign={handleGenerateFromVision} onPlanLimit={setPlanAlert} />}
-                {activeTab === 'projects' && (
-                  <ProjectsPanel
-                    modules={modules}
-                    onLoadDesign={(data) => {
-                      if (data.modules) setModules(data.modules)
-                      else if (data.design) setModules([data.design])
-                      // ★ Tarea 6 · C: la base sobre la que se confirma es ESTE diseño, ya (no tras el efecto).
-                      modulesRef.current = data.modules || (data.design ? [data.design] : modulesRef.current)
-                      // ★ 2026-12-27 (Tarea 5b · B4): abrir un proyecto es carga EXPLÍCITA → el formulario
-                      //   toma los valores del proyecto (último módulo con configuración).
-                      const loadedMods = data.modules || (data.design ? [data.design] : [])
-                      const lastCfg = [...loadedMods].reverse().find(m => m && m.configuration)
-                      if (lastCfg) setFormSeed({ config: lastCfg.configuration, token: 'load:' + (lastCfg.id || '') + ':' + Date.now(), explicit: true })
-                    }}
-                  />
-                )}
-              </div>
+              {activeTab !== 'projects' && tabPanel}
               {currentResult && <CarpentryAdvisor design={currentResult} />}
               {modules.length > 0 && showExports && (
                 <ExportPanel
@@ -1412,15 +1419,24 @@ export default function App() {
                 onRevert={handleMemoryRevert}
                 onClearMemory={handleClearMemory}
               />
+              {/* ★ UX-1 micro-fixes R2 · Punto 1: «Projetos Salvos» va DESPUÉS de los resultados en el ORDEN DEL DOM
+                  (no por CSS `order`): así el orden visual, el de tabulación y el del lector de pantalla coinciden y no
+                  depende de que la hoja de estilos servida traiga una utilidad concreta. Mismo componente, sin duplicar. */}
+              {activeTab === 'projects' && tabPanel}
             </aside>
 
-            <div className={`space-y-4 xl:space-y-6 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === 'panel' ? 'hidden lg:block' : 'block'}`}>
+            <div className={`space-y-4 desktop:space-y-6 tablet:h-full tablet:min-h-0 tablet:overflow-y-auto tablet:overscroll-contain scrollbar-thin scrollbar-thumb-surface-3 scrollbar-track-transparent ${mobileView === 'panel' ? 'hidden tablet:block tablet:ml-[380px] desktop:ml-0' : 'block'}`}>
+              {/* ★ UX-1 micro-fix 4 (2026-12-27): en tablet el panel es un cajón `fixed` de 380 px; sin este margen
+                  el visor seguía a ancho completo DEBAJO del cajón y su contenido (estado vacío, píldora, overlays,
+                  canvas 3D) se centraba contra la ventana. Con el cajón abierto el visor cede esos 380 px (el
+                  ResizeObserver del Viewer3D re-encuadra solo); cerrado → ancho completo; desktop → columna del grid. */}
               {/* ★ FIX 2026-10-09 (piloto): era `h-full` dentro de una columna de grid estirada →
                   la tarjeta heredaba el alto de TODA la columna (visor + despiece ≈ 2800 px) y la
                   cámara centraba el mueble fuera de la pantalla. Alto acotado al viewport. */}
               {/* lg+: el visor ocupa TODO el alto de la columna derecha (el despiece queda
                   debajo, con el scroll propio de la columna). Móvil: alto de viewport. */}
-              <div className="relative w-full h-[calc(100vh-7rem)] max-h-[900px] lg:h-full lg:max-h-none min-h-[500px] flex-1 overflow-hidden card p-0 border-primary/10 shadow-2xl shadow-primary/5" style={{ minHeight: 'clamp(500px, 50vw, 600px)' }}>
+              {/* Alto del visor = alto de ventana − header − franja que deja asomar el panel de resultados (sin mínimo fijo de 600 px) */}
+              <div data-testid="viewer-card" className="relative w-full h-[calc(100dvh-7rem)] max-h-[900px] min-h-[420px] tablet:h-[calc(100dvh-var(--hdr-h,3.75rem)-8.5rem)] tablet:max-h-none tablet:min-h-[360px] overflow-hidden card p-0 border-primary/10 shadow-2xl shadow-primary/5">
                 {/* ★ 2026-12-27 (Tarea 3): la propuesta del chat se ve como fantasma, FUERA del diseño. */}
                 {isUnconfirmedProposal(volatileOverlay, modules) && (
                   <div role="status" data-testid="unconfirmed-proposal-badge" className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 text-sky-300 text-[10px] font-black uppercase tracking-widest backdrop-blur-sm">
@@ -1432,7 +1448,7 @@ export default function App() {
                   <Suspense fallback={
                     <div className="flex items-center justify-center h-full min-h-[280px] gap-3 text-muted">
                       <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                      <span className="text-[11px] font-bold uppercase tracking-widest">Cargando 3D...</span>
+                      <span className="text-[11px] font-bold uppercase tracking-widest">{t('app_loading3d')}</span>
                     </div>
                   }>
                   <Viewer3D
@@ -1470,8 +1486,8 @@ export default function App() {
                 ) : (
                   <div className="w-full h-[600px] flex flex-col items-center justify-center gap-4 text-muted bg-surface/50 backdrop-blur-sm border-dashed border-2 border-white/5">
                     <Box size={48} className="opacity-20" />
-                    <p className="font-medium tracking-widest uppercase text-xs">3D Disabled</p>
-                    <button onClick={() => setShow3D(true)} className="btn-primary px-6 py-2 mt-2">Activate Viewer</button>
+                    <p className="font-medium tracking-widest uppercase text-xs">{t('app_3d_disabled')}</p>
+                    <button onClick={() => setShow3D(true)} className="btn-primary px-6 py-2 mt-2">{t('app_activate_viewer')}</button>
                   </div>
                 )}
               </div>
@@ -1516,9 +1532,9 @@ export default function App() {
 
         {showUndoToast && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-surface-3 border border-white/10 px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-4 animate-in slide-in-from-bottom-4 duration-300 z-50">
-            <span className="text-sm text-white">Module deleted</span>
+            <span className="text-sm text-white">{t('app_module_deleted')}</span>
             <button onClick={undo} className="text-primary text-sm font-bold uppercase tracking-widest hover:underline flex items-center gap-1.5">
-              <RotateCcw size={14} /> Undo
+              <RotateCcw size={14} /> {t('undo')}
             </button>
           </div>
         )}
@@ -1527,7 +1543,7 @@ export default function App() {
           <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 border px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-bottom-4 duration-300 z-[360] ${
             pasteToast.type === 'ok' ? 'bg-emerald-500/10 border-emerald-400/30' : 'bg-danger/10 border-danger/30'
           }`}>
-            <span className={`text-sm font-bold ${pasteToast.type === 'ok' ? 'text-emerald-300' : 'text-danger'}`}>{pasteToast.msg}</span>
+            <span className={`text-sm font-bold ${pasteToast.type === 'ok' ? 'text-emerald-300' : 'text-danger-fg'}`}>{pasteToast.msg}</span>
           </div>
         )}
 

@@ -49,7 +49,7 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
   const chatStatus = !connection || connection.api === 'checking'
     ? { label: t('conn_checking', 'Verificando conexión…'), dot: 'bg-zinc-500', text: 'text-zinc-400' }
     : connection.api === 'down'
-      ? { label: t('conn_offline_chat', 'API sin conexión · modo local'), dot: 'bg-danger', text: 'text-danger' }
+      ? { label: t('conn_offline_chat', 'API sin conexión · modo local'), dot: 'bg-danger', text: 'text-danger-fg' }
       : connection.gemini && !connection.gemini.ok
         ? { label: t('conn_gemini_chat', 'Gemini sin conexión · intérprete local'), dot: 'bg-amber-400', text: 'text-amber-400' }
         : { label: t('conn_online_ready', 'Online & Ready'), dot: 'bg-success animate-pulse', text: 'text-success' }
@@ -167,7 +167,7 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
             <Bot size={20} className="text-primary" />
           </div>
           <div>
-            <h3 className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500">{t('design_assistant')}</h3>
+            <h3 className="text-[10px] tracking-widest uppercase font-semibold text-muted">{t('design_assistant')}</h3>
             <div className="flex items-center gap-1.5">
               {/* ★ 2026-12-21: el estado sale del health único — nunca "Online" con la API caída */}
               <span className={`w-1.5 h-1.5 rounded-full ${loading ? 'bg-primary animate-pulse' : chatStatus.dot}`} />
@@ -188,7 +188,7 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
               <Zap size={14} className="group-hover:scale-110 transition-transform" />
             </button>
           )}
-          <div className="p-2 bg-white/5 rounded-lg border border-white/5 text-muted hover:text-primary transition-colors cursor-help" title="Kitchen Expert">
+          <div className="p-2 bg-white/5 rounded-lg border border-white/5 text-muted hover:text-primary transition-colors cursor-help" title={t('chat_kitchen_expert')}>
             <Hammer size={14} />
           </div>
         </div>
@@ -332,7 +332,7 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
           )}
           <input
             type="text"
-            className={`w-full bg-surface-3 text-white text-xs p-5 pr-14 rounded-2xl border border-white/5 focus:outline-none focus:border-primary/50 transition-all placeholder:text-muted/40 placeholder:font-bold ${promptHistory.length > 0 ? 'pl-12' : ''}`}
+            className={`w-full bg-surface-3 text-white text-xs p-5 pr-14 rounded-2xl border border-white/5 focus:outline-none focus:border-primary/50 transition-all placeholder:text-muted placeholder:font-bold ${promptHistory.length > 0 ? 'pl-12' : ''}`}
             placeholder={t('chat_placeholder')}
             value={input}
             onChange={e => setInput(e.target.value)}
@@ -349,12 +349,12 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
         <div className="mt-4 flex items-center justify-center gap-4 opacity-30">
            <div className="flex items-center gap-1.5">
              <Wand2 size={10} className="text-white" />
-             <span className="text-[9px] font-black text-white uppercase tracking-widest">Parametric Logic</span>
+             <span className="text-[9px] font-black text-white uppercase tracking-widest">{t('chat_parametric_logic')}</span>
            </div>
            <div className="w-1 h-1 bg-white/20 rounded-full" />
            <div className="flex items-center gap-1.5">
              <Ruler size={10} className="text-white" />
-             <span className="text-[9px] font-black text-white uppercase tracking-widest">Millimeter Precision</span>
+             <span className="text-[9px] font-black text-white uppercase tracking-widest">{t('chat_mm_precision')}</span>
            </div>
         </div>
       </div>

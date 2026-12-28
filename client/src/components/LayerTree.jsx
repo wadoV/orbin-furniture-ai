@@ -61,12 +61,12 @@ function Row({ node, depth, collapsed, toggle, selectedModuleId, selectedPieceId
         <Icon size={12} className={node.kind === 'project' ? 'text-primary shrink-0' : 'shrink-0 opacity-70'} />
         <span className="truncate text-[11px] font-semibold">{label}</span>
         {isModule && (
-          <span className="ml-auto shrink-0 text-[9px] font-black uppercase tracking-wider text-zinc-500">
+          <span className="ml-auto shrink-0 text-[9px] font-black uppercase tracking-wider text-muted">
             {node.meta.pieceCount} {t('pieces', 'piezas')}
           </span>
         )}
         {isPiece && node.meta.width && node.meta.height && (
-          <span className="ml-auto shrink-0 text-[9px] text-zinc-500 tabular-nums">
+          <span className="ml-auto shrink-0 text-[9px] text-muted tabular-nums">
             {node.meta.width}×{node.meta.height}
           </span>
         )}
@@ -115,11 +115,11 @@ export default function LayerTree({
   return (
     <div className="bg-zinc-900/60 backdrop-blur-lg border border-zinc-800/50 rounded-2xl p-4 shadow-xl">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-[10px] tracking-widest uppercase font-semibold text-zinc-500 flex items-center gap-2">
-          <Box size={14} className="text-zinc-500" />
+        <h3 className="text-[10px] tracking-widest uppercase font-semibold text-muted flex items-center gap-2">
+          <Box size={14} className="text-muted" />
           {t('layer_tree_title') || 'Árbol de capas'}
         </h3>
-        <span className="text-[9px] font-black uppercase tracking-wider text-zinc-500">
+        <span className="text-[9px] font-black uppercase tracking-wider text-muted">
           {root.meta.moduleCount} {t('layer_module', 'capas')} · {root.meta.pieceCount} {t('pieces', 'piezas')}
         </span>
       </div>

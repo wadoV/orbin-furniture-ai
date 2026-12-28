@@ -8,7 +8,7 @@
  * FIX: React 18 StrictMode double-mount handled via initRef guard.
  */
 
-import { useEffect, useRef, useCallback, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useCallback, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
@@ -33,6 +33,11 @@ import { AEREO_MOUNT } from '../engine/domainConstants.js'
 import { normalizeRotation, rotationOffset, moduleWorldBox, buildDimensionPlan, chainLabel } from '../lib/dimensionLayout.js'
 import { buildDimensionOverlay, buildAxesOverlay, disposeOverlay } from '../lib/dimensionOverlay.js'
 import { countertopEligibility, buildCountertopClusters } from '../lib/countertopLayout.js'
+import { pieceCardLift } from '../lib/pieceCardPlacement.js'
+
+// Ancho del visor (px) por debajo del cual el panel de posición no cabe junto al riel de zoom y a la tarjeta de pieza.
+const VIEWER_NARROW_PX = 440
+import { emptyStatePadX, emptyStateShiftY } from '../lib/emptyStateLayout.js'
 
 // Captura técnica (plano gris CAD): esconde y restaura las texturas PBR (bumpMap)
 // para que las vistas del plano queden en gris plano, sin veta de madera. [2026-07]
@@ -156,7 +161,7 @@ export default function Viewer3D({
   onNewProject  = () => {},  // () => void — reinicia el proyecto con confirmación
   onSaveProject = () => {},  // () => void — abre modal de guardado en Galería
 }) {
-  const { t, lang } = usePreferences()
+  const { t, lang, unit, fmtDateTime } = usePreferences()
   const mountRef = useRef(null)
   const resizeRef = useRef(null)
 
@@ -187,6 +192,40 @@ export default function Viewer3D({
   const [orbitMode,   setOrbitMode]   = useState(false)
   const [openDrawers, setOpenDrawers] = useState(new Set())
   const [hoveredInfo, setHoveredInfo] = useState(null)
+  // ★ UX-1 micro-fix 2 (2026-12-27): la tarjeta de pieza se mantiene ENTERA dentro del área segura.
+  //   Si el visor se extiende bajo el borde de la ventana (ventanas bajas), se sube lo justo.
+  //   Solo presentación: no cambia contenido ni comportamiento de la tarjeta.
+  const viewerRootRef = useRef(null)
+  const pieceCardRef = useRef(null)
+  const [cardLift, setCardLift] = useState(0)
+  // ★ UX-1 Bloque E (2026-12-28): panel de posición vs riel de zoom. En un visor ancho el panel va a la
+  //   IZQUIERDA del riel; en uno estrecho (cajón de tablet abierto ≈ 354 px) ya no cabe junto a la tarjeta de
+  //   pieza, así que el riel pasa a horizontal y se apila ENCIMA del panel (misma columna derecha, sin solape).
+  const [narrowViewer, setNarrowViewer] = useState(false)
+  useEffect(() => {
+    const el = viewerRootRef.current
+    if (!el) return undefined
+    const measure = () => setNarrowViewer(el.getBoundingClientRect().width < VIEWER_NARROW_PX)
+    measure()
+    window.addEventListener('resize', measure)
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    if (ro) ro.observe(el)
+    return () => { window.removeEventListener('resize', measure); if (ro) ro.disconnect() }
+  }, [])
+  useEffect(() => {
+    if (!hoveredInfo) { setCardLift(0); return undefined }
+    const measure = () => {
+      const root = viewerRootRef.current, card = pieceCardRef.current
+      if (!root || !card) return
+      const rr = root.getBoundingClientRect()
+      const top = rr.top + card.offsetTop
+      setCardLift(pieceCardLift({ cardTop: top, cardBottom: top + card.offsetHeight, rootTop: rr.top, viewportH: window.innerHeight }))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+    return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true) }
+  }, [hoveredInfo])
 
   // Box selection
   const [isDragging,   setIsDragging]   = useState(false)
@@ -2403,7 +2442,7 @@ export default function Viewer3D({
     const renderer = rendererRef.current, scene = sceneRef.current, grp = groupRef.current
     if (!renderer || !scene || !grp || !items.length) return null
     const sideIds = mode === 'side' ? [items.reduce((a, b) => (b.box.xMax > a.box.xMax ? b : a)).id] : null
-    const ov = buildDimensionOverlay({ items, scale: SCALE, tolMm: 5, mode, sideIds })
+    const ov = buildDimensionOverlay({ items, scale: SCALE, tolMm: 5, mode, sideIds , unit })
     scene.add(ov)
     ov.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(grp).union(new THREE.Box3().setFromObject(ov))
@@ -2464,36 +2503,36 @@ export default function Viewer3D({
       let projectId = ''
       try { projectId = localStorage.getItem('orbin-project-id') || '' } catch (_) {}
       g.textBaseline = 'middle'
-      g.fillStyle = '#F5A623'; g.font = font(800, 54); g.fillText('ORBIN AI · FICHA TÉCNICA DE TALLER', 60, HEAD / 2)
+      g.fillStyle = '#F5A623'; g.font = font(800, 54); g.fillText(t('ficha_title'), 60, HEAD / 2)
       g.fillStyle = '#BDBDBD'; g.font = font(500, 34); g.textAlign = 'right'
-      g.fillText(`${projectId ? projectId + ' · ' : ''}${new Date().toLocaleString()}`, W - 60, HEAD / 2)
+      g.fillText(`${projectId ? projectId + ' · ' : ''}${fmtDateTime(new Date())}`, W - 60, HEAD / 2)
       g.textAlign = 'left'
       const panel = (img, x, title) => {
         g.strokeStyle = '#2A2A2A'; g.lineWidth = 3; g.strokeRect(x, HEAD, PW, PH + 70)
         g.fillStyle = '#E5E5E5'; g.font = font(800, 32); g.fillText(title, x + 24, HEAD + 36)
         g.drawImage(img, x, HEAD + 70)
       }
-      panel(front, 60, 'ALZADO FRONTAL')
-      panel(side, 60 + PW + GAP, 'PERFIL LATERAL (vista desde la derecha)')
+      panel(front, 60, t('ficha_front'))
+      panel(side, 60 + PW + GAP, t('ficha_side'))
       // Pie técnico: cotas netas
       const plan = buildDimensionPlan(items, { tolMm: 5 })
       const ctClusters = buildCountertopClusters(items.filter(i => countertopEligibility(i.module, i.box.rotation).ok))
       const lines = [
-        'Módulos: ' + items.map((it, i) => {
+        t('ficha_modules') + ': ' + items.map((it, i) => {
           const c = it.module.configuration
-          return `M${i + 1} ${c.width}×${c.height}×${c.depth}${it.box.rotation ? ` (giro ${it.box.rotation}°)` : ''}`
+          return `M${i + 1} ${c.width}×${c.height}×${c.depth}${it.box.rotation ? ` (${t('ficha_rotation')} ${it.box.rotation}°)` : ''}`
         }).join('  ·  '),
-        plan.chains.length ? 'Corridas: ' + plan.chains.map(chainLabel).join('  ·  ') : 'Corridas: —',
+        plan.chains.length ? t('ficha_runs') + ': ' + plan.chains.map(chainLabel).join('  ·  ') : t('ficha_runs') + ': —',
         ctClusters.length
-          ? 'Tampos: ' + ctClusters.map(cl => `${cl.width} × ${Math.round(cl.zMax - cl.zMin) + 20} × 30 mm a ${Math.round(cl.topY)} mm`).join('  ·  ')
-          : 'Tampos: —',
-        'Medidas en mm · proyección ortogonal · verificar en obra antes de cortar.',
+          ? t('ficha_tops') + ': ' + ctClusters.map(cl => `${cl.width} × ${Math.round(cl.zMax - cl.zMin) + 20} × 30 mm ${t('ficha_at')} ${Math.round(cl.topY)} mm`).join('  ·  ')
+          : t('ficha_tops') + ': —',
+        t('ficha_note'),
       ]
       const y0 = HEAD + PH + 70 + 50
-      lines.forEach((t, i) => {
+      lines.forEach((ln, i) => {
         g.fillStyle = i === lines.length - 1 ? '#8A8A8A' : '#E5E5E5'
         g.font = font(i === lines.length - 1 ? 500 : 600, 32)
-        g.fillText(t, 60, y0 + i * 52, W - 120)
+        g.fillText(ln, 60, y0 + i * 52, W - 120)
       })
       const blob = await new Promise(res => sheet.toBlob(res, 'image/png'))
       if (!blob) return
@@ -2523,7 +2562,7 @@ export default function Viewer3D({
       setIsExportingSheet(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modules, hiddenModules, isExportingSheet])
+  }, [modules, hiddenModules, isExportingSheet, fmtDateTime, t])
 
   // ─── ★ 2026-10-10 — OVERLAYS: cotas CAD + ejes ─────────────────────────────
   //   Corre DESPUÉS del armado de geometría (mismo ciclo, efecto declarado después).
@@ -2538,7 +2577,7 @@ export default function Viewer3D({
     const { items, selectedBox, selectedInfo } = collectOverlayItems()
     setTransformInfo(selectedInfo)
     if (showDims && items.length) {
-      const g = buildDimensionOverlay({ items, scale: SCALE, tolMm: 5, mode: viewMode })
+      const g = buildDimensionOverlay({ items, scale: SCALE, tolMm: 5, mode: viewMode , unit })
       g.visible = !isDragMoving
       scene.add(g); dimsGroupRef.current = g
     }
@@ -2550,7 +2589,7 @@ export default function Viewer3D({
       g.visible = !isDragMoving
       scene.add(g); axesGroupRef.current = g
     }
-  }, [modules, hiddenModules, showDims, showAxes, selectedModuleId, overlayVersion, isDragMoving, isReady, viewMode])
+  }, [modules, hiddenModules, showDims, showAxes, selectedModuleId, overlayVersion, isDragMoving, isReady, viewMode, unit])
 
   // Limpieza de overlays al desmontar
   useEffect(() => () => {
@@ -2609,7 +2648,7 @@ export default function Viewer3D({
       ctx.fillText('Orbin AI', footer * 0.4, src.height + footer / 2)
       ctx.fillStyle = '#E5E5E5'
       ctx.font = `500 ${Math.round(footer * 0.36)}px Inter, system-ui, sans-serif`
-      const meta = `${mods.length} módulo(s)${dims ? ' · ' + dims + ' mm' : ''} · ${new Date().toLocaleString()}`
+      const meta = `${t('snap_meta_modules').replace('{n}', mods.length)}${dims ? ' · ' + dims + ' mm' : ''} · ${fmtDateTime(new Date())}`
       ctx.fillText(meta, footer * 0.4 + ctx.measureText('Orbin AI ').width * 1.25, src.height + footer / 2)
       const blob = await new Promise(res => out.toBlob(res, 'image/png'))
       if (!blob) return
@@ -2635,7 +2674,7 @@ export default function Viewer3D({
       // puede quedar con el último frame de exportación (o negro).
       if (scene && cam) renderer.render(scene, cam)
     }
-  }, [modules])
+  }, [modules, fmtDateTime, lang, t])
 
   // --- Zoom controls (+ / - buttons) ---
   // Moves the camera along the vector to the orbit target. Distance is clamped
@@ -2657,6 +2696,41 @@ export default function Viewer3D({
 
   // --- Empty State ---
   const isEmpty = modules.length === 0
+
+  // ★ UX-1 micro-fixes R2 · Punto 2: el estado vacío se coloca en el ÁREA LIBRE del visor (entre los rieles
+  //   izquierdo y de zoom), centrado y con el texto envuelto; ver lib/emptyStateLayout.js. Sólo presentación.
+  const emptyRef = useRef(null)
+  useLayoutEffect(() => {
+    if (!isEmpty || !isReady) return undefined
+    const root = viewerRootRef.current, box = emptyRef.current
+    const content = box && box.firstElementChild
+    if (!root || !content) return undefined
+    const icon = content.querySelector('svg')
+    const place = () => {
+      const rr = root.getBoundingClientRect()
+      if (!rr.width) return
+      const rel = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left - rr.left, r: r.right - rr.left, t: r.top - rr.top, b: r.bottom - rr.top } }
+      const rails = [rel(root.querySelector('[data-testid="left-rail"]')), rel(root.querySelector('[data-testid="zoom-rail"]'))].filter(Boolean)
+      const { padX, blocked } = emptyStatePadX({ width: rr.width, rails })
+      box.style.paddingLeft = box.style.paddingRight = padX + 'px'
+      const attempt = (compact) => {
+        if (icon) icon.style.display = compact ? 'none' : ''
+        content.style.transform = ''
+        const c = content.getBoundingClientRect()
+        return emptyStateShiftY({ height: rr.height, blockTop: c.top - rr.top, blockH: c.height, blocked })
+      }
+      let res = attempt(false)
+      if (!res.fits) res = attempt(true)          // sin hueco con icono → compacto (sin icono)
+      if (res.fits && res.shift) content.style.transform = `translateY(${Math.round(res.shift)}px)`
+    }
+    place()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null
+    if (ro) {
+      ro.observe(root)
+      root.querySelectorAll('[data-testid="left-rail"],[data-testid="zoom-rail"]').forEach(e => ro.observe(e))
+    }
+    return () => { if (ro) ro.disconnect() }
+  }, [isEmpty, isReady, lang])
 
   // --- AR Export Logic ---
   const handleViewInAR = useCallback(() => {
@@ -2717,8 +2791,10 @@ export default function Viewer3D({
   }, [arModelUrl])
 
   return (
-    <div className="orbin-viewer-root relative w-full h-full group select-none overflow-hidden" style={{ minHeight: 'clamp(260px, 45vw, 600px)' }}>
-      <canvas ref={mountRef} className="absolute inset-0 w-full h-full block" style={{ minHeight: 'clamp(260px, 45vw, 600px)' }} />
+    <div ref={viewerRootRef} className="orbin-viewer-root relative w-full h-full group select-none overflow-hidden" style={{ minHeight: '260px' }}>
+      {/* Franja superior reservada (4.5 rem) para la barra de vistas/acciones: el lienzo 3D empieza debajo,
+          así la píldora de vistas nunca tapa la cota superior. */}
+      <canvas ref={mountRef} className="absolute inset-x-0 bottom-0 top-[4.5rem] w-full block" style={{ height: 'calc(100% - 4.5rem)' }} />
 
       {/* ★ PROTECTED: Drag-to-move indicator */}
       {isDragMoving && (
@@ -2731,6 +2807,7 @@ export default function Viewer3D({
 
       {/* Box selection overlay */}
       {isDragging && selectionBox && (
+        <div className="absolute inset-x-0 bottom-0 top-[4.5rem] pointer-events-none z-30">
         <div
           className="absolute border-2 border-primary bg-primary/10 pointer-events-none z-30"
           style={{
@@ -2740,6 +2817,7 @@ export default function Viewer3D({
             height: Math.abs(selectionBox.start.y - selectionBox.end.y),
           }}
         />
+        </div>
       )}
 
       {/* Loading */}
@@ -2749,20 +2827,22 @@ export default function Viewer3D({
         </div>
       )}
 
-      {/* Empty state */}
+      {/* Empty state — colocado en el área libre entre rieles (ver useLayoutEffect `emptyRef`) */}
       {isEmpty && isReady && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
-          <Box size={64} className="text-white/10 mb-4" />
-          <p className="text-white/30 text-sm font-bold uppercase tracking-widest">{t('empty_viewer') || 'Configure y genere su mueble'}</p>
-          <p className="text-white/15 text-xs mt-2 uppercase tracking-wider">{t('empty_viewer_hint') || 'Use el panel izquierdo para definir parametros'}</p>
+        <div ref={emptyRef} data-testid="empty-state" className="absolute inset-0 flex flex-col items-center justify-center px-4 pointer-events-none z-10">
+          <div data-testid="empty-state-content" className="flex flex-col items-center text-center max-w-full">
+            <Box size={64} className="text-white/10 mb-4" />
+            <p className="text-white/60 text-sm font-bold uppercase tracking-widest text-balance break-words max-w-full">{t('empty_viewer') || 'Configure y genere su mueble'}</p>
+            <p className="text-white/60 text-xs mt-2 uppercase tracking-wider text-balance break-words max-w-full">{t('empty_viewer_hint') || 'Use el panel izquierdo para definir parametros'}</p>
+          </div>
         </div>
       )}
 
       {/* Hover tooltip */}
       {hoveredInfo && (
-        <div className="absolute top-4 left-4 bg-surface/90 backdrop-blur-xl border border-border/50 p-4 rounded-2xl pointer-events-none shadow-2xl z-10">
+        <div ref={pieceCardRef} data-testid="piece-card" style={cardLift ? { transform: `translateY(-${cardLift}px)` } : undefined} className="absolute bottom-[5.5rem] desktop:bottom-4 left-4 max-w-[15rem] bg-surface/95 backdrop-blur-xl border border-border/50 p-4 rounded-2xl pointer-events-none shadow-2xl z-40">
           <div className="flex items-center gap-2 mb-1">
-            <div className={`w-2 h-2 rounded-full ${pieceSet.size > 0 ? 'bg-primary animate-pulse' : 'bg-muted'}`} />
+            <div className={`w-2 h-2 rounded-full ${pieceSet.size > 0 ? 'bg-primary animate-pulse' : 'bg-subtle'}`} />
             <span className="text-[10px] font-bold text-muted uppercase tracking-wider">
               {pieceSet.size > 1 ? `${pieceSet.size} ${t('pieces', 'piezas')}` : (hoveredInfo?.type || 'info')}
             </span>
@@ -2853,7 +2933,7 @@ export default function Viewer3D({
               openSaveModal();
             }}
             className={`p-2.5 rounded-xl transition-all duration-200 group/btn relative
-                       ${viability.viable ? 'hover:bg-primary/20 text-primary' : 'text-white/35 hover:bg-white/5'}`}
+                       ${viability.viable ? 'hover:bg-primary/20 text-primary' : 'text-white/60 hover:bg-white/5'}`}
             aria-label={lang === 'ES' ? 'Guardar Diseño' : lang === 'PT' ? 'Salvar Design' : 'Save Design'}
             aria-disabled={!viability.viable}
             title={!viability.viable ? (blockedMsg || '') : undefined}
@@ -2895,7 +2975,7 @@ export default function Viewer3D({
       </div>
 
       {/* ─── PROFESSIONAL CAD TOOLBAR (SketchUp style - Always Visible) ─── */}
-      <div className="absolute top-1/2 -translate-y-1/2 left-4 flex flex-col gap-3 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20">
+      <div data-testid="left-rail" className="absolute top-[4.75rem] left-4 max-h-[calc(100%-19rem)] desktop:max-h-[calc(100%-13.5rem)] flex flex-col flex-wrap content-start gap-3 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20">
         {/* Selection Mode */}
         <button
           onClick={() => { setOrbitMode(false); setRulerMode(false); }}
@@ -2983,7 +3063,7 @@ export default function Viewer3D({
           disabled={!selectedModuleId || typeof onRotateModule !== 'function'}
           aria-label={lang === 'PT' ? 'Girar móvel 90°' : lang === 'EN' ? 'Rotate module 90°' : 'Girar mueble 90°'}
           className={`p-2.5 rounded-xl transition-all duration-200 group/btn relative ${
-            selectedModuleId ? 'hover:bg-white/10 text-white/80 hover:text-white' : 'text-white/25 cursor-not-allowed'
+            selectedModuleId ? 'hover:bg-white/10 text-white/80 hover:text-white' : 'text-white/60 cursor-not-allowed'
           }`}
         >
           <RotateCw size={18} />
@@ -3028,6 +3108,7 @@ export default function Viewer3D({
           key={`${transformInfo.id}:${transformInfo.x}:${transformInfo.y}:${transformInfo.z}`}
           info={transformInfo}
           lang={lang}
+          narrow={narrowViewer}
           onCommit={(axis, value) => {
             if (!Number.isFinite(value)) return
             if (axis === 'y' && transformInfo.isAereo) onUpdateModule(transformInfo.id, { mountHeight: Math.max(0, Math.round(value)) })
@@ -3048,7 +3129,7 @@ export default function Viewer3D({
         {selectedModuleId && (
           <button
             onClick={() => onDeleteModule(selectedModuleId)}
-            className="p-2.5 rounded-full hover:bg-danger bg-danger/10 text-danger hover:text-white transition-all flex items-center justify-center"
+            className="p-2.5 rounded-full hover:bg-danger bg-danger/10 text-danger-fg hover:text-white transition-all flex items-center justify-center"
             title={lang === 'ES' ? 'Eliminar Módulo' : lang === 'PT' ? 'Excluir Módulo' : 'Delete Module'}
           >
             <Trash2 size={18} />
@@ -3060,8 +3141,8 @@ export default function Viewer3D({
           onClick={() => setIsPresentationMode(true)}
           className="p-2.5 rounded-xl transition-all duration-200 group/btn relative
                      hover:bg-white/10 text-white/80 hover:text-white"
-          title="Modo Presentación (turntable)"
-          aria-label="Activar modo presentación"
+          title={t('viewer_presentation_mode')}
+          aria-label={t('present_enter_aria')}
         >
           <MonitorPlay size={18} />
           <span className="absolute right-12 top-1/2 -translate-y-1/2 bg-black border border-white/10
@@ -3091,7 +3172,7 @@ export default function Viewer3D({
       {/* ─── [2026-10-11] Old standalone right toolbar — fusionada en barra unificada ─── */}
 
       {/* ─── Zoom controls (+ / -) — right side, vertically centered ─── */}
-      <div className="absolute top-1/2 -translate-y-1/2 right-4 flex flex-col gap-2 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20">
+      <div data-testid="zoom-rail" className={`absolute right-4 flex gap-2 ${narrowViewer && transformInfo && typeof onUpdateTransform === 'function' ? 'bottom-[15.25rem] flex-row' : 'top-1/2 -translate-y-1/2 flex-col'} bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20`}>
         <button
           onClick={() => zoomCamera('in')}
           className="p-2.5 rounded-xl transition-all duration-200 group/btn relative hover:bg-white/10 text-white/80 hover:text-white"
@@ -3120,7 +3201,7 @@ export default function Viewer3D({
             onClick={() => { setArModelUrl(null); URL.revokeObjectURL(arModelUrl); }}
             className="absolute top-6 right-6 text-white hover:text-primary z-[60] p-2 bg-surface/40 rounded-full"
           >
-            Cerrar
+            {t('common_close')}
           </button>
           
           {/* ★ FIX: No children React inside model-viewer — slots se mueven al shadow DOM
@@ -3138,13 +3219,13 @@ export default function Viewer3D({
                 <BookmarkPlus size={15} className="text-emerald-300" />
                 {lang === 'PT' ? 'Salvar na Galeria' : lang === 'EN' ? 'Save to Gallery' : 'Guardar en Galería'}
               </h3>
-              <button onClick={() => !saving && setSaveOpen(false)} className="text-white/50 hover:text-white p-1" aria-label="Cerrar"><X size={16} /></button>
+              <button onClick={() => !saving && setSaveOpen(false)} className="text-white/50 hover:text-white p-1" aria-label={t('common_close')}><X size={16} /></button>
             </div>
             <label className="block space-y-1">
               <span className="text-[9px] font-black text-muted uppercase tracking-widest">{lang === 'PT' ? 'Nome do móvel' : lang === 'EN' ? 'Furniture name' : 'Nombre del mueble'}</span>
               <input autoFocus value={saveName} onChange={e => setSaveName(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') doSaveToGallery() }}
-                placeholder="Balcão Cozinha 1200"
+                placeholder={t('save_viable_name_ph')}
                 className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-[12px] text-white outline-none focus:border-emerald-400/60" />
             </label>
             <label className="block space-y-1">
@@ -3152,7 +3233,7 @@ export default function Viewer3D({
               <select value={saveCat} onChange={e => setSaveCat(e.target.value)}
                 className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-[12px] text-white outline-none focus:border-emerald-400/60 cursor-pointer">
                 <option value="" className="bg-[#151518]">{lang === 'PT' ? 'Sem categoria' : lang === 'EN' ? 'Uncategorized' : 'Sin clasificar'}</option>
-                {GALLERY_CATEGORIES.map(c => <option key={c.value} value={c.value} className="bg-[#151518]">{c.label}</option>)}
+                {GALLERY_CATEGORIES.map(c => <option key={c.value} value={c.value} className="bg-[#151518]">{t('cat_' + c.value)}</option>)}
               </select>
             </label>
             <div className="flex gap-2 pt-1">
@@ -3184,7 +3265,7 @@ export default function Viewer3D({
 
 
 // ─── ★ 2026-10-10 — Panel compacto de coordenadas (mm) ─────────────────────────
-function TransformPanel({ info, lang, onCommit }) {
+function TransformPanel({ info, lang, onCommit, narrow = false }) {
   const [vals, setVals] = useState({ x: info.x, y: info.y, z: info.z })
   const L = lang === 'PT'
     ? { title: 'Posição (mm)', y: info.isAereo ? 'Y · instalação' : 'Y', rot: 'Giro' }
@@ -3211,7 +3292,7 @@ function TransformPanel({ info, lang, onCommit }) {
     </label>
   )
   return (
-    <div className="absolute bottom-24 right-4 z-30 bg-black/70 backdrop-blur-xl border border-white/10 rounded-2xl p-3 shadow-2xl space-y-2">
+    <div data-testid="transform-panel" className={`absolute bottom-24 ${narrow ? 'right-4 max-w-[calc(100%-2rem)]' : 'right-[5.25rem] max-w-[calc(100%-6.25rem)]'} z-30 bg-black/70 backdrop-blur-xl border border-white/10 rounded-2xl p-3 shadow-2xl space-y-2`}>
       <div className="flex items-center justify-between gap-4">
         <span className="text-[9px] font-black uppercase tracking-widest text-muted">{L.title}</span>
         <span className="text-[9px] font-black uppercase tracking-widest text-primary">{L.rot} {info.rotation}°</span>

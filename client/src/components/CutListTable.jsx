@@ -2,7 +2,9 @@ import { useState, useId } from 'react'
 import { Download, Filter, ArrowUpDown, FileText, X, Eye, EyeOff } from 'lucide-react'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { usePreferences } from '../context/PreferencesContext.jsx'
+import { usePreferences, mmToDisplay } from '../context/PreferencesContext.jsx'
+import { localizePieceName } from '../engine/pieceNames.js'
+import { formatDateTime } from '../lib/formatLocale.js'
 import { plateOverflow, plateOverflowLabel, plateOverflowTitle, PLATE_LONG_MM, PLATE_SHORT_MM } from '../engine/plateFit.js'
 
 const EDGE_LABEL = (eb) => {
@@ -17,6 +19,15 @@ const EDGE_LABEL = (eb) => {
   if (eb.all)    return 'All'
   return sides.join('+') || '—'
 }
+
+// UX-1 P2 · C: medidas de la lista de corte en la unidad de visualización.
+// mm = EXACTAMENTE como antes (número crudo, cabecera «mm»). La SSOT sigue en mm.
+const dimValue = (n, unit) => (unit === 'mm' || typeof n !== 'number') ? n : mmToDisplay(n, unit)
+const dimHeader = (t, unit, axis) => t(`${axis}_${unit === 'cm' || unit === 'in' ? unit : 'mm'}`)
+// espesor: mm/cm = número crudo como siempre; in = pulgadas con 2 decimales
+const thickValue = (n, unit, lang) => (unit === 'in' && typeof n === 'number') ? mmToDisplay(n, 'in').toFixed(2) : n
+const thickHeader = (t, unit, lang) => unit === 'in' ? t('cl_thickness_in') : (t('cl_thickness') || (lang === 'EN' ? 'Thick.(mm)' : 'Esp.(mm)'))
+const grainLabel = (t, g) => (g === 'horizontal' || g === 'vertical') ? t(`grain_${g}`) : g
 
 const TYPE_COLOR = {
   structural:    'text-blue-400',
@@ -35,20 +46,20 @@ function exportCSV(cutList, getTypeLabel, t, lang, unit) {
     'ID',
     t('piece_name') || (lang === 'EN' ? 'Name' : 'Nombre / Nome'),
     t('cl_type') || (lang === 'EN' ? 'Type' : 'Tipo'),
-    unit === 'm' ? t('w_m') : t('w_mm'),
-    unit === 'm' ? t('h_m') : t('h_mm'),
-    t('cl_thickness') || (lang === 'EN' ? 'Thick.(mm)' : 'Esp.(mm)'),
+    dimHeader(t, unit, 'w'),
+    dimHeader(t, unit, 'h'),
+    thickHeader(t, unit, lang),
     t('cl_grain') || (lang === 'EN' ? 'Grain' : 'Veta/Veio'),
     t('cl_edges') || (lang === 'EN' ? 'Edges' : 'Cantos/Bordos')
   ]
   const rows = cutList.map(p => [
     p.id,
-    p.name,
+    localizePieceName(p.name, lang),
     getTypeLabel(p.type),
-    p.cutWidth,
-    p.cutHeight,
-    p.thickness,
-    p.grainDirection,
+    dimValue(p.cutWidth, unit),
+    dimValue(p.cutHeight, unit),
+    thickValue(p.thickness, unit, lang),
+    grainLabel(t, p.grainDirection),
     EDGE_LABEL(p.edgeBanding)
   ])
   const csv = [headers, ...rows].map(r => r.map(c => `"${String(c ?? '')}"`).join(',')).join('\n')
@@ -92,28 +103,28 @@ function exportPDF(cutList, getTypeLabel, t, lang, unit) {
 
   doc.setFontSize(9);
   doc.setTextColor(160, 160, 160);
-  const genLbl = lang === 'PT' ? 'Gerado' : lang === 'ES' ? 'Generado' : 'Generated';
-  const totPieces = lang === 'PT' ? 'Total de peças' : lang === 'ES' ? 'Total piezas' : 'Total pieces';
-  doc.text(`${genLbl}: ${new Date().toLocaleString()}  |  ${totPieces}: ${cutList.length}`, margin + 4, safeTextY + 8);
+  const genLbl = t('cl_generated');
+  const totPieces = t('cl_total_pieces');
+  doc.text(`${genLbl}: ${formatDateTime(new Date(), lang)}  |  ${totPieces}: ${cutList.length}`, margin + 4, safeTextY + 8);
 
   const headers = [[
     'ID',
     t('piece_name') || (lang === 'EN' ? 'Name' : 'Nombre / Nome'),
     t('cl_type') || (lang === 'EN' ? 'Type' : 'Tipo'),
-    unit === 'm' ? t('w_m') : t('w_mm'),
-    unit === 'm' ? t('h_m') : t('h_mm'),
-    t('cl_thickness') || (lang === 'EN' ? 'Thick.(mm)' : 'Esp.(mm)'),
+    dimHeader(t, unit, 'w'),
+    dimHeader(t, unit, 'h'),
+    thickHeader(t, unit, lang),
     t('cl_grain') || (lang === 'EN' ? 'Grain' : 'Veta/Veio'),
     t('cl_edges') || (lang === 'EN' ? 'Edges' : 'Cantos/Bordos')
   ]]
   const rows = cutList.map(p => [
     p.id,
-    p.name,
+    localizePieceName(p.name, lang),
     getTypeLabel(p.type),
-    p.cutWidth,
-    p.cutHeight,
-    p.thickness,
-    p.grainDirection,
+    dimValue(p.cutWidth, unit),
+    dimValue(p.cutHeight, unit),
+    thickValue(p.thickness, unit, lang),
+    grainLabel(t, p.grainDirection),
     EDGE_LABEL(p.edgeBanding)
   ])
 
@@ -154,7 +165,7 @@ function exportPDF(cutList, getTypeLabel, t, lang, unit) {
     doc.setPage(i)
     doc.setFontSize(7)
     doc.setTextColor(100, 100, 100)
-    const pagLbl = lang === 'PT' ? 'Pág.' : lang === 'ES' ? 'Pág.' : 'Page'
+    const pagLbl = t('cl_page')
     doc.text(`Orbin AI v2.2 — ${pagLbl} ${i}/${pageCount}`, doc.internal.pageSize.getWidth() - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' })
   }
 
@@ -210,7 +221,7 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
   }
 
   const filtered = cutList
-    .filter(p => !filter || p.name.toLowerCase().includes(filter.toLowerCase()) || p.type.includes(filter.toLowerCase()))
+    .filter(p => !filter || p.name.toLowerCase().includes(filter.toLowerCase()) || localizePieceName(p.name, lang).toLowerCase().includes(filter.toLowerCase()) || p.type.includes(filter.toLowerCase()))
     .filter(p => !hiddenPieceIds.has(pieceKey(p)))
     .sort((a, b) => {
       const va = a[sortKey] ?? '', vb = b[sortKey] ?? ''
@@ -230,7 +241,7 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
     </th>
   )
 
-  const f = n => unit === 'm' ? (n / 1000).toFixed(3) : n
+  const f = n => dimValue(n, unit)
 
   return (
     <div className="card space-y-4">
@@ -277,7 +288,7 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border" tabIndex={0} role="region" aria-label="Tabla de lista de corte">
+      <div className="overflow-x-auto rounded-lg border border-border" tabIndex={0} role="region" aria-label={t('cl_table_aria')}>
         <table className="w-full text-sm">
           <caption className="sr-only">{t('cl_caption')}</caption>
           <thead className="bg-surface-3 border-b border-border">
@@ -285,13 +296,13 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
               <Th k="id">ID</Th>
               <Th k="name">{t('piece_name')}</Th>
               <Th k="type">{t('cl_type')}</Th>
-              <Th k="cutWidth">{unit === 'm' ? t('w_m') : t('w_mm')}</Th>
-              <Th k="cutHeight">{unit === 'm' ? t('h_m') : t('h_mm')}</Th>
-              <Th k="thickness">{t('cl_thickness')}</Th>
+              <Th k="cutWidth">{dimHeader(t, unit, 'w')}</Th>
+              <Th k="cutHeight">{dimHeader(t, unit, 'h')}</Th>
+              <Th k="thickness">{thickHeader(t, unit, lang)}</Th>
               <Th k="grainDirection">{t('cl_grain')}</Th>
               <th scope="col" className="px-3 py-2.5 text-left text-xs font-semibold text-muted uppercase tracking-wider">{t('cl_edges')}</th>
-              <th scope="col" className="px-3 py-2.5 w-8" aria-label="Visibilidad" />
-              <th scope="col" className="px-3 py-2.5 w-10" aria-label="Eliminar" />
+              <th scope="col" className="px-3 py-2.5 w-8" aria-label={t('cl_col_visibility')} />
+              <th scope="col" className="px-3 py-2.5 w-10" aria-label={t('cl_col_delete')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -319,7 +330,7 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
               >
                 <td className={`px-3 py-2.5 font-mono text-xs ${selected ? 'text-primary font-bold' : 'text-muted'}`}>{p.id}</td>
                 <td className={`px-3 py-2.5 font-medium ${selected ? 'text-primary' : 'text-white'}`}>
-                  {p.name}
+                  {localizePieceName(p.name, lang)}
                   {exceedsMdfPlate && (
                     <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
                       {plateOverflowLabel(plateIssue)}
@@ -330,8 +341,8 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
                 <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (w > PLATE_LONG_MM || (plateIssue === 'SHORT' && w > PLATE_SHORT_MM)) ? 'text-amber-400 font-black' : ''}`}>{f(w)}</td>
                 <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (h > PLATE_LONG_MM || (plateIssue === 'SHORT' && h > PLATE_SHORT_MM)) ? 'text-amber-400 font-black' : ''}`}>{f(h)}</td>
 
-                <td className="px-3 py-2.5 font-mono text-right text-muted">{p.thickness ?? '—'}</td>
-                <td className="px-3 py-2.5 text-xs text-muted capitalize">{p.grainDirection}</td>
+                <td className="px-3 py-2.5 font-mono text-right text-muted">{p.thickness == null ? '—' : thickValue(p.thickness, unit, lang)}</td>
+                <td className="px-3 py-2.5 text-xs text-muted capitalize">{grainLabel(t, p.grainDirection)}</td>
                 <td className="px-3 py-2.5 font-mono text-xs text-primary">{EDGE_LABEL(p.edgeBanding)}</td>
                 {/* ── Botón Ojo ───────────────────────────────────── */}
                 <td className="px-1 py-2.5 text-center">
@@ -363,11 +374,11 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
       </div>
 
       <div className="flex flex-wrap gap-3 text-xs text-muted" aria-hidden="true">
-        <span><span className="text-primary font-mono">F</span>=Frente</span>
-        <span><span className="text-primary font-mono">V</span>=Verso</span>
-        <span><span className="text-primary font-mono">T</span>=Topo</span>
-        <span><span className="text-primary font-mono">B</span>=Base</span>
-        <span><span className="text-primary font-mono">E/D</span>=Esq/Dir</span>
+        <span><span className="text-primary font-mono">F</span>={t('cl_edge_f')}</span>
+        <span><span className="text-primary font-mono">V</span>={t('cl_edge_v')}</span>
+        <span><span className="text-primary font-mono">T</span>={t('cl_edge_t')}</span>
+        <span><span className="text-primary font-mono">B</span>={t('cl_edge_b')}</span>
+        <span><span className="text-primary font-mono">E/D</span>={t('cl_edge_ed')}</span>
         <span>{t('cl_measures_in')} <span className="text-white font-mono">{unit.toUpperCase()}</span></span>
       </div>
     </div>

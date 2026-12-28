@@ -14,6 +14,7 @@ import { DEMO_MODE } from '../config/demoMode.js'
 import { issueLabel } from './ConnectionBanner.jsx'
 
 function UpgradeModal({ onClose }) {
+  const { t } = usePreferences()
   const { upgradePlan, applyPromoCode, plan } = useUser()
   const [code, setCode]       = useState('')
   const [status, setStatus]   = useState(null)
@@ -86,9 +87,9 @@ function UpgradeModal({ onClose }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Crown size={16} className="text-primary" aria-hidden="true" />
-            <h3 id="upgrade-modal-title" className="text-sm font-black text-white">Mejorar Plan</h3>
+            <h3 id="upgrade-modal-title" className="text-sm font-black text-white">{t('hdr_upgrade')}</h3>
           </div>
-          <button onClick={onClose} aria-label="Cerrar" className="text-muted hover:text-white transition-colors"><X size={16} /></button>
+          <button onClick={onClose} aria-label={t('btn_close')} className="text-muted hover:text-white transition-colors"><X size={16} /></button>
         </div>
 
         <div className="space-y-2">
@@ -107,8 +108,8 @@ function UpgradeModal({ onClose }) {
                 <div>
                   <p className={"text-[11px] font-black uppercase tracking-widest " + (active ? 'text-primary' : c.accent)}>
                     {cfg.name.ES}
-                    {active && <span className="ml-2 text-[9px] opacity-60">activo</span>}
-                    {loading && <span className="ml-2 text-[9px] opacity-70 animate-pulse">redirigiendo…</span>}
+                    {active && <span className="ml-2 text-[9px] opacity-60">{t('hdr_active_plan')}</span>}
+                    {loading && <span className="ml-2 text-[9px] opacity-70 animate-pulse">{t('hdr_redirecting')}</span>}
                   </p>
                   <p className="text-[9px] text-muted mt-0.5">
                     {p === 'free' ? 'Gratuito' : p === 'pro' ? 'R$99 / U$19 por mes' : 'R$249 / U$49 por mes'}
@@ -124,18 +125,18 @@ function UpgradeModal({ onClose }) {
 
         <div className="space-y-2">
           <label htmlFor="promo-code-input" className="text-[10px] font-black text-muted uppercase tracking-widest flex items-center gap-1.5">
-            <Tag size={10} className="text-primary/70" aria-hidden="true" />Codigo Promocional
+            <Tag size={10} className="text-primary/70" aria-hidden="true" />{t('hdr_promo')}
           </label>
           <div className="flex gap-2">
             <input id="promo-code-input" type="text" value={code}
               onChange={e => { setCode(e.target.value.toUpperCase()); setStatus(null) }}
               onKeyDown={e => e.key === 'Enter' && handlePromo()}
-              placeholder="Ej. KIRA2080"
+              placeholder={t('hdr_promo_ph')}
               autoComplete="off"
               className="input-field flex-1 text-[11px] uppercase tracking-widest" />
             <button type="button" onClick={handlePromo} disabled={!code.trim()}
               className="px-4 py-2 bg-primary/15 text-primary border border-primary/30 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-primary/25 transition-all disabled:opacity-40">
-              Aplicar
+              {t('hdr_apply')}
             </button>
           </div>
           <div aria-live="polite">
@@ -166,7 +167,7 @@ function MenuItem({ icon: Icon, label, onClick, accent, danger }) {
 
 function UserDropdown({ onClose, onUpgrade, onSettings }) {
   const { user, plan, logout } = useUser()
-  const { lang, setLang } = usePreferences()
+  const { t, lang, setLang } = usePreferences()
   const navigate = useNavigate()
 
   const LABEL = { free: 'Free', pro: 'Pro', enterprise: 'Industrial' }
@@ -201,7 +202,7 @@ function UserDropdown({ onClose, onUpgrade, onSettings }) {
         </p>
       </div>
       <div className="py-1">
-        <MenuItem icon={Settings} label="Configuracion" onClick={() => { onClose(); onSettings() }} />
+        <MenuItem icon={Settings} label={t('hdr_settings')} onClick={() => { onClose(); onSettings() }} />
         <MenuItem icon={Globe}    label={"Idioma: " + lang} onClick={cycleLang} />
         <MenuItem 
           icon={keepSession ? Lock : Unlock} 
@@ -210,9 +211,9 @@ function UserDropdown({ onClose, onUpgrade, onSettings }) {
         />
         {/* DEMO BYPASS (condicional): upgrade oculto solo con DEMO_MODE */}
         {!DEMO_MODE && <div className="h-px bg-white/5 my-1" />}
-        {!DEMO_MODE && <MenuItem icon={Crown}  label="Mejorar Plan"   accent  onClick={() => { onClose(); onUpgrade() }} />}
+        {!DEMO_MODE && <MenuItem icon={Crown}  label={t('hdr_upgrade')}   accent  onClick={() => { onClose(); onUpgrade() }} />}
         <div className="h-px bg-white/5 my-1" />
-        <MenuItem icon={LogOut} label="Cerrar Sesion"  danger  onClick={handleLogout} />
+        <MenuItem icon={LogOut} label={t('hdr_logout')}  danger  onClick={handleLogout} />
       </div>
     </div>
   )
@@ -234,6 +235,7 @@ function PlanBadge({ plan }) {
 }
 
 function SettingsModal({ onClose }) {
+  const { t } = usePreferences()
   const { user, plan, companySettings, updateCompanySettings } = useUser()
   const [activeTab, setActiveTab] = useState('security')
   const [company, setCompany] = useState(companySettings?.name || '')
@@ -283,7 +285,7 @@ function SettingsModal({ onClose }) {
       phone,
       address
     }, saveAsDefault)
-    alert('Configuración de empresa guardada correctamente.')
+    alert(t('hdr_company_saved'))
   }
 
   return (
@@ -298,9 +300,9 @@ function SettingsModal({ onClose }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Settings size={18} className="text-primary" aria-hidden="true" />
-            <h3 id="settings-modal-title" className="text-sm font-black text-white uppercase tracking-widest">Configuración del Sistema</h3>
+            <h3 id="settings-modal-title" className="text-sm font-black text-white uppercase tracking-widest">{t('hdr_settings_title')}</h3>
           </div>
-          <button onClick={onClose} aria-label="Cerrar" className="text-muted hover:text-white transition-colors"><X size={16} /></button>
+          <button onClick={onClose} aria-label={t('btn_close')} className="text-muted hover:text-white transition-colors"><X size={16} /></button>
         </div>
 
         {/* Tab Buttons */}
@@ -320,11 +322,11 @@ function SettingsModal({ onClose }) {
           {activeTab === 'security' && (
             <div className="space-y-4">
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-bold text-muted tracking-wider block">Usuario activo</span>
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider block">{t('hdr_active_user')}</span>
                 <p className="text-sm font-semibold text-white">{user?.email || '—'}</p>
               </div>
               <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-bold text-muted tracking-wider block">Suscripción</span>
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider block">{t('hdr_subscription')}</span>
                 <div className="flex items-center gap-2">
                   <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest border ${
                     plan === 'enterprise' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 shadow-[0_0_12px_rgba(59,130,246,0.2)]'
@@ -335,7 +337,7 @@ function SettingsModal({ onClose }) {
                   </span>
                   {plan === 'enterprise' && (
                     <span className="text-[9px] font-bold text-amber-400 uppercase tracking-widest bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                      ★ Acceso Completo
+                      {t('hdr_full_access')}
                     </span>
                   )}
                 </div>
@@ -347,30 +349,30 @@ function SettingsModal({ onClose }) {
             <form onSubmit={handleSaveCompany} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">Nombre de Empresa</label>
+                  <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('hdr_company_name')}</label>
                   <input type="text" value={company} onChange={e => setCompany(e.target.value)}
-                    className="input-field w-full text-xs" placeholder="Mi Marcenaria Pro" />
+                    className="input-field w-full text-xs" placeholder={t('hdr_company_name_ph')} />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">Teléfono</label>
+                  <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('hdr_phone')}</label>
                   <input type="text" value={phone} onChange={e => setPhone(e.target.value)}
                     className="input-field w-full text-xs" placeholder="+55 (11) 99999-9999" />
                 </div>
               </div>
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">Dirección</label>
+                <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('hdr_address')}</label>
                 <input type="text" value={address} onChange={e => setAddress(e.target.value)}
-                  className="input-field w-full text-xs" placeholder="Av. Principal 123, São Paulo" />
+                  className="input-field w-full text-xs" placeholder={t('hdr_address_ph')} />
               </div>
               <div className="flex items-center justify-between pt-2">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={saveAsDefault} onChange={e => setSaveAsDefault(e.target.checked)}
                     className="rounded border-white/10 bg-white/5 text-primary focus:ring-0" />
-                  <span className="text-[10px] text-muted uppercase tracking-wider">Guardar como predeterminado</span>
+                  <span className="text-[10px] text-muted uppercase tracking-wider">{t('hdr_save_default')}</span>
                 </label>
                 <button type="submit"
                   className="btn-primary px-4 py-2 text-[10px] font-black uppercase tracking-widest">
-                  Guardar
+                  {t('hdr_save')}
                 </button>
               </div>
             </form>
@@ -379,7 +381,7 @@ function SettingsModal({ onClose }) {
           {activeTab === 'billing' && (
             <div className="space-y-4 text-center py-6">
               <p className="text-xs text-muted leading-relaxed">
-                Administre sus detalles de facturación, métodos de pago y descargue sus facturas anteriores desde nuestro portal de Stripe seguro.
+                {t('hdr_billing_desc')}
               </p>
               {portalError && (
                 <p className="text-[10px] text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2 text-center">
@@ -403,7 +405,7 @@ function SettingsModal({ onClose }) {
 }
 
 export default function Header({ modules, designTotals = null, serverOnline = true, connection = null, onPasteModule, onOpenGallery }) {
-  const { unit, setUnit, t, clipboardModule } = usePreferences()
+  const { unit, setUnit, t, clipboardModule, lang, setLang } = usePreferences()
   const connIssues = connection?.issues || []
   const { user, plan, logout, isLoading } = useUser()
   const navigate = useNavigate()
@@ -412,6 +414,24 @@ export default function Header({ modules, designTotals = null, serverOnline = tr
   const [upgradeOpen, setUpgradeOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const ref = useRef(null)
+  const headerRef = useRef(null)
+
+  // Altura real del header → variable CSS que usa el layout (--hdr-h). Solo presentación:
+  // evita asumir 3.75rem si el header pasa a dos líneas.
+  useEffect(() => {
+    const el = headerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const apply = () => document.documentElement.style.setProperty('--hdr-h', el.offsetHeight + 'px')
+    apply()
+    const ro = new ResizeObserver(apply)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const connOk = serverOnline && !connIssues.length
+  const connLabel = connIssues.length
+    ? connIssues.map(i => issueLabel(t, i)).join(' · ')
+    : t(serverOnline ? 'hdr_backend_online' : 'hdr_backend_offline')
 
   const handleHeaderLogout = async () => {
     await logout()
@@ -426,91 +446,98 @@ export default function Header({ modules, designTotals = null, serverOnline = tr
 
   return (
     <>
-      <header className="border-b border-white/5 glass sticky top-0 z-50">
-        <div className="relative max-w-screen-2xl mx-auto px-4 sm:px-6 min-h-[3.75rem] flex items-center justify-between gap-4">
+      <header ref={headerRef} className="border-b border-white/5 glass sticky top-0 z-50">
+        {/* Layout de tres grupos con espacio reservado (sin posicionamiento absoluto):
+            izquierda = marca · centro = estado del proyecto (módulos/total) · derecha = conexión, unidades, galería, idioma, usuario.
+            <lg el centro baja a una segunda línea; nunca se superpone. */}
+        <div className="max-w-screen-2xl desktop:max-w-none mx-auto px-3 sm:px-6 py-2 min-h-[3.75rem] flex flex-wrap lg:flex-nowrap items-center gap-x-3 gap-y-2 lg:gap-x-4">
 
-          {/* Left side: Logo & Back Button */}
-          <div className="flex items-center gap-4">
-            <button type="button" onClick={() => navigate('/')} aria-label="Orbin AI — ir al inicio" className="flex items-center gap-3 group cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl">
+          {/* Izquierda: marca */}
+          <div data-testid="hdr-left" className="order-1 flex items-center gap-3 shrink-0">
+            <button type="button" onClick={() => navigate('/')} aria-label={t('hdr_home_aria')} className="flex items-center gap-3 group cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl min-h-[44px]">
               <OrbinLogo variant="isotipo" theme="dark" className="w-9 h-9 group-hover:scale-105 transition-transform duration-300" />
               <div>
                 <div className="flex items-baseline gap-1">
                   <span className="font-black text-white text-[17px] tracking-tight leading-none">Orbin</span>
                   <span className="text-primary font-black text-[17px] tracking-tight leading-none">AI</span>
                 </div>
-                <span className="hidden sm:block text-[8px] text-muted font-bold tracking-[0.28em] uppercase opacity-50 leading-none">Furniture Engine</span>
+                <span className="hidden sm:block text-[8px] text-muted font-bold tracking-[0.28em] uppercase leading-none">Furniture Engine</span>
               </div>
             </button>
             {!DEMO_MODE && location.pathname === '/app' && (
               <button onClick={() => navigate('/')}
-                className="flex items-center justify-center w-8 h-8 rounded-xl bg-white/5 backdrop-blur-md border border-white/10 hover:border-white/25 hover:bg-white/10 text-white transition-all duration-300 active:scale-95 shadow-sm"
-                title="Volver">
-                <ArrowLeft size={14} />
+                className="hidden sm:flex items-center justify-center w-11 h-11 md:w-8 md:h-8 rounded-xl bg-white/5 border border-white/10 hover:border-white/25 hover:bg-white/10 text-white transition-colors active:scale-95 focus-visible:ring-2 focus-visible:ring-primary"
+                title={t('hdr_back')} aria-label={t('hdr_back')}>
+                <ArrowLeft size={14} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          {/* Center side: Technical Selectors */}
-          <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-3">
-            <label className="flex items-center gap-2 bg-surface-3/60 px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/5 group hover:border-primary/25 transition-all cursor-pointer">
-              <Ruler size={13} className="text-muted group-hover:text-primary transition-colors shrink-0" />
-              <select value={unit} onChange={e => setUnit(e.target.value)}
-                className="bg-transparent text-white text-[10px] font-black uppercase tracking-widest outline-none cursor-pointer">
-                <option value="mm">MM</option>
-                <option value="cm">CM</option>
-              </select>
-            </label>
-
+          {/* Centro: estado del proyecto (módulos · total). Desaparece si no hay contenido. */}
+          <div data-testid="hdr-center" className="order-3 basis-full lg:order-2 lg:basis-auto lg:flex-1 min-w-0 empty:hidden flex flex-wrap items-center justify-center gap-2">
             {clipboardModule && typeof onPasteModule === 'function' && (
-              <button 
+              <button
                 onClick={() => onPasteModule({ ...clipboardModule, id: crypto.randomUUID() })}
-                className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 hover:border-primary/40 hover:bg-primary/20 px-3 py-1.5 rounded-lg transition-all text-[9px] font-black uppercase tracking-widest shadow-lg"
-                title="Pegar módulo del portapapeles"
+                className="flex items-center gap-2 bg-primary/10 text-primary border border-primary/20 hover:border-primary/40 hover:bg-primary/20 px-3 h-11 md:h-9 rounded-lg transition-colors text-[9px] font-black uppercase tracking-widest focus-visible:ring-2 focus-visible:ring-primary"
+                title={t('hdr_paste_title')}
               >
-                <Clipboard size={12} /> Pegar
+                <Clipboard size={12} aria-hidden="true" /> {t('paste')}
               </button>
             )}
-
-            {/* ★ Server status badge — switches between online/offline mode */}
-            <div
-              title={connIssues.length ? connIssues.map(i => issueLabel(t, i)).join(' · ') : 'Backend conectado — IA completa ativa'}
-              className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full border transition-colors duration-500 ${
-                serverOnline && !connIssues.length
-                  ? 'bg-primary/6 border-primary/18'
-                  : 'bg-amber-500/10 border-amber-500/30'
-              }`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${serverOnline && !connIssues.length ? 'bg-primary animate-pulse' : 'bg-amber-400'}`} />
-              <span className={`text-[9px] font-black uppercase tracking-widest ${serverOnline && !connIssues.length ? 'text-primary' : 'text-amber-400'}`}>
-                {/* ★ 2026-12-21: nombra el servicio que falta (estado único) */}
-                {connIssues.length ? issueLabel(t, connIssues[0]) : (serverOnline ? 'NUBE ULTRA PRO' : 'MODO OFFLINE')}
-              </span>
-            </div>
-          </div>
-
-          {/* Right side: Dropdown & Logout button */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {location.pathname === '/app' && typeof onOpenGallery === 'function' && (
-              <button onClick={onOpenGallery}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-3/60 border border-white/5 hover:border-primary/30 hover:bg-primary/10 text-white/70 hover:text-primary text-[10px] font-black uppercase tracking-widest transition-all"
-                title="Galería de plantillas verificadas">
-                <LayoutGrid size={13} /> <span className="hidden sm:inline">Galería</span>
-              </button>
-            )}
-
             {location.pathname === '/app' && (
               <PricingDisplay modules={modules} totals={designTotals} currency="USD" />
             )}
+          </div>
+
+          {/* Derecha: conexión · unidades · galería · idioma · usuario */}
+          <div data-testid="hdr-right" className="order-2 lg:order-3 ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Indicador de conexión API/IA (estado que la app ya conoce; superficie plana) */}
+            <div role="status" data-testid="hdr-connection" title={connLabel}
+              className={`flex items-center gap-2 h-11 md:h-9 px-2.5 rounded-full border bg-surface-3/60 ${connOk ? 'border-white/10' : 'border-amber-500/40'}`}>
+              <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${connOk ? 'bg-success' : 'bg-amber-400'}`} />
+              <span className="sr-only">{connLabel}</span>
+              <span aria-hidden="true" className={`hidden xl:inline text-[9px] font-black uppercase tracking-widest ${connOk ? 'text-white/80' : 'text-amber-400'}`}>
+                {connIssues.length ? issueLabel(t, connIssues[0]) : (serverOnline ? t('hdr_cloud_badge') : t('hdr_offline_badge'))}
+              </span>
+            </div>
+
+            <label className="flex items-center gap-2 bg-surface-3/60 px-2.5 h-11 md:h-9 rounded-lg border border-white/5 group hover:border-primary/25 transition-colors cursor-pointer">
+              <Ruler size={13} aria-hidden="true" className="text-muted group-hover:text-primary transition-colors shrink-0" />
+              <select value={unit} onChange={e => setUnit(e.target.value)} aria-label={t('hdr_unit_aria')}
+                className="bg-transparent text-white text-[10px] font-black uppercase tracking-widest outline-none focus-visible:ring-2 focus-visible:ring-primary rounded cursor-pointer">
+                <option value="mm">MM</option>
+                <option value="cm">CM</option>
+                <option value="in">IN</option>
+              </select>
+            </label>
+
+            {location.pathname === '/app' && typeof onOpenGallery === 'function' && (
+              <button onClick={onOpenGallery} aria-label={t('hdr_gallery_title')}
+                className="flex items-center justify-center gap-1.5 px-3 h-11 md:h-9 min-w-[44px] rounded-xl bg-surface-3/60 border border-white/5 hover:border-primary/30 hover:bg-primary/10 text-white/70 hover:text-primary text-[10px] font-black uppercase tracking-widest transition-colors focus-visible:ring-2 focus-visible:ring-primary"
+                title={t('hdr_gallery_title')}>
+                <LayoutGrid size={13} aria-hidden="true" /> <span className="hidden sm:inline">{t('hdr_gallery')}</span>
+              </button>
+            )}
+
+            <label className="flex items-center gap-1.5 bg-surface-3/60 px-2.5 h-11 md:h-9 rounded-lg border border-white/5 group hover:border-primary/25 transition-colors cursor-pointer">
+              <Globe size={13} aria-hidden="true" className="text-muted group-hover:text-primary transition-colors shrink-0" />
+              <select data-testid="hdr-lang" value={lang} onChange={e => setLang(e.target.value)} aria-label={t('hdr_lang_aria')}
+                className="bg-transparent text-white text-[10px] font-black uppercase tracking-widest outline-none focus-visible:ring-2 focus-visible:ring-primary rounded cursor-pointer">
+                <option value="PT">PT</option>
+                <option value="ES">ES</option>
+                <option value="EN">EN</option>
+              </select>
+            </label>
 
             {!isLoading && user.isLoggedIn && (
               <div className="relative" ref={ref}>
-                <button onClick={() => setDropOpen(o => !o)}
-                  className="flex items-center gap-2 bg-surface-3/60 px-3 py-1.5 rounded-xl border border-white/5 hover:border-primary/30 transition-all">
+                <button onClick={() => setDropOpen(o => !o)} aria-haspopup="menu" aria-expanded={dropOpen} aria-label={t('hdr_user_menu')}
+                  className="flex items-center gap-2 bg-surface-3/60 px-3 h-11 md:h-9 rounded-xl border border-white/5 hover:border-primary/30 transition-colors focus-visible:ring-2 focus-visible:ring-primary">
                   <div className="w-6 h-6 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-[9px] font-black text-primary uppercase">
                     {(user.name || user.email || '?')[0]}
                   </div>
                   <PlanBadge plan={plan} />
-                  <ChevronDown size={11} className={"text-muted transition-transform " + (dropOpen ? 'rotate-180' : '')} />
+                  <ChevronDown size={11} aria-hidden="true" className={"text-muted transition-transform " + (dropOpen ? 'rotate-180' : '')} />
                 </button>
                 {dropOpen && (
                   <UserDropdown onClose={() => setDropOpen(false)} onUpgrade={() => setUpgradeOpen(true)} onSettings={() => setSettingsOpen(true)} />
@@ -520,16 +547,17 @@ export default function Header({ modules, designTotals = null, serverOnline = tr
 
             {!DEMO_MODE && !isLoading && !user.isLoggedIn && (
               <button onClick={() => navigate('/login')}
-                className="flex items-center gap-1.5 bg-primary/10 text-primary border border-primary/25 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-primary/20 transition-all">
-                <Zap size={11} />Entrar
+                className="flex items-center gap-1.5 bg-primary/10 text-primary border border-primary/25 px-3 h-11 md:h-9 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-primary/20 transition-colors focus-visible:ring-2 focus-visible:ring-primary">
+                <Zap size={11} aria-hidden="true" />{t('hdr_login')}
               </button>
             )}
 
+            {/* Salir: acción secundaria neutra (el rojo se reserva a confirmar acciones destructivas) */}
             {!DEMO_MODE && location.pathname === '/app' && (
-              <button onClick={handleHeaderLogout}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-950/40 backdrop-blur-md border border-red-900/30 hover:border-red-500 hover:bg-red-500/10 text-[10px] font-black uppercase tracking-widest text-red-400 hover:text-white hover:shadow-[0_0_15px_rgba(239,68,68,0.2)] transition-all duration-300 active:scale-95"
-                title="Cerrar Sesión / Sair">
-                <LogOut size={11} /> Salir
+              <button onClick={handleHeaderLogout} aria-label={t('hdr_logout')}
+                className="hidden sm:flex items-center justify-center gap-1.5 px-3 h-11 md:h-9 min-w-[44px] rounded-xl bg-surface-3/60 border border-white/10 hover:border-white/30 text-white/80 hover:text-white text-[10px] font-black uppercase tracking-widest transition-colors active:scale-95 focus-visible:ring-2 focus-visible:ring-primary"
+                title={t('hdr_logout')}>
+                <LogOut size={11} aria-hidden="true" /> <span className="hidden xl:inline">{t('hdr_logout_short')}</span>
               </button>
             )}
           </div>

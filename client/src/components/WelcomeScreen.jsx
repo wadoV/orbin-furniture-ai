@@ -39,7 +39,7 @@ export default function WelcomeScreen({ onStart }) {
             ¿Qué vamos a{' '}
             <span className="text-gradient">fabricar</span> hoy?
           </p>
-          <p className="text-sm text-white/45 font-medium">
+          <p className="text-sm text-white/60 font-medium">
             Motor paramétrico brasileiro · Precisão 1mm · CNC-ready
           </p>
         </div>

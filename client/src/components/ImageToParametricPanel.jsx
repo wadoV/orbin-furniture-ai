@@ -18,12 +18,12 @@ export default function ImageToParametricPanel({ onApplyDesign, onPlanLimit }) {
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      setError('Por favor, selecciona un archivo de imagen válido.')
+      setError(t('img_err_type'))
       return
     }
 
     if (file.size > 10 * 1024 * 1024) { // 10MB limit on frontend
-      setError('La imagen no debe superar los 10MB.')
+      setError(t('img_err_size'))
       return
     }
 
@@ -79,8 +79,8 @@ export default function ImageToParametricPanel({ onApplyDesign, onPlanLimit }) {
           <Camera size={20} />
         </div>
         <div>
-          <h2 className="text-sm font-bold text-white">AI Spatial Architect</h2>
-          <p className="text-xs text-muted">Sube una foto de tu espacio para generar un diseño paramétrico.</p>
+          <h2 className="text-sm font-bold text-white">{t('img_title')}</h2>
+          <p className="text-xs text-muted">{t('img_subtitle')}</p>
         </div>
       </div>
 
@@ -105,19 +105,19 @@ export default function ImageToParametricPanel({ onApplyDesign, onPlanLimit }) {
               onChange={handleFileSelect}
             />
             <UploadCloud size={40} className="text-muted mb-3" />
-            <p className="text-sm text-white font-medium mb-1">Haz clic o arrastra una imagen</p>
-            <p className="text-xs text-muted max-w-[200px]">Formatos: JPG, PNG, WebP (Máx 10MB)</p>
+            <p className="text-sm text-white font-medium mb-1">{t('img_drop')}</p>
+            <p className="text-xs text-muted max-w-[200px]">{t('img_formats')}</p>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
             <div className="relative group rounded-xl overflow-hidden border border-white/10 bg-black">
-              <img src={previewUrl} alt="Space Preview" className="w-full h-auto max-h-[300px] object-contain" />
+              <img src={previewUrl} alt={t('img_preview_alt')} className="w-full h-auto max-h-[300px] object-contain" />
               {!loading && (
                 <button 
                   onClick={resetImage}
                   className="absolute top-2 right-2 bg-black/60 backdrop-blur text-xs text-white px-2 py-1 rounded hover:bg-red-500/80 transition"
                 >
-                  Cambiar foto
+                  {t('img_change_photo')}
                 </button>
               )}
             </div>
@@ -130,8 +130,8 @@ export default function ImageToParametricPanel({ onApplyDesign, onPlanLimit }) {
                 type="text"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Ej: Quiero un mueble de TV que ocupe toda la pared"
-                className="w-full bg-surface-2 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-indigo-500 transition-colors"
+                placeholder={t('img_prompt_ph')}
+                className="w-full bg-surface-2 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-white/50 focus:outline-none focus:border-indigo-500 transition-colors"
                 disabled={loading}
               />
             </div>
@@ -148,12 +148,12 @@ export default function ImageToParametricPanel({ onApplyDesign, onPlanLimit }) {
           {loading ? (
             <>
               <Loader2 size={16} className="animate-spin" />
-              <span>Analizando espacio...</span>
+              <span>{t('img_analyzing')}</span>
             </>
           ) : (
             <>
               <Wand2 size={16} />
-              <span>Generar Diseño Paramétrico</span>
+              <span>{t('img_generate')}</span>
             </>
           )}
         </button>
