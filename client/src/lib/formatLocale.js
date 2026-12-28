@@ -89,3 +89,13 @@ export function formatMoney(value, lang, { currency = 'USD', decimals = 2 } = {}
     return `${currency} ${Number(value).toFixed(decimals)}`
   }
 }
+
+/**
+ * Espesor de pieza para mostrar. mm/cm → «18mm» (sin cambios: el espesor siempre se leyó en mm);
+ * in → «0,71in» (2 decimales, locale del idioma). Los nombres comerciales de material («MDF 18mm») NO pasan por acá.
+ */
+export function formatThickness(mm, unit, lang) {
+  if (mm == null) return '—'
+  if (unit === 'in') return `${(Math.round((mm / 25.4) * 100) / 100).toFixed(2)}in`
+  return `${mm}mm`
+}

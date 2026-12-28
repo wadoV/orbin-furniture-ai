@@ -24,6 +24,9 @@ const EDGE_LABEL = (eb) => {
 // mm = EXACTAMENTE como antes (número crudo, cabecera «mm»). La SSOT sigue en mm.
 const dimValue = (n, unit) => (unit === 'mm' || typeof n !== 'number') ? n : mmToDisplay(n, unit)
 const dimHeader = (t, unit, axis) => t(`${axis}_${unit === 'cm' || unit === 'in' ? unit : 'mm'}`)
+// espesor: mm/cm = número crudo como siempre; in = pulgadas con 2 decimales
+const thickValue = (n, unit, lang) => (unit === 'in' && typeof n === 'number') ? mmToDisplay(n, 'in').toFixed(2) : n
+const thickHeader = (t, unit, lang) => unit === 'in' ? t('cl_thickness_in') : (t('cl_thickness') || (lang === 'EN' ? 'Thick.(mm)' : 'Esp.(mm)'))
 const grainLabel = (t, g) => (g === 'horizontal' || g === 'vertical') ? t(`grain_${g}`) : g
 
 const TYPE_COLOR = {
@@ -45,7 +48,7 @@ function exportCSV(cutList, getTypeLabel, t, lang, unit) {
     t('cl_type') || (lang === 'EN' ? 'Type' : 'Tipo'),
     dimHeader(t, unit, 'w'),
     dimHeader(t, unit, 'h'),
-    t('cl_thickness') || (lang === 'EN' ? 'Thick.(mm)' : 'Esp.(mm)'),
+    thickHeader(t, unit, lang),
     t('cl_grain') || (lang === 'EN' ? 'Grain' : 'Veta/Veio'),
     t('cl_edges') || (lang === 'EN' ? 'Edges' : 'Cantos/Bordos')
   ]
@@ -55,7 +58,7 @@ function exportCSV(cutList, getTypeLabel, t, lang, unit) {
     getTypeLabel(p.type),
     dimValue(p.cutWidth, unit),
     dimValue(p.cutHeight, unit),
-    p.thickness,
+    thickValue(p.thickness, unit, lang),
     grainLabel(t, p.grainDirection),
     EDGE_LABEL(p.edgeBanding)
   ])
@@ -110,7 +113,7 @@ function exportPDF(cutList, getTypeLabel, t, lang, unit) {
     t('cl_type') || (lang === 'EN' ? 'Type' : 'Tipo'),
     dimHeader(t, unit, 'w'),
     dimHeader(t, unit, 'h'),
-    t('cl_thickness') || (lang === 'EN' ? 'Thick.(mm)' : 'Esp.(mm)'),
+    thickHeader(t, unit, lang),
     t('cl_grain') || (lang === 'EN' ? 'Grain' : 'Veta/Veio'),
     t('cl_edges') || (lang === 'EN' ? 'Edges' : 'Cantos/Bordos')
   ]]
@@ -120,7 +123,7 @@ function exportPDF(cutList, getTypeLabel, t, lang, unit) {
     getTypeLabel(p.type),
     dimValue(p.cutWidth, unit),
     dimValue(p.cutHeight, unit),
-    p.thickness,
+    thickValue(p.thickness, unit, lang),
     grainLabel(t, p.grainDirection),
     EDGE_LABEL(p.edgeBanding)
   ])
@@ -295,7 +298,7 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
               <Th k="type">{t('cl_type')}</Th>
               <Th k="cutWidth">{dimHeader(t, unit, 'w')}</Th>
               <Th k="cutHeight">{dimHeader(t, unit, 'h')}</Th>
-              <Th k="thickness">{t('cl_thickness')}</Th>
+              <Th k="thickness">{thickHeader(t, unit, lang)}</Th>
               <Th k="grainDirection">{t('cl_grain')}</Th>
               <th scope="col" className="px-3 py-2.5 text-left text-xs font-semibold text-muted uppercase tracking-wider">{t('cl_edges')}</th>
               <th scope="col" className="px-3 py-2.5 w-8" aria-label={t('cl_col_visibility')} />
@@ -338,7 +341,7 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
                 <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (w > PLATE_LONG_MM || (plateIssue === 'SHORT' && w > PLATE_SHORT_MM)) ? 'text-amber-400 font-black' : ''}`}>{f(w)}</td>
                 <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (h > PLATE_LONG_MM || (plateIssue === 'SHORT' && h > PLATE_SHORT_MM)) ? 'text-amber-400 font-black' : ''}`}>{f(h)}</td>
 
-                <td className="px-3 py-2.5 font-mono text-right text-muted">{p.thickness ?? '—'}</td>
+                <td className="px-3 py-2.5 font-mono text-right text-muted">{p.thickness == null ? '—' : thickValue(p.thickness, unit, lang)}</td>
                 <td className="px-3 py-2.5 text-xs text-muted capitalize">{grainLabel(t, p.grainDirection)}</td>
                 <td className="px-3 py-2.5 font-mono text-xs text-primary">{EDGE_LABEL(p.edgeBanding)}</td>
                 {/* ── Botón Ojo ───────────────────────────────────── */}

@@ -813,6 +813,7 @@ export const translations = {
     gal_use: "Usar",
     img_change_photo: "Trocar foto",
     app_plan_free: "Gratuito",
+    cl_thickness_in: "Esp.(in)",
   },
 
   ES: {
@@ -1618,6 +1619,7 @@ export const translations = {
     gal_use: "Usar",
     img_change_photo: "Cambiar foto",
     app_plan_free: "Gratis",
+    cl_thickness_in: "Esp.(in)",
   },
 
   EN: {
@@ -2424,6 +2426,7 @@ export const translations = {
     gal_use: "Use",
     img_change_photo: "Change photo",
     app_plan_free: "Free",
+    cl_thickness_in: "Thick.(in)",
   },
 }
 

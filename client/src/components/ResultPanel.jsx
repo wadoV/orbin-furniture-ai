@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react'
 import { FileText, Download, Save, Trash2, Box, Wrench, DollarSign, Layers, Package, X, Copy, ShieldCheck, Lock } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
-import { formatMoney } from '../lib/formatLocale.js'
+import { formatMoney, formatThickness } from '../lib/formatLocale.js'
+import { localizePieceName } from '../engine/pieceNames.js'
 import { api } from '../api/client.js'
 import CutListTable from './CutListTable.jsx'
 import ValidationReport from './ValidationReport.jsx'
@@ -414,7 +415,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                             p.type === 'standard_door' ? 'bg-[#FFA500]' :
                             'bg-subtle/30'
                           }`} />
-                          <span className={`text-[11px] font-black tracking-tight uppercase transition-colors ${isSelected ? 'text-primary' : 'text-white group-hover:text-primary'}`}>{p.name}</span>
+                          <span className={`text-[11px] font-black tracking-tight uppercase transition-colors ${isSelected ? 'text-primary' : 'text-white group-hover:text-primary'}`}>{localizePieceName(p.name, lang)}</span>
                           {exceedsMdf && (
                             <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
                               {plateOverflowLabel(plateIssue)}
@@ -425,7 +426,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                       <td className="py-3.5 text-center text-[11px] font-black text-white/60">{p.quantity}</td>
                       <td className={`py-3.5 text-right text-[11px] font-mono font-bold tracking-tighter ${exceedsMdf ? 'text-amber-400 font-black' : 'text-white'}`}>{convert(p.width)}</td>
                       <td className={`py-3.5 text-right text-[11px] font-mono font-bold tracking-tighter ${exceedsMdf ? 'text-amber-400 font-black' : 'text-white'}`}>{convert(p.height)}</td>
-                      <td className="py-3.5 text-right pr-2 text-[10px] font-black text-muted">{p.thickness != null ? `${p.thickness}mm` : '—'}</td>
+                      <td className="py-3.5 text-right pr-2 text-[10px] font-black text-muted">{formatThickness(p.thickness, unit, lang)}</td>
 
                       <td className="py-3.5 pr-3 rounded-r-2xl">
                         <button

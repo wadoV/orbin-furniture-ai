@@ -22,14 +22,15 @@ const key = (s) => String(s || '')
   .normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/\s+/g, ' ').trim()
 
-// [ES, PT, EN] — el ES replica el canónico para que traducir NO cambie nada en español.
+// [ES, PT, EN] — el ES replica el canónico salvo las palabras PORTUGUESAS del canónico del motor
+// (gaveta/gavetas → cajón/cajones: «en ES todo ES», UX-1 P2 fixes). El motor sigue emitiendo el canónico.
 const PIECE_NAMES = {
   // ── Carcasa ──
   'lateral izquierdo':   ['Lateral Izquierdo', 'Lateral Esquerda', 'Left Side Panel'],
   'lateral derecho':     ['Lateral Derecho', 'Lateral Direita', 'Right Side Panel'],
   'lateral central':     ['Lateral Central', 'Lateral Central', 'Center Divider'],
-  'montante gavetas':    ['Montante Gavetas', 'Montante Gavetas', 'Drawer Upright'],
-  'montante gavetas central': ['Montante Gavetas Central', 'Montante Central das Gavetas', 'Center Drawer Upright'],
+  'montante gavetas':    ['Montante Cajones', 'Montante Gavetas', 'Drawer Upright'],
+  'montante gavetas central': ['Montante Central de Cajones', 'Montante Central das Gavetas', 'Center Drawer Upright'],
   'techo':               ['Techo', 'Tampo Superior', 'Top Panel'],
   'base inferior':       ['Base Inferior', 'Base Inferior', 'Bottom Panel'],
   'fondo':               ['Fondo', 'Fundo', 'Back Panel'],
@@ -51,7 +52,7 @@ const PIECE_NAMES = {
   'zocalo trasero':      ['Zócalo Trasero', 'Rodapé Traseiro', 'Back Plinth'],
 
   // ── Gavetas / cajones (el motor emite variantes con y sin acento) ──
-  'frente gaveta':          ['Frente Gaveta', 'Frente Gaveta', 'Drawer Front'],
+  'frente gaveta':          ['Frente Cajón', 'Frente Gaveta', 'Drawer Front'],
   'lateral cajon':          ['Lateral Cajón', 'Lateral Gaveta', 'Drawer Side'],
   'frente/trasera cajon':   ['Frente/Trasera Cajón', 'Frente/Traseira Gaveta', 'Drawer Front/Back'],
   'fondo cajon':            ['Fondo Cajón', 'Fundo Gaveta', 'Drawer Bottom'],
