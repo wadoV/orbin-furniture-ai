@@ -12,7 +12,7 @@ import { pieceRectsMM, elevationBox as _elevationBox, chainSegments } from './el
 export const elevationBox = (mod, ox, oy, areaW, areaH) => _elevationBox(mod, ox, oy, areaW, areaH, 20)
 
 // Cota en mm: entero si lo es, un decimal si no (122,5 — nunca redondea un tramo a otro valor).
-const fmtMM = (v) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','))
+const fmtMM = (v) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1))
 
 export function drawElevation(doc, mod, ox, oy, areaW, areaH, opts = {}) {
   const cfg = mod.configuration || {}

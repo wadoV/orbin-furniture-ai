@@ -13,6 +13,7 @@ import { pieceRectsMM, hasProjectablePieces } from './elevationModel.js'
 //   emitiendo canónicos; acá sólo se presentan. Ver pieceNames.js para la regla de
 //   coherencia con la etiqueta térmica y el CSV.
 import { localizePieceName } from './pieceNames.js'
+import { materialLabel, criteriaLine, unitDeclaration, scaleText as realScaleText } from './shopDocs.js'
 import { localizeAdjustment } from './adjustmentMessages.js'
 
 const PALETTES = {
@@ -34,7 +35,7 @@ const PLAN_I18N = {
     locale:'pt-BR',
     title_module:'PLANO DE MONTAGEM', title_conjunto:'PLANO DE CONJUNTO',
     modules_word:'módulos',
-    subtitle:'Motor paramétrico Orbin · medidas reais · mm · MDF {t} mm',
+    subtitle:'Motor paramétrico Orbin · medidas reais · {u} · {m}',
     subtitle_conjunto:'Vista frontal do conjunto · largura total {w} mm',
     view_alzado:'ALÇADO FRONTAL', view_planta:'PLANTA SUPERIOR', view_iso:'ISOMÉTRICO',
     avisos:'OBSERVAÇÕES',
@@ -57,7 +58,7 @@ const PLAN_I18N = {
     locale:'es-ES',
     title_module:'PLANO DE MONTAJE', title_conjunto:'PLANO DE CONJUNTO',
     modules_word:'módulos',
-    subtitle:'Motor paramétrico Orbin · medidas reales · mm · MDF {t} mm',
+    subtitle:'Motor paramétrico Orbin · medidas reales · {u} · {m}',
     subtitle_conjunto:'Vista frontal del conjunto · ancho total {w} mm',
     view_alzado:'ALZADO FRONTAL', view_planta:'PLANTA SUPERIOR', view_iso:'ISOMÉTRICO',
     avisos:'OBSERVACIONES',
@@ -80,7 +81,7 @@ const PLAN_I18N = {
     locale:'en-US',
     title_module:'ASSEMBLY PLAN', title_conjunto:'ASSEMBLY OVERVIEW',
     modules_word:'modules',
-    subtitle:'Orbin parametric engine · real dimensions · mm · MDF {t} mm',
+    subtitle:'Orbin parametric engine · real dimensions · {u} · {m}',
     subtitle_conjunto:'Front view of assembly · total width {w} mm',
     view_alzado:'FRONT ELEVATION', view_planta:'TOP VIEW', view_iso:'ISOMETRIC',
     avisos:'NOTES',
@@ -141,7 +142,9 @@ function cfgOf(module) {
     // ★ 2026-07-26: altura de INSTALACIÓN (piso → borde inferior). Sin este pass-through
     //   el conjunto veía mountHeight undefined y dibujaba el aéreo APOYADO EN EL PISO
     //   (mismo gotcha que moduleType del desk en la ronda 3). 0 = apoyado.
-    mountHeight: Math.max(0, num(c.mountHeight, 0)) }
+    mountHeight: Math.max(0, num(c.mountHeight, 0)),
+    // A2/F-03: material del DISEÑO (lo que emite el motor); los planos lo imprimen desde acá.
+    materialId: c.materialId, materialName: c.materialName }
 }
 
 // ── Agrupa piezas para la lista de cortes (largo = mayor, ancho = menor) ──
@@ -508,23 +511,31 @@ export const CAJETIN_FIELDS = {
   data:       { x: 902, y: 60, w: 72,  h: 16 },
 }
 
+/** F-10: valores por defecto de los campos editables del cajetín (nunca vacíos). */
+export function cajetinDefaults(lang) { const D = LX(lang); return { empresa: D.def_empresa, setor: D.def_setor } }
+
 function buildCajetin(company, cfg, pieceCount, P, D, editable) {
   const co = company || {}
-  const trunc = (str, len) => (str && str.length > len) ? str.substring(0, len - 1) + '…' : str;
-  const f = (k, v, maxL = 22) => `<text x="0" y="0" font-size="8.5" fill="${P.muted}" letter-spacing=".4">${esc(k)}</text><text x="0" y="13" font-size="11" font-weight="600" fill="${P.text}">${esc(trunc(v, maxL))}</text>`
+  // F-10: sin campos truncados ni solapados: el texto se ACHICA para caber en su caja (px del viewBox).
+  const fit = (v, boxW, base = 11) => {
+    const len = Math.max(1, String(v ?? '').length)
+    return Math.max(6.5, Math.min(base, Math.floor((boxW / (len * 0.58)) * 10) / 10))
+  }
+  const f = (k, v, boxW = 66) => `<text x="0" y="0" font-size="8.5" fill="${P.muted}" letter-spacing=".4">${esc(k)}</text><text x="0" y="13" font-size="${fit(v, boxW)}" font-weight="600" fill="${P.text}">${esc(v)}</text>`
   // Campo intencionalmente vacío: el valor lo aporta un campo AcroForm editable
   // superpuesto en el PDF. Si lo rasterizáramos aquí, el texto quedaría "quemado"
   // debajo del campo y el marcenario vería el nombre viejo por detrás.
   const fEdit = (k, w) => `<text x="0" y="0" font-size="8.5" fill="${P.muted}" letter-spacing=".4">${esc(k)}</text>` +
                           `<line x1="0" y1="17" x2="${w}" y2="17" stroke="${P.rule}" stroke-width="0.8"/>`
   const F = CAJETIN_FIELDS
+  const matText = materialLabel(cfg, cfg.thickness, 'mm')   // A2: el del diseño (nunca el del formulario de empresa)
   let g = ''
-  g += `<g transform="translate(708,26)">${editable ? fEdit(D.cj_empresa, F.empresa.w) : f(D.cj_empresa, co.empresa || co.name || D.def_empresa, 18)}</g>`
-  g += `<g transform="translate(708,58)">${editable ? fEdit(D.cj_setor, F.setor.w) : f(D.cj_setor, co.setor || D.def_setor, 18)}</g>`
-  g += `<g transform="translate(832,26)">${f(D.cj_material, co.material || `MDF ${cfg.thickness} mm`, 12)}</g>`
-  g += `<g transform="translate(832,58)">${editable ? fEdit(D.cj_desenhista, F.desenhista.w) : f(D.cj_desenhista, co.desenhista || '—', 12)}</g>`
-  g += `<g transform="translate(902,26)">${f(D.cj_pecas, String(pieceCount), 8)}</g>`
-  g += `<g transform="translate(902,58)">${editable ? fEdit(D.cj_data, F.data.w) : f(D.cj_data, co.data || new Date().toLocaleDateString(D.locale), 12)}</g>`
+  g += `<g transform="translate(708,26)">${editable ? fEdit(D.cj_empresa, F.empresa.w) : f(D.cj_empresa, co.empresa || co.name || D.def_empresa, 118)}</g>`
+  g += `<g transform="translate(708,58)">${editable ? fEdit(D.cj_setor, F.setor.w) : f(D.cj_setor, co.setor || D.def_setor, 118)}</g>`
+  g += `<g transform="translate(832,26)">${f(D.cj_material, matText, 64)}</g>`
+  g += `<g transform="translate(832,58)">${editable ? fEdit(D.cj_desenhista, F.desenhista.w) : f(D.cj_desenhista, co.desenhista || '—', 66)}</g>`
+  g += `<g transform="translate(902,26)">${f(D.cj_pecas, String(pieceCount), 72)}</g>`
+  g += `<g transform="translate(902,58)">${editable ? fEdit(D.cj_data, F.data.w) : f(D.cj_data, co.data || new Date().toLocaleDateString(D.locale), 72)}</g>`
   return g
 }
 
@@ -563,16 +574,9 @@ function planLayout(cfg) {
 //   Si cambia PLAN_VIEWBOX o el tamaño de página, este factor debe seguirlos.
 const PLAN_PAGE_MM = { w: 297, h: 210 }              // A4 apaisado
 const MM_PER_UNIT = Math.min(PLAN_PAGE_MM.w / 1000, PLAN_PAGE_MM.h / 740)
-// Se redondea a la escala normalizada más cercana (1:5, 1:10, 1:20…) y se marca "≈"
-// cuando no cae exacta: un plano no se acota a "1:8.2", se dice a qué escala se leyó.
-const NORMALIZED_SCALES = [1, 2, 5, 10, 20, 25, 50, 100, 200]
-const scaleLabel = (s) => {
-  if (!(s > 0)) return ''
-  const ratio = 1 / (s * MM_PER_UNIT)              // 1 : ratio sobre el papel
-  const near = NORMALIZED_SCALES.reduce((b, n) => Math.abs(n - ratio) < Math.abs(b - ratio) ? n : b)
-  const exact = Math.abs(near - ratio) / ratio < 0.02
-  return `${exact ? '' : '≈'}1:${near}`
-}
+// F-17: se imprime la escala CALCULADA (1:7.6), sin redondear a una «normalizada»: antes decía «≈1:10»
+// o «1:8» cuando la real era 1:7,6. Sin dato → «sin escala».
+const scaleLabel = (s, lang) => realScaleText(s > 0 ? 1 / (s * MM_PER_UNIT) : null, lang)
 
 // ── Observaciones de fabricación ─────────────────────────────────────────────
 // Las desviaciones respecto al pedido (menos gavetas de las pedidas, fondo que se
@@ -651,13 +655,16 @@ function buildCutlist(rows, P, y0, D) {
   return g
 }
 
-function sheetHeader(title, subtitle, P) {
+// F-02/F-05: el criterio de medida (bruto) y la unidad viajan EN la hoja.
+const docNote = (lang) => `${criteriaLine(lang)} · ${unitDeclaration(lang, 'mm')}`
+function sheetHeader(title, subtitle, P, note) {
   let g = `<rect x="0" y="0" width="1000" height="740" fill="${P.bg}"/>`
   g += `<rect x="16" y="16" width="968" height="708" fill="none" stroke="${P.frame}" stroke-width="1.4"/>`
   g += `<line x1="16" y1="92" x2="984" y2="92" stroke="${P.frame}" stroke-width="1.4"/>`
   g += `<line x1="694" y1="16" x2="694" y2="92" stroke="${P.thin}" stroke-width="1"/>`
   g += `<text x="36" y="44" font-size="15" font-weight="800" fill="${P.text}">${esc(title)}</text>`
   g += `<text x="36" y="63" font-size="11" fill="${P.muted}">${esc(subtitle)}</text>`
+  if (note) g += `<text x="36" y="80" font-size="9" fill="${P.muted}" letter-spacing=".3">${esc(note)}</text>`
   return g
 }
 function orbinSeal(P, D) {
@@ -795,7 +802,7 @@ export function generateModulePlanSVG(module, options = {}) {
   const modName = (module && (module.id || module.name)) || label
 
   let s = `<svg viewBox="0 0 1000 740" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif">`
-  s += sheetHeader(`${D.title_module} — ${label}`, D.subtitle.replace('{t}', cfg.thickness), P)
+  s += sheetHeader(`${D.title_module} — ${label}`, D.subtitle.replace('{u}', 'mm').replace('{m}', materialLabel(cfg, cfg.thickness, 'mm')), P, docNote(lang))
   s += buildCajetin(options.company, cfg, pieceCount, P, D, options.editableFields)
 
   // ── LEYENDA ENCIMA (banda horizontal) — deja el ancho libre al dibujo ──
@@ -809,7 +816,7 @@ export function generateModulePlanSVG(module, options = {}) {
   // ── VISTA FRONTAL (alzado) — PRIMERO, grande, VECTORIAL (no captura 3D) ──
   const alzScale = Math.min(600 / Math.max(1, cfg.width), 380 / Math.max(1, cfg.height))
   s += `<text x="36" y="146" font-size="12" font-weight="800" letter-spacing="1.5" fill="${P.vh}">1 · ${D.view_alzado}</text>`
-  s += `<text x="${COLX - 20}" y="146" text-anchor="end" font-size="9" fill="${P.muted}" letter-spacing=".6">esc. ${scaleLabel(alzScale)}</text>`
+  s += `<text x="${COLX - 20}" y="146" text-anchor="end" font-size="9" fill="${P.muted}" letter-spacing=".6">esc. ${scaleLabel(alzScale, lang)}</text>`
   // Alzado UNIFICADO: proyecta las piezas reales del módulo (misma fuente que el
   // Plano Ejecutivo). Cubre cualquier topología; sin captura 3D.
   s += buildAlzadoUnified(module, { x: 110, y: 164, w: 560, h: 372 }, P, D)
@@ -849,7 +856,7 @@ export function generateConjuntoPlanSVG(modules, options = {}) {
   const totalW = mods.reduce((a, m) => a + cfgOf(m).width, 0) || 1
   const maxH = Math.max(1, ...mods.map(m => cfgOf(m).height))
   let s = `<svg viewBox="0 0 1000 740" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif">`
-  s += sheetHeader(`${D.title_conjunto} — ${mods.length} ${D.modules_word}`, D.subtitle_conjunto.replace('{w}', totalW), P)
+  s += sheetHeader(`${D.title_conjunto} — ${mods.length} ${D.modules_word}`, D.subtitle_conjunto.replace('{w}', totalW), P, docNote(lx0(options.lang)))
   const allRows = groupPieces(mods.flatMap(m => (m && m.pieces) || []), options.lang)
   s += buildCajetin(options.company, cfgOf(mods[0] || {}), allRows.reduce((a, r) => a + r.qty, 0), P, D, options.editableFields)
   // banda de alzados — altura ampliada: con 300px un conjunto de roperos altos
@@ -1009,7 +1016,7 @@ export function generateCutlistSheetsSVG(modules, options = {}) {
     const subtitle = D.cut_sheet_total.replace('{n}', totalQty).replace('{u}', rows.length) +
       (pageCount > 1 ? ` · ${D.cut_sheet_of.replace('{n}', pg + 1).replace('{m}', pageCount)}` : '')
     let s = `<svg viewBox="0 0 1000 740" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif">`
-    s += sheetHeader(D.cut_sheet_title, subtitle, P)
+    s += sheetHeader(D.cut_sheet_title, subtitle, P, docNote(lx0(options.lang)))
     s += colHeader(COLS[0])
     if (pageRows.length > rowsPerCol) s += colHeader(COLS[1])
     pageRows.forEach((r, i) => {
