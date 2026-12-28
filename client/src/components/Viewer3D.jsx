@@ -8,7 +8,7 @@
  * FIX: React 18 StrictMode double-mount handled via initRef guard.
  */
 
-import { useEffect, useRef, useCallback, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useCallback, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
@@ -34,6 +34,7 @@ import { normalizeRotation, rotationOffset, moduleWorldBox, buildDimensionPlan, 
 import { buildDimensionOverlay, buildAxesOverlay, disposeOverlay } from '../lib/dimensionOverlay.js'
 import { countertopEligibility, buildCountertopClusters } from '../lib/countertopLayout.js'
 import { pieceCardLift } from '../lib/pieceCardPlacement.js'
+import { emptyStatePadX, emptyStateShiftY } from '../lib/emptyStateLayout.js'
 
 // Captura técnica (plano gris CAD): esconde y restaura las texturas PBR (bumpMap)
 // para que las vistas del plano queden en gris plano, sin veta de madera. [2026-07]
@@ -2679,6 +2680,41 @@ export default function Viewer3D({
   // --- Empty State ---
   const isEmpty = modules.length === 0
 
+  // ★ UX-1 micro-fixes R2 · Punto 2: el estado vacío se coloca en el ÁREA LIBRE del visor (entre los rieles
+  //   izquierdo y de zoom), centrado y con el texto envuelto; ver lib/emptyStateLayout.js. Sólo presentación.
+  const emptyRef = useRef(null)
+  useLayoutEffect(() => {
+    if (!isEmpty || !isReady) return undefined
+    const root = viewerRootRef.current, box = emptyRef.current
+    const content = box && box.firstElementChild
+    if (!root || !content) return undefined
+    const icon = content.querySelector('svg')
+    const place = () => {
+      const rr = root.getBoundingClientRect()
+      if (!rr.width) return
+      const rel = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left - rr.left, r: r.right - rr.left, t: r.top - rr.top, b: r.bottom - rr.top } }
+      const rails = [rel(root.querySelector('[data-testid="left-rail"]')), rel(root.querySelector('[data-testid="zoom-rail"]'))].filter(Boolean)
+      const { padX, blocked } = emptyStatePadX({ width: rr.width, rails })
+      box.style.paddingLeft = box.style.paddingRight = padX + 'px'
+      const attempt = (compact) => {
+        if (icon) icon.style.display = compact ? 'none' : ''
+        content.style.transform = ''
+        const c = content.getBoundingClientRect()
+        return emptyStateShiftY({ height: rr.height, blockTop: c.top - rr.top, blockH: c.height, blocked })
+      }
+      let res = attempt(false)
+      if (!res.fits) res = attempt(true)          // sin hueco con icono → compacto (sin icono)
+      if (res.fits && res.shift) content.style.transform = `translateY(${Math.round(res.shift)}px)`
+    }
+    place()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null
+    if (ro) {
+      ro.observe(root)
+      root.querySelectorAll('[data-testid="left-rail"],[data-testid="zoom-rail"]').forEach(e => ro.observe(e))
+    }
+    return () => { if (ro) ro.disconnect() }
+  }, [isEmpty, isReady, lang])
+
   // --- AR Export Logic ---
   const handleViewInAR = useCallback(() => {
     if (!groupRef.current) return
@@ -2774,12 +2810,14 @@ export default function Viewer3D({
         </div>
       )}
 
-      {/* Empty state */}
+      {/* Empty state — colocado en el área libre entre rieles (ver useLayoutEffect `emptyRef`) */}
       {isEmpty && isReady && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
-          <Box size={64} className="text-white/10 mb-4" />
-          <p className="text-white/60 text-sm font-bold uppercase tracking-widest">{t('empty_viewer') || 'Configure y genere su mueble'}</p>
-          <p className="text-white/60 text-xs mt-2 uppercase tracking-wider">{t('empty_viewer_hint') || 'Use el panel izquierdo para definir parametros'}</p>
+        <div ref={emptyRef} data-testid="empty-state" className="absolute inset-0 flex flex-col items-center justify-center px-4 pointer-events-none z-10">
+          <div data-testid="empty-state-content" className="flex flex-col items-center text-center max-w-full">
+            <Box size={64} className="text-white/10 mb-4" />
+            <p className="text-white/60 text-sm font-bold uppercase tracking-widest text-balance break-words max-w-full">{t('empty_viewer') || 'Configure y genere su mueble'}</p>
+            <p className="text-white/60 text-xs mt-2 uppercase tracking-wider text-balance break-words max-w-full">{t('empty_viewer_hint') || 'Use el panel izquierdo para definir parametros'}</p>
+          </div>
         </div>
       )}
 
@@ -3116,7 +3154,7 @@ export default function Viewer3D({
       {/* ─── [2026-10-11] Old standalone right toolbar — fusionada en barra unificada ─── */}
 
       {/* ─── Zoom controls (+ / -) — right side, vertically centered ─── */}
-      <div className="absolute top-1/2 -translate-y-1/2 right-4 flex flex-col gap-2 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20">
+      <div data-testid="zoom-rail" className="absolute top-1/2 -translate-y-1/2 right-4 flex flex-col gap-2 bg-black/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10 shadow-2xl z-30 transition-all duration-300 hover:border-white/20">
         <button
           onClick={() => zoomCamera('in')}
           className="p-2.5 rounded-xl transition-all duration-200 group/btn relative hover:bg-white/10 text-white/80 hover:text-white"
