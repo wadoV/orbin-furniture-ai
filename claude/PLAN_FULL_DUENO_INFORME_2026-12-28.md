@@ -51,3 +51,35 @@ Fecha: 2026-12-28 · Alcance: Tarea 1 (mapa), Tarea 2 (desbloqueo), Tarea 3 (tes
 2. **DXF, SketchUp y Nesting no tienen compuerta**: un usuario `free` ya los obtiene hoy. Decisión de negocio pendiente: ¿es intencional?
 3. **Espesores y chat dependen casi por completo del cliente** (solo la cuota de IA diaria es de servidor).
 4. **`/api/vision/analyze-space` consume IA sin cuota de plan.**
+
+## 2. Tarea 2 — Desbloqueo: mecanismo usado y cuenta
+
+### 2.1 Cuenta del dueño (identificada desde el sistema)
+
+| Campo | Valor |
+|---|---|
+| Email | `ejvm280890@gmail.com` (la misma que la memoria de auth de Orbin documenta como la cuenta de pruebas de Eduardo) |
+| User id | `170da6d6-05c8-4700-93df-b8b3541cd358` |
+| Proveedores | email y Google |
+| `app_metadata.plan` | **`enterprise`** (ya lo era antes de esta tarea) |
+| Stripe | sin suscripción ni customer: no hay un webhook que pueda bajarla de plan |
+| Creada | 2026-06-27 |
+
+Conteo de usuarios en el proyecto Supabase que usan client y server (mismo proyecto): 3 en total, `free` 2, `enterprise` 1.
+
+### 2.2 Qué se hizo y qué no
+
+- **Mecanismo: opción 1 (el plan es un dato).** La cuenta ya estaba en el nivel máximo por el camino real (`app_metadata.plan`, que escribe `upgradeUserPlan()` / `set-user-plan.js`). No hizo falta ninguna escritura.
+- **No se tocó ninguna compuerta, constante, `.env` ni fila de Supabase.** No se agregó ninguna «anulación de dueño» ni puerta trasera.
+- **Por qué no se hizo la anulación para el perfil demo:** `Demo Taller` es el perfil que ven los talleres en las demos del piloto. Darle `enterprise` cambiaría lo que ven los clientes. Eduardo eligió la opción de cuenta real (decisión del 2026-12-28).
+
+### 2.3 Cómo ver todo desbloqueado en la app local
+
+La causa del bloqueo es el modo demo, no el plan. Para entrar como dueño hay que apagar el demo y autenticarse con la cuenta real:
+
+1. `client/.env`: `VITE_DEMO_MODE=false`.
+2. `server/.env`: `DEMO_MODE=false` **y agregar `SUPABASE_ANON_KEY`** (mismo valor público que `VITE_SUPABASE_ANON_KEY`). Hoy falta en `server/.env` (sí figura en `.env.example`): con demo apagado, `requireAuth` responde 503 «Servicio de autenticación no disponible» a todo lo autenticado.
+3. Iniciar sesión con `ejvm280890@gmail.com` (Google o email).
+
+> Regla de equipo: **avisar a Jess antes de cambiar valores en `server/.env`.** En esta tarea no se editó ningún `.env`; las pruebas pasaron esas variables solo al proceso.
+> Al volver a activar `DEMO_MODE=true` el piloto vuelve a Pro, que es lo esperado.
