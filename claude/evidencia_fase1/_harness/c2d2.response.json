@@ -1,0 +1,1259 @@
+{
+ "success": true,
+ "design": {
+  "success": true,
+  "specAdjustments": [
+   {
+    "code": "DRAWER_BOX_CLAMPED_TIE_RAIL",
+    "severity": "warning",
+    "field": "numDrawers",
+    "requested": 172,
+    "applied": 106,
+    "params": {
+     "drawer": 2,
+     "requested": 172,
+     "applied": 106,
+     "tieH": 70,
+     "belowMin": false,
+     "minFront": 80
+    },
+    "message": "Gaveta 2: la caja se redujo de 172 a 106 mm para no chocar con el travesaño de 70 mm."
+   }
+  ],
+  "hasSpecAdjustments": true,
+  "drawerBox": {
+   "depth": 500,
+   "height": 172,
+   "outerWidth": 738,
+   "wallThickness": 18
+  },
+  "id": "ORB-63C8A0D4",
+  "type": "base",
+  "version": "4.6.0",
+  "engineVersion": "4.6.0",
+  "frame": "piece-frame/1",
+  "generatedAt": "2026-12-28T16:54:18.034Z",
+  "units": "mm",
+  "dimensions": {
+   "external": {
+    "width": 800,
+    "height": 720,
+    "depth": 580
+   },
+   "internal": {
+    "width": 764,
+    "height": 620,
+    "depth": 556
+   }
+  },
+  "configuration": {
+   "moduleType": "base",
+   "width": 800,
+   "height": 720,
+   "depth": 580,
+   "thickness": 18,
+   "backThickness": 6,
+   "numShelves": 0,
+   "numDrawers": 2,
+   "drawerHeight": 180,
+   "numDividers": 0,
+   "drawerLayout": "vertical",
+   "hasDoors": true,
+   "numDoors": 2,
+   "doorType": "hinged",
+   "edgeBandingType": "thin",
+   "edgeBandThickness": 0.5,
+   "baseboard": true,
+   "baseboardHeight": 100,
+   "baseType": "recessed",
+   "legHeight": 100,
+   "topStyle": null,
+   "doorStyle": null,
+   "tamponado": "none",
+   "hasCountertop": true,
+   "handleType": "standard",
+   "hasHangingRod": false,
+   "doorFinish": null,
+   "hasLed": false,
+   "countertopMaterial": null,
+   "pedestalWidth": 400,
+   "nicheHeight": 0,
+   "drawerColumns": null,
+   "drawerPrivacyPanel": true,
+   "drawerRailHeight": 50,
+   "mountHeight": null,
+   "drawerFrontStyle": "flat",
+   "cavaCncWidth": 140,
+   "cavaCncDepth": 35,
+   "slidingDoorSheets": 2,
+   "puxadorCava45": false,
+   "alturaTraviesaCava": 50,
+   "puxadorCavaAereo": false,
+   "tamponadoInferior": true,
+   "cavaOverhang": null,
+   "ovenPanel": false,
+   "ovenNicheHeight": 600,
+   "topTieRails": true,
+   "tieRailHeight": null,
+   "slidingSheetOverlap": 100,
+   "specAdjustments": [
+    {
+     "code": "DRAWER_BOX_CLAMPED_TIE_RAIL",
+     "severity": "warning",
+     "field": "numDrawers",
+     "requested": 172,
+     "applied": 106,
+     "params": {
+      "drawer": 2,
+      "requested": 172,
+      "applied": 106,
+      "tieH": 70,
+      "belowMin": false,
+      "minFront": 80
+     },
+     "message": "Gaveta 2: la caja se redujo de 172 a 106 mm para no chocar con el travesaño de 70 mm."
+    }
+   ],
+   "tamponadoThickness": 18,
+   "panelVista": "ninguno",
+   "fijacion": "minifix",
+   "topShelf": true
+  },
+  "pieces": [
+   {
+    "id": "LAT-L-001",
+    "name": "Lateral Izquierdo",
+    "type": "lateral",
+    "orientation": "x",
+    "width": 562,
+    "height": 720,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 9,
+    "y": 360,
+    "z": 281,
+    "grainDirection": "vertical",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "",
+    "frontType": null
+   },
+   {
+    "id": "LAT-R-002",
+    "name": "Lateral Derecho",
+    "type": "lateral",
+    "orientation": "x",
+    "width": 562,
+    "height": 720,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 791,
+    "y": 360,
+    "z": 281,
+    "grainDirection": "vertical",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "",
+    "frontType": null
+   },
+   {
+    "id": "TRAV-F-003",
+    "name": "Travesaño Frontal",
+    "type": "tie_strip",
+    "orientation": "z",
+    "width": 764,
+    "height": 70,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 400,
+    "y": 685,
+    "z": 551,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "Refuerzo Estructural",
+    "frontType": null
+   },
+   {
+    "id": "TRAV-B-004",
+    "name": "Travesaño Trasero",
+    "type": "tie_strip",
+    "orientation": "z",
+    "width": 764,
+    "height": 70,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 400,
+    "y": 685,
+    "z": 15,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "Refuerzo Estructural",
+    "frontType": null
+   },
+   {
+    "id": "BASE-005",
+    "name": "Base Inferior",
+    "type": "piso",
+    "orientation": "y",
+    "width": 764,
+    "height": 562,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 400,
+    "y": 109,
+    "z": 281,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "",
+    "frontType": null
+   },
+   {
+    "id": "FUNDO-006",
+    "name": "Fondo",
+    "type": "fondo",
+    "orientation": "z",
+    "width": 764,
+    "height": 532,
+    "thickness": 6,
+    "quantity": 1,
+    "x": 400,
+    "y": 384,
+    "z": 3,
+    "grainDirection": "none",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "",
+    "frontType": null
+   },
+   {
+    "id": "RODAPIE-FRONTAL-007",
+    "name": "Zócalo Frontal",
+    "type": "baseboard",
+    "orientation": "z",
+    "width": 764,
+    "height": 100,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 400,
+    "y": 50,
+    "z": 471,
+    "grainDirection": "vertical",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "Recuo 100mm (estándar marcenaria BR)",
+    "frontType": null
+   },
+   {
+    "id": "RODAPIE-TRASERO-008",
+    "name": "Zócalo Trasero",
+    "type": "baseboard",
+    "orientation": "z",
+    "width": 764,
+    "height": 100,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 400,
+    "y": 50,
+    "z": 109,
+    "grainDirection": "vertical",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "Recuo 100mm (estándar marcenaria BR)",
+    "frontType": null
+   },
+   {
+    "id": "GAV-FF-009",
+    "name": "Frente Gaveta 1",
+    "type": "drawer_front",
+    "orientation": "z",
+    "width": 760,
+    "height": 173,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 400,
+    "y": 449,
+    "z": 571,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "all": true
+    },
+    "notes": "Holgura 2mm/lado",
+    "frontType": "drawer_front",
+    "drawerGroupId": "DRW-1"
+   },
+   {
+    "id": "GAV-LAT-010",
+    "name": "Lateral Cajón 1",
+    "type": "drawer_box",
+    "orientation": "x",
+    "width": 500,
+    "height": 172,
+    "thickness": 18,
+    "quantity": 2,
+    "x": 400,
+    "y": 449,
+    "z": 293,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "top": true
+    },
+    "notes": "",
+    "frontType": null,
+    "instances": [
+     {
+      "x": 40,
+      "y": 448.5,
+      "z": 293
+     },
+     {
+      "x": 760,
+      "y": 448.5,
+      "z": 293
+     }
+    ],
+    "drawerGroupId": "DRW-1"
+   },
+   {
+    "id": "GAV-EST-011",
+    "name": "Frente/Trasera Cajón 1",
+    "type": "drawer_box",
+    "orientation": "z",
+    "width": 702,
+    "height": 172,
+    "thickness": 18,
+    "quantity": 2,
+    "x": 400,
+    "y": 449,
+    "z": 293,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "",
+    "frontType": null,
+    "instances": [
+     {
+      "x": 400,
+      "y": 448.5,
+      "z": 52
+     },
+     {
+      "x": 400,
+      "y": 448.5,
+      "z": 534
+     }
+    ],
+    "drawerGroupId": "DRW-1"
+   },
+   {
+    "id": "GAV-FUNDO-012",
+    "name": "Fondo Cajón 1",
+    "type": "drawer_bottom",
+    "orientation": "y",
+    "width": 738,
+    "height": 500,
+    "thickness": 6,
+    "quantity": 1,
+    "x": 400,
+    "y": 366,
+    "z": 293,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "none": true
+    },
+    "notes": "Fondo ranurado 6mm (estándar)",
+    "frontType": null,
+    "drawerGroupId": "DRW-1"
+   },
+   {
+    "id": "GAV-FF-013",
+    "name": "Frente Gaveta 2",
+    "type": "drawer_front",
+    "orientation": "z",
+    "width": 760,
+    "height": 173,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 400,
+    "y": 629,
+    "z": 571,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "all": true
+    },
+    "notes": "Holgura 2mm/lado",
+    "frontType": "drawer_front",
+    "drawerGroupId": "DRW-2"
+   },
+   {
+    "id": "GAV-LAT-014",
+    "name": "Lateral Cajón 2",
+    "type": "drawer_box",
+    "orientation": "x",
+    "width": 500,
+    "height": 106,
+    "thickness": 18,
+    "quantity": 2,
+    "x": 400,
+    "y": 596,
+    "z": 293,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "top": true
+    },
+    "notes": "",
+    "frontType": null,
+    "instances": [
+     {
+      "x": 40,
+      "y": 595.5,
+      "z": 293
+     },
+     {
+      "x": 760,
+      "y": 595.5,
+      "z": 293
+     }
+    ],
+    "drawerGroupId": "DRW-2"
+   },
+   {
+    "id": "GAV-EST-015",
+    "name": "Frente/Trasera Cajón 2",
+    "type": "drawer_box",
+    "orientation": "z",
+    "width": 702,
+    "height": 106,
+    "thickness": 18,
+    "quantity": 2,
+    "x": 400,
+    "y": 596,
+    "z": 293,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "",
+    "frontType": null,
+    "instances": [
+     {
+      "x": 400,
+      "y": 595.5,
+      "z": 52
+     },
+     {
+      "x": 400,
+      "y": 595.5,
+      "z": 534
+     }
+    ],
+    "drawerGroupId": "DRW-2"
+   },
+   {
+    "id": "GAV-FUNDO-016",
+    "name": "Fondo Cajón 2",
+    "type": "drawer_bottom",
+    "orientation": "y",
+    "width": 738,
+    "height": 500,
+    "thickness": 6,
+    "quantity": 1,
+    "x": 400,
+    "y": 546,
+    "z": 293,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "none": true
+    },
+    "notes": "Fondo ranurado 6mm (estándar)",
+    "frontType": null,
+    "drawerGroupId": "DRW-2"
+   },
+   {
+    "id": "PRIV_SEP-017",
+    "name": "Repisa Separadora (encima gavetas)",
+    "type": "shelf",
+    "orientation": "y",
+    "width": 762,
+    "height": 536,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 400,
+    "y": 337,
+    "z": 284,
+    "grainDirection": "horizontal",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "Separador estructural gavetas/estantes",
+    "frontType": null
+   },
+   {
+    "id": "PORTA-018",
+    "name": "Puerta 1",
+    "type": "standard_door",
+    "orientation": "z",
+    "width": 398,
+    "height": 253,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 200,
+    "y": 229,
+    "z": 571,
+    "grainDirection": "vertical",
+    "edgeBanding": {
+     "all": true
+    },
+    "notes": "Bisagra Reforzada",
+    "frontType": "standard_door"
+   },
+   {
+    "id": "PORTA-019",
+    "name": "Puerta 2",
+    "type": "standard_door",
+    "orientation": "z",
+    "width": 398,
+    "height": 253,
+    "thickness": 18,
+    "quantity": 1,
+    "x": 600,
+    "y": 229,
+    "z": 571,
+    "grainDirection": "vertical",
+    "edgeBanding": {
+     "all": true
+    },
+    "notes": "Bisagra Reforzada",
+    "frontType": "standard_door"
+   }
+  ],
+  "cutList": [
+   {
+    "id": "LAT-L-001",
+    "name": "Lateral Izquierdo",
+    "type": "lateral",
+    "nominalWidth": 562,
+    "nominalHeight": 720,
+    "cutWidth": 561.5,
+    "cutHeight": 720,
+    "thickness": 18,
+    "grainDirection": "vertical",
+    "orientation": "x",
+    "edgeBanding": {
+     "front": true
+    }
+   },
+   {
+    "id": "LAT-R-002",
+    "name": "Lateral Derecho",
+    "type": "lateral",
+    "nominalWidth": 562,
+    "nominalHeight": 720,
+    "cutWidth": 561.5,
+    "cutHeight": 720,
+    "thickness": 18,
+    "grainDirection": "vertical",
+    "orientation": "x",
+    "edgeBanding": {
+     "front": true
+    }
+   },
+   {
+    "id": "TRAV-F-003",
+    "name": "Travesaño Frontal",
+    "type": "tie_strip",
+    "nominalWidth": 764,
+    "nominalHeight": 70,
+    "cutWidth": 764,
+    "cutHeight": 69.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "z",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "Refuerzo Estructural"
+   },
+   {
+    "id": "TRAV-B-004",
+    "name": "Travesaño Trasero",
+    "type": "tie_strip",
+    "nominalWidth": 764,
+    "nominalHeight": 70,
+    "cutWidth": 764,
+    "cutHeight": 69.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "z",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "Refuerzo Estructural"
+   },
+   {
+    "id": "BASE-005",
+    "name": "Base Inferior",
+    "type": "piso",
+    "nominalWidth": 764,
+    "nominalHeight": 562,
+    "cutWidth": 764,
+    "cutHeight": 561.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "y",
+    "edgeBanding": {
+     "front": true
+    }
+   },
+   {
+    "id": "FUNDO-006",
+    "name": "Fondo",
+    "type": "fondo",
+    "nominalWidth": 764,
+    "nominalHeight": 532,
+    "cutWidth": 764,
+    "cutHeight": 531.5,
+    "thickness": 6,
+    "grainDirection": "none",
+    "orientation": "z",
+    "edgeBanding": {
+     "front": true
+    }
+   },
+   {
+    "id": "RODAPIE-FRONTAL-007",
+    "name": "Zócalo Frontal",
+    "type": "baseboard",
+    "nominalWidth": 764,
+    "nominalHeight": 100,
+    "cutWidth": 764,
+    "cutHeight": 99.5,
+    "thickness": 18,
+    "grainDirection": "vertical",
+    "orientation": "z",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "Recuo 100mm (estándar marcenaria BR)"
+   },
+   {
+    "id": "RODAPIE-TRASERO-008",
+    "name": "Zócalo Trasero",
+    "type": "baseboard",
+    "nominalWidth": 764,
+    "nominalHeight": 100,
+    "cutWidth": 764,
+    "cutHeight": 99.5,
+    "thickness": 18,
+    "grainDirection": "vertical",
+    "orientation": "z",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "Recuo 100mm (estándar marcenaria BR)"
+   },
+   {
+    "id": "GAV-FF-009",
+    "name": "Frente Gaveta 1",
+    "type": "drawer_front",
+    "nominalWidth": 760,
+    "nominalHeight": 173,
+    "cutWidth": 759,
+    "cutHeight": 172,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "z",
+    "edgeBanding": {
+     "all": true
+    },
+    "notes": "Holgura 2mm/lado"
+   },
+   {
+    "id": "GAV-LAT-010-1",
+    "name": "Lateral Cajón 1 (1/2)",
+    "type": "drawer_box",
+    "nominalWidth": 500,
+    "nominalHeight": 172,
+    "cutWidth": 500,
+    "cutHeight": 171.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "x",
+    "edgeBanding": {
+     "top": true
+    }
+   },
+   {
+    "id": "GAV-LAT-010-2",
+    "name": "Lateral Cajón 1 (2/2)",
+    "type": "drawer_box",
+    "nominalWidth": 500,
+    "nominalHeight": 172,
+    "cutWidth": 500,
+    "cutHeight": 171.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "x",
+    "edgeBanding": {
+     "top": true
+    }
+   },
+   {
+    "id": "GAV-EST-011-1",
+    "name": "Frente/Trasera Cajón 1 (1/2)",
+    "type": "drawer_box",
+    "nominalWidth": 702,
+    "nominalHeight": 172,
+    "cutWidth": 702,
+    "cutHeight": 171.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "z",
+    "edgeBanding": {
+     "front": true
+    }
+   },
+   {
+    "id": "GAV-EST-011-2",
+    "name": "Frente/Trasera Cajón 1 (2/2)",
+    "type": "drawer_box",
+    "nominalWidth": 702,
+    "nominalHeight": 172,
+    "cutWidth": 702,
+    "cutHeight": 171.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "z",
+    "edgeBanding": {
+     "front": true
+    }
+   },
+   {
+    "id": "GAV-FUNDO-012",
+    "name": "Fondo Cajón 1",
+    "type": "drawer_bottom",
+    "nominalWidth": 738,
+    "nominalHeight": 500,
+    "cutWidth": 738,
+    "cutHeight": 500,
+    "thickness": 6,
+    "grainDirection": "horizontal",
+    "orientation": "y",
+    "edgeBanding": {
+     "none": true
+    },
+    "notes": "Fondo ranurado 6mm (estándar)"
+   },
+   {
+    "id": "GAV-FF-013",
+    "name": "Frente Gaveta 2",
+    "type": "drawer_front",
+    "nominalWidth": 760,
+    "nominalHeight": 173,
+    "cutWidth": 759,
+    "cutHeight": 172,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "z",
+    "edgeBanding": {
+     "all": true
+    },
+    "notes": "Holgura 2mm/lado"
+   },
+   {
+    "id": "GAV-LAT-014-1",
+    "name": "Lateral Cajón 2 (1/2)",
+    "type": "drawer_box",
+    "nominalWidth": 500,
+    "nominalHeight": 106,
+    "cutWidth": 500,
+    "cutHeight": 105.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "x",
+    "edgeBanding": {
+     "top": true
+    }
+   },
+   {
+    "id": "GAV-LAT-014-2",
+    "name": "Lateral Cajón 2 (2/2)",
+    "type": "drawer_box",
+    "nominalWidth": 500,
+    "nominalHeight": 106,
+    "cutWidth": 500,
+    "cutHeight": 105.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "x",
+    "edgeBanding": {
+     "top": true
+    }
+   },
+   {
+    "id": "GAV-EST-015-1",
+    "name": "Frente/Trasera Cajón 2 (1/2)",
+    "type": "drawer_box",
+    "nominalWidth": 702,
+    "nominalHeight": 106,
+    "cutWidth": 702,
+    "cutHeight": 105.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "z",
+    "edgeBanding": {
+     "front": true
+    }
+   },
+   {
+    "id": "GAV-EST-015-2",
+    "name": "Frente/Trasera Cajón 2 (2/2)",
+    "type": "drawer_box",
+    "nominalWidth": 702,
+    "nominalHeight": 106,
+    "cutWidth": 702,
+    "cutHeight": 105.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "z",
+    "edgeBanding": {
+     "front": true
+    }
+   },
+   {
+    "id": "GAV-FUNDO-016",
+    "name": "Fondo Cajón 2",
+    "type": "drawer_bottom",
+    "nominalWidth": 738,
+    "nominalHeight": 500,
+    "cutWidth": 738,
+    "cutHeight": 500,
+    "thickness": 6,
+    "grainDirection": "horizontal",
+    "orientation": "y",
+    "edgeBanding": {
+     "none": true
+    },
+    "notes": "Fondo ranurado 6mm (estándar)"
+   },
+   {
+    "id": "PRIV_SEP-017",
+    "name": "Repisa Separadora (encima gavetas)",
+    "type": "shelf",
+    "nominalWidth": 762,
+    "nominalHeight": 536,
+    "cutWidth": 762,
+    "cutHeight": 535.5,
+    "thickness": 18,
+    "grainDirection": "horizontal",
+    "orientation": "y",
+    "edgeBanding": {
+     "front": true
+    },
+    "notes": "Separador estructural gavetas/estantes"
+   },
+   {
+    "id": "PORTA-018",
+    "name": "Puerta 1",
+    "type": "standard_door",
+    "nominalWidth": 398,
+    "nominalHeight": 253,
+    "cutWidth": 397,
+    "cutHeight": 252,
+    "thickness": 18,
+    "grainDirection": "vertical",
+    "orientation": "z",
+    "edgeBanding": {
+     "all": true
+    },
+    "notes": "Bisagra Reforzada"
+   },
+   {
+    "id": "PORTA-019",
+    "name": "Puerta 2",
+    "type": "standard_door",
+    "nominalWidth": 398,
+    "nominalHeight": 253,
+    "cutWidth": 397,
+    "cutHeight": 252,
+    "thickness": 18,
+    "grainDirection": "vertical",
+    "orientation": "z",
+    "edgeBanding": {
+     "all": true
+    },
+    "notes": "Bisagra Reforzada"
+   }
+  ],
+  "nesting": [
+   {
+    "thickness": 6,
+    "plateCount": 1,
+    "plates": [
+     {
+      "id": 1,
+      "usedArea": 1144066,
+      "pieces": [
+       {
+        "w": 764,
+        "h": 531.5,
+        "id": "FUNDO-006",
+        "type": "fondo",
+        "grainDirection": "none",
+        "long": 764,
+        "short": 531.5,
+        "rotated": false,
+        "posX": 0,
+        "posY": 0
+       },
+       {
+        "w": 738,
+        "h": 500,
+        "id": "GAV-FUNDO-012",
+        "type": "drawer_bottom",
+        "grainDirection": "horizontal",
+        "long": 738,
+        "short": 500,
+        "rotated": false,
+        "posX": 768,
+        "posY": 0
+       },
+       {
+        "w": 738,
+        "h": 500,
+        "id": "GAV-FUNDO-016",
+        "type": "drawer_bottom",
+        "grainDirection": "horizontal",
+        "long": 738,
+        "short": 500,
+        "rotated": false,
+        "posX": 1510,
+        "posY": 0
+       }
+      ],
+      "efficiency": 0.23025922795153564
+     }
+    ],
+    "placedPieces": 3,
+    "oversizedPieces": [],
+    "splitPieces": [],
+    "grainRotatedCount": 0,
+    "totalPieceArea": 1144066,
+    "totalPlateArea": 4968600,
+    "overallEfficiency": 0.23
+   },
+   {
+    "thickness": 18,
+    "plateCount": 1,
+    "plates": [
+     {
+      "id": 1,
+      "usedArea": 3030921,
+      "pieces": [
+       {
+        "w": 764,
+        "h": 561.5,
+        "id": "BASE-005",
+        "type": "piso",
+        "grainDirection": "horizontal",
+        "long": 764,
+        "short": 561.5,
+        "rotated": false,
+        "posX": 0,
+        "posY": 0
+       },
+       {
+        "w": 762,
+        "h": 535.5,
+        "id": "PRIV_SEP-017",
+        "type": "shelf",
+        "grainDirection": "horizontal",
+        "long": 762,
+        "short": 535.5,
+        "rotated": false,
+        "posX": 768,
+        "posY": 0
+       },
+       {
+        "w": 561.5,
+        "h": 720,
+        "id": "LAT-L-001",
+        "type": "lateral",
+        "grainDirection": "vertical",
+        "long": 720,
+        "short": 561.5,
+        "rotated": true,
+        "posX": 1534,
+        "posY": 0
+       },
+       {
+        "w": 561.5,
+        "h": 720,
+        "id": "LAT-R-002",
+        "type": "lateral",
+        "grainDirection": "vertical",
+        "long": 720,
+        "short": 561.5,
+        "rotated": true,
+        "posX": 0,
+        "posY": 565.5
+       },
+       {
+        "w": 759,
+        "h": 172,
+        "id": "GAV-FF-009",
+        "type": "drawer_front",
+        "grainDirection": "horizontal",
+        "long": 759,
+        "short": 172,
+        "rotated": false,
+        "posX": 724,
+        "posY": 565.5
+       },
+       {
+        "w": 759,
+        "h": 172,
+        "id": "GAV-FF-013",
+        "type": "drawer_front",
+        "grainDirection": "horizontal",
+        "long": 759,
+        "short": 172,
+        "rotated": false,
+        "posX": 1487,
+        "posY": 565.5
+       },
+       {
+        "w": 702,
+        "h": 171.5,
+        "id": "GAV-EST-011-1",
+        "type": "drawer_box",
+        "grainDirection": "horizontal",
+        "long": 702,
+        "short": 171.5,
+        "rotated": false,
+        "posX": 0,
+        "posY": 1131
+       },
+       {
+        "w": 702,
+        "h": 171.5,
+        "id": "GAV-EST-011-2",
+        "type": "drawer_box",
+        "grainDirection": "horizontal",
+        "long": 702,
+        "short": 171.5,
+        "rotated": false,
+        "posX": 706,
+        "posY": 1131
+       },
+       {
+        "w": 397,
+        "h": 252,
+        "id": "PORTA-018",
+        "type": "standard_door",
+        "grainDirection": "vertical",
+        "long": 397,
+        "short": 252,
+        "rotated": false,
+        "posX": 1412,
+        "posY": 1131
+       },
+       {
+        "w": 397,
+        "h": 252,
+        "id": "PORTA-019",
+        "type": "standard_door",
+        "grainDirection": "vertical",
+        "long": 397,
+        "short": 252,
+        "rotated": false,
+        "posX": 1813,
+        "posY": 1131
+       },
+       {
+        "w": 500,
+        "h": 171.5,
+        "id": "GAV-LAT-010-1",
+        "type": "drawer_box",
+        "grainDirection": "horizontal",
+        "long": 500,
+        "short": 171.5,
+        "rotated": false,
+        "posX": 2214,
+        "posY": 1131
+       },
+       {
+        "w": 500,
+        "h": 171.5,
+        "id": "GAV-LAT-010-2",
+        "type": "drawer_box",
+        "grainDirection": "horizontal",
+        "long": 500,
+        "short": 171.5,
+        "rotated": false,
+        "posX": 0,
+        "posY": 1387
+       },
+       {
+        "w": 764,
+        "h": 99.5,
+        "id": "RODAPIE-FRONTAL-007",
+        "type": "baseboard",
+        "grainDirection": "vertical",
+        "long": 764,
+        "short": 99.5,
+        "rotated": false,
+        "posX": 504,
+        "posY": 1387
+       },
+       {
+        "w": 764,
+        "h": 99.5,
+        "id": "RODAPIE-TRASERO-008",
+        "type": "baseboard",
+        "grainDirection": "vertical",
+        "long": 764,
+        "short": 99.5,
+        "rotated": false,
+        "posX": 1272,
+        "posY": 1387
+       },
+       {
+        "w": 702,
+        "h": 105.5,
+        "id": "GAV-EST-015-1",
+        "type": "drawer_box",
+        "grainDirection": "horizontal",
+        "long": 702,
+        "short": 105.5,
+        "rotated": false,
+        "posX": 0,
+        "posY": 1562.5
+       },
+       {
+        "w": 702,
+        "h": 105.5,
+        "id": "GAV-EST-015-2",
+        "type": "drawer_box",
+        "grainDirection": "horizontal",
+        "long": 702,
+        "short": 105.5,
+        "rotated": false,
+        "posX": 706,
+        "posY": 1562.5
+       },
+       {
+        "w": 764,
+        "h": 69.5,
+        "id": "TRAV-F-003",
+        "type": "tie_strip",
+        "grainDirection": "horizontal",
+        "long": 764,
+        "short": 69.5,
+        "rotated": false,
+        "posX": 1412,
+        "posY": 1562.5
+       },
+       {
+        "w": 764,
+        "h": 69.5,
+        "id": "TRAV-B-004",
+        "type": "tie_strip",
+        "grainDirection": "horizontal",
+        "long": 764,
+        "short": 69.5,
+        "rotated": false,
+        "posX": 0,
+        "posY": 1672
+       },
+       {
+        "w": 500,
+        "h": 105.5,
+        "id": "GAV-LAT-014-1",
+        "type": "drawer_box",
+        "grainDirection": "horizontal",
+        "long": 500,
+        "short": 105.5,
+        "rotated": false,
+        "posX": 768,
+        "posY": 1672
+       },
+       {
+        "w": 500,
+        "h": 105.5,
+        "id": "GAV-LAT-014-2",
+        "type": "drawer_box",
+        "grainDirection": "horizontal",
+        "long": 500,
+        "short": 105.5,
+        "rotated": false,
+        "posX": 1272,
+        "posY": 1672
+       }
+      ],
+      "efficiency": 0.6100150947953146
+     }
+    ],
+    "placedPieces": 20,
+    "oversizedPieces": [],
+    "splitPieces": [],
+    "grainRotatedCount": 2,
+    "totalPieceArea": 3030921,
+    "totalPlateArea": 4968600,
+    "overallEfficiency": 0.61
+   }
+  ],
+  "hardware": [
+   {
+    "type": "Corredica Telescopica",
+    "description": "Par de corredicas 500mm",
+    "quantity": 2,
+    "unit": "par"
+   },
+   {
+    "type": "Minifix",
+    "description": "Excentrico 15mm + perno",
+    "quantity": 8,
+    "unit": "un"
+   },
+   {
+    "type": "Dobradica",
+    "description": "Dobradica clip 35mm 110°",
+    "quantity": 4,
+    "unit": "un"
+   },
+   {
+    "type": "Parafuso Confirmat",
+    "description": "Confirmat o7x50mm fixacao estrutural",
+    "quantity": 24,
+    "unit": "un"
+   },
+   {
+    "type": "Bancada (externa)",
+    "description": "Bancada pedra/porcelanato — fornecimento e instalacao externos",
+    "quantity": 1,
+    "unit": "un"
+   }
+  ]
+ },
+ "validation": {
+  "status": "VALIDADO",
+  "errors": [],
+  "warnings": [
+   "Repisa superior de cierre forzada (DRAWER TOP COVERING RULE) para proteger estructura.",
+   "Eficiencia baja (23%) para placas de 6mm."
+  ],
+  "summary": "Diseño aprobado con 2 aviso(s). Revise antes de cortar."
+ }
+}
