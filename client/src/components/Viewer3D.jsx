@@ -18,6 +18,7 @@ import { Layers, Maximize, Download, Loader2, Move, Plus, FilePlus, Trash2, Box,
 //   (mismo que ResultPanel) + store resiliente + categorías de la galería.
 import { evaluateViability } from '../engine/viabilityGate.js'
 import { saveViable, ViabilityError } from '../api/viableStore.js'
+import { localizeApiError } from '../engine/apiErrors.js'
 import { GALLERY_CATEGORIES, suggestCategory } from '../data/galleryCategories.js'
 
 import PresentationMode from './PresentationMode.jsx'
@@ -286,7 +287,7 @@ export default function Viewer3D({
       setSaveOpen(false)
       flashToast('ok', lang === 'PT' ? 'Salvo na Galeria.' : lang === 'EN' ? 'Saved to the Gallery.' : 'Guardado en la Galería.')
     } catch (err) {
-      const msg = (err instanceof ViabilityError) ? (blockedMsg || 'Diseño no apto para la galería.') : (err?.message || 'No pudimos guardar el diseño.')
+      const msg = (err instanceof ViabilityError) ? (blockedMsg || 'Diseño no apto para la galería.') : (localizeApiError(err, lang) || 'No pudimos guardar el diseño: NO quedó guardado.')
       flashToast('err', msg)
     } finally { setSaving(false) }
   }

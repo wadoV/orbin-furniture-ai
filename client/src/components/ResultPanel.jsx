@@ -3,7 +3,7 @@ import { FileText, Download, Save, Trash2, Box, Wrench, DollarSign, Layers, Pack
 import { usePreferences } from '../context/PreferencesContext.jsx'
 import { formatMoney, formatNumber, formatThickness } from '../lib/formatLocale.js'
 import { localizePieceName } from '../engine/pieceNames.js'
-import { api } from '../api/client.js'
+import { saveViable } from '../api/viableStore.js'
 import CutListTable from './CutListTable.jsx'
 import ValidationReport from './ValidationReport.jsx'
 import { GALLERY_CATEGORIES, suggestCategory } from '../data/galleryCategories.js'
@@ -39,7 +39,7 @@ function SaveViableButton({ design, t }) {
     setSaving(true)
     setStatus(null)
     try {
-      await api.saveViableDesign(name.trim(), design.configuration, category || null)
+      await saveViable({ designName: name.trim(), params: design.configuration, category: category || null })
       setStatus({ type: 'ok', msg: t('viable_saved') || 'Guardado en la Biblioteca Verificada.' })
     } catch (err) {
       // ★ 2026-07-26: se traduce por código de dominio del backend. Antes se mostraba

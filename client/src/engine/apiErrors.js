@@ -52,6 +52,18 @@ const API_ERROR_MESSAGES = {
     'Você atingiu o limite de gerações com IA por dia do plano gratuito. Faça upgrade para o Pro e use sem limites.',
     'You have reached the free plan’s daily AI generation limit. Upgrade to Pro for unlimited use.',
   ],
+  // R4B (2026-12-29): guardado en la Biblioteca que NO llegó al servidor. Dicen explícitamente
+  // que el diseño no quedó guardado (antes la UI mostraba «Guardado» igual).
+  AUTH_EXPIRED: [
+    'Tu sesión venció: el diseño NO se guardó. Volvé a iniciar sesión y guardalo de nuevo.',
+    'Sua sessão expirou: o projeto NÃO foi salvo. Entre novamente e salve de novo.',
+    'Your session expired: the design was NOT saved. Sign in again and save it again.',
+  ],
+  SAVE_FAILED: [
+    'No pudimos guardar el diseño en tu cuenta: NO quedó guardado. Intentá de nuevo.',
+    'Não foi possível salvar o projeto na sua conta: NÃO foi salvo. Tente novamente.',
+    'We could not save the design to your account: it was NOT saved. Please try again.',
+  ],
   // Errores de transporte que genera el propio cliente (no llevan código de dominio).
   NETWORK: [
     'No se puede conectar al servidor. Verificá que el servidor esté activo.',
