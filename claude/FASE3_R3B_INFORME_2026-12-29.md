@@ -21,7 +21,7 @@ Rama `fase3-ronda3b-deuda` (desde `main` = `efb138b`). **Sin push.** 7 commits, 
 
 **Lo que NO está confirmado:** la ejecución verde en GitHub Actions. Solo se confirma cuando hagas el push y corra el workflow. Lo que tengo es la réplica local limpia.
 
-Conteo de tests: 848 (`minTests`) → real 938. 920 antes de la ronda + 18 de T2. **No toqué `minTests`** (no lo bajé); conviene subirlo a 938 en otra ronda para que el piso refleje la realidad.
+Conteo de tests: 920 antes de la ronda + 18 de T2 = 938. **`minTests` se subió de 848 a 938** en `fa7d7b4` (commit de cierre, después de redactar este informe); nunca se bajó. La lista de conocidos queda vacía.
 
 ## T1 · Falso regrueso: 65 → 35 mm  (`c930b96`)
 
@@ -87,5 +87,4 @@ Corrí motor y archivos reales para T1, T2 y T3 (tests sobre el motor real, incl
 
 - Push de la rama y revisar que Actions quede verde.
 - Taller: decidir los 3 solapes de 15 mm del regrueso de base (rebaje en la base o base de 494).
-- Subir `minTests` a 938.
 - El archivo `claude/evidencia_fase1/_harness/door798.response.json` aparece modificado en el working tree y **no es nuestro**; no se commiteó.
