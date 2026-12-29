@@ -21,9 +21,11 @@ import GalleryCard from './GalleryCard.jsx'
  *   onLoadWorkshopTemplate(id) — ★ 2026-10-10: carga una plantilla de TALLER (despiece
  *                          literal, sin motor) en el visor. Local: no depende de Supabase.
  */
-export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopTemplate }) {
+export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopTemplate, shopCfg }) {
   const { t: tr } = usePreferences()
-  const workshop = useMemo(() => WORKSHOP_TEMPLATES.filter(t => t.viewerReady).map(t => ({ t, audit: auditWorkshopTemplate(t) })), [])
+  // ★ R3B·T3: la auditoría de chapa usa la placa del TALLER (shopCfg = configuración de diseño con platePreset/plateWidth/plateHeight).
+  const plateKey = `${shopCfg?.platePreset ?? ''}|${shopCfg?.plateWidth ?? ''}|${shopCfg?.plateHeight ?? ''}`
+  const workshop = useMemo(() => WORKSHOP_TEMPLATES.filter(t => t.viewerReady).map(t => ({ t, audit: auditWorkshopTemplate(t, shopCfg) })), [plateKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const [loading, setLoading] = useState(true)
   const [error, setError]     = useState(null)
   const [designs, setDesigns] = useState([])

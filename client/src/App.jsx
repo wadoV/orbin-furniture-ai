@@ -1313,6 +1313,7 @@ export default function App() {
               handleUseTemplateParams(params)
             }}
             onLoadWorkshopTemplate={handleLoadWorkshopTemplate}
+            shopCfg={formParams}
           />
         )}
         {/* ★ LAYOUT 2026-10-10 — split-screen restaurado desde `lg` (1024 px).
