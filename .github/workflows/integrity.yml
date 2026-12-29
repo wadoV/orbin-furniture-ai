@@ -14,18 +14,21 @@ jobs:
             server/package-lock.json
       - name: Blindaje de integridad (nulls / sintaxis / routers exportan)
         run: node scripts/verify-integrity.cjs
-      # El cliente se instala PRIMERO: los tests del servidor que cruzan la frontera
-      # cliente/servidor (paridad de parsers, nombres de pieza, cutlistParity…) compilan el
-      # código del cliente con esbuild, que vive en client/node_modules. Sin esto fallan ~150 tests.
+      # DEPENDENCIAS DE LOS DOS LADOS ANTES DE CUALQUIER TEST. Los tests del cliente cargan el motor del
+      # servidor (closetEngine → `uuid`, que vive en server/node_modules) y los del servidor compilan el
+      # código del cliente con esbuild (client/node_modules). Con las deps del servidor instaladas DESPUÉS
+      # de los tests del cliente, 10 suites caían con «Cannot find module 'uuid'» (CI rojo en ~18 s) mientras
+      # en local pasaban porque server/node_modules ya existe. Orden verificado con clon limpio + Node 20.
       - name: Client deps
         run: cd client && npm ci
+      - name: Server deps
+        run: cd server && npm ci
       - name: Client tests (candados Tareas 1–6)
         run: cd client && npm test
       - name: Client build check
         run: cd client && npm run build
-      - name: Server deps
-        run: cd server && npm ci
       # `npm run test:ci` = node scripts/test-gate.cjs: falla ante cualquier test que NO esté en
       # server/known-failures.json, y también si uno de esos ya pasa (hay que borrarlo de la lista).
+      # Desde la Ronda 3B la lista está vacía: cualquier fallo del servidor rompe el CI.
       - name: Server tests (motor) con candado de fallos conocidos
         run: cd server && npm run test:ci
