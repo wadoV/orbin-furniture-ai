@@ -11,36 +11,7 @@
  */
 
 export const SEED_VIABLE_DESIGNS = [
-  {
-    id: 'seed-001-vanitory-banheiro-800',
-    nombre: 'Vanitory Banheiro Dinamarca 800',
-    categoria: 'bano',
-    descripcion: 'Vanitory suspendido 800mm con 2 cajones, recorte central para sifón.',
-    parametric_json: {
-      moduleType: 'base',
-      width: 800,
-      height: 650,
-      depth: 460,
-      thickness: 15,
-      backThickness: 6,
-      baseboard: false,
-      hasPedestal: false,
-      numDoors: 0,
-      hasDoors: false,
-      doorType: 'none',
-      numDrawers: 2,
-      drawerLayout: 'horizontal',
-      drawerFrontStyle: 'cava45',
-      numShelves: 0,
-      topShelf: false,
-      hasCountertop: true,
-      countertopMaterial: 'external',
-      handleType: 'gola',
-      tags: ['suspension', 'banheiro', 'sifao'],
-    },
-    createdAt: '2026-10-09T10:00:00Z',
-    verificadoEn: '2026-10-10T14:30:00Z',
-  },
+  // R4A (2026-12-29): «Vanitory Banheiro Dinamarca 800» (seed-001) retirada — NO SANA (solapes no declarados del montante de gavetas × travesaños, 15 mm). Respaldo y detalle: claude/FASE4_R4A_INFORME_2026-12-29.md
   {
     id: 'seed-002-espelheira-aerea-soho-800',
     nombre: 'Espelheira Aérea Soho 800',
