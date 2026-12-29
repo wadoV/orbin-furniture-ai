@@ -784,6 +784,20 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
               )}
             </div>
             )}
+            {!isRegrueso && (
+              <SELECT
+                label={t('back_mount') || 'Montaje del fondo'}
+                name="backMount"
+                value={params.backMount || 'auto'}
+                onChange={setParam}
+                options={[
+                  { value: 'auto',          label: t('back_mount_auto') },
+                  { value: 'sobrepuesto',   label: t('back_mount_overlay') },
+                  { value: 'ranurado',      label: t('back_mount_grooved') },
+                  { value: 'tamponamiento', label: t('back_mount_tamponado') },
+                ]}
+              />
+            )}
             {!isRegrueso && params.baseType === 'legs' && !isAereo && (
               <FIELD label={t('leg_height') || 'Altura de patas (mm)'} name="legHeight" value={params.legHeight || 100} onChange={setParam} min={50} max={300} step={5} suffix="mm" />
             )}

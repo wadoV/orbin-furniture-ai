@@ -131,6 +131,11 @@ const ADJUSTMENT_TEMPLATES = {
     'Fundo do aéreo elevado de {requested}mm para {applied}mm (estrutural aparafusado): o fundo transmite a carga ao trilho de parede.',
     'Wall cabinet back panel upgraded from {requested}mm to {applied}mm (screwed structural): back panel transfers weight to wall rail.'
   ],
+  BACK_MOUNT_TAMPONADO_ADDED: [
+    'Fondo «con tamponamiento»: se agregó tamponado en ambos laterales (cierra el canto del fondo sobrepuesto).',
+    'Fundo «com tamponamento»: foi adicionado tamponamento nos dois laterais (fecha a borda do fundo sobreposto).',
+    'Back panel «with tamponamento»: closing panels were added on both sides (they cover the edge of the overlay back panel).'
+  ],
   NICHE_HEIGHT_ADJUSTED: [
     'Nicho de {requested}mm no deja altura mínima de puerta (150mm): ajustado a {applied}mm.',
     'Nicho de {requested}mm não deixa altura mínima de porta (150mm): ajustado para {applied}mm.',

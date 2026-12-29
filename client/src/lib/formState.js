@@ -24,6 +24,7 @@ export const DEFAULTS = {
   hasDoors: true, numDoors: 2, doorType: 'hinged',
   edgeBandingType: 'thin', edgeBandThickness: 0.5, baseboard: true, baseboardHeight: 100,
   baseType: 'recessed', legHeight: 100, tamponado: 'none',
+  backMount: 'auto',   // ★ Ronda 2B · T4 (D4): montaje del fondo — auto = según tipo de módulo (comportamiento de siempre)
   platePreset: 'material', plateWidth: 2750, plateHeight: 1840,   // ★ T7 (B1): 'material' = sin override (placa del material / 2750×1840)
   sawKerf: 4, baseboardInset: 100,                                  // ★ T7 (B2/B3): defaults históricos
   doorGap: 3,             // ★ Ronda 2A · T3 (B5): holgura por hoja de puerta (mm). Antes 2,5 fijo en el motor.

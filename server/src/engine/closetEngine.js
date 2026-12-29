@@ -725,6 +725,27 @@ function generateFurniture(params) {
     err.statusCode = 400; throw err
   }
 
+  // ★ Ronda 2B · T4 (D4) — MONTAJE DEL FONDO elegido en el formulario (cfg.backMount). Ausente o 'auto' = comportamiento
+  //   de siempre (lo decide el tipo de módulo / backStyle). Forzado:
+  //     'sobrepuesto'    → backStyle 'nailed'  (clavado sobre los cantos traseros; lleva canto si no hay tamponado)
+  //     'ranurado'       → backStyle 'grooved' (ranura en los laterales; sin canto)
+  //     'tamponamiento'  → sobrepuesto + tamponado en ambos laterales (el tamponado cierra el canto → sin canto)
+  //   El canto del fondo en el despiece y en todos los documentos sale de la pieza (backPanelEdgeBanding), así que responde solo.
+  const BACK_MOUNT_STYLE = { sobrepuesto: 'nailed', ranurado: 'grooved', tamponamiento: 'nailed' }
+  if (cfg.backMount && BACK_MOUNT_STYLE[cfg.backMount]) {
+    const requestedStyle = cfg.backStyle
+    cfg.backStyle = BACK_MOUNT_STYLE[cfg.backMount]
+    if (cfg.backMount === 'tamponamiento' && (!cfg.tamponado || cfg.tamponado === 'none')) {
+      cfg.tamponado = 'both'
+      specAdjustments.push({
+        code: 'BACK_MOUNT_TAMPONADO_ADDED', severity: 'info', field: 'tamponado',
+        requested: 'none', applied: 'both',
+        message: 'Fondo «con tamponamiento»: se agregó tamponado en ambos laterales (cierra el canto del fondo sobrepuesto).',
+      })
+    }
+    void requestedStyle
+  }
+
   // ★ RULES 2026-07-22 — FONDO ESTRUCTURAL EN AÉREOS (decisión explícita):
   //   un colgado transmite TODA la carga a la pared a través del fondo atornillado.
   //   Fondo ranurado de 3–6mm en aéreo = riesgo de arrancamiento. El motor fuerza
