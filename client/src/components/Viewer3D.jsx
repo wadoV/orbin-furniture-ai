@@ -162,7 +162,7 @@ export default function Viewer3D({
   onNewProject  = () => {},  // () => void — reinicia el proyecto con confirmación
   onSaveProject = () => {},  // () => void — abre modal de guardado en Galería
 }) {
-  const { t, lang, unit, fmtDateTime } = usePreferences()
+  const { t, tn, lang, unit, fmtDateTime } = usePreferences()
   const mountRef = useRef(null)
   const resizeRef = useRef(null)
 
@@ -2645,7 +2645,7 @@ export default function Viewer3D({
       ctx.fillText('Orbin AI', footer * 0.4, src.height + footer / 2)
       ctx.fillStyle = '#E5E5E5'
       ctx.font = `500 ${Math.round(footer * 0.36)}px Inter, system-ui, sans-serif`
-      const meta = `${t('snap_meta_modules').replace('{n}', mods.length)}${dims ? ' · ' + dims + ' mm' : ''} · ${fmtDateTime(new Date())}`
+      const meta = `${tn('snap_meta_modules', mods.length)}${dims ? ' · ' + dims + ' mm' : ''} · ${fmtDateTime(new Date())}`
       ctx.fillText(meta, footer * 0.4 + ctx.measureText('Orbin AI ').width * 1.25, src.height + footer / 2)
       const blob = await new Promise(res => out.toBlob(res, 'image/png'))
       if (!blob) return

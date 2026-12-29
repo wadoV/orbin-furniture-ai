@@ -25,7 +25,7 @@ test('1a. nombre por defecto «Proyecto Modular» fuera de ProjectsPanel, App y 
     assert.ok(!/Proyecto Modular/.test(readFileSync(f, 'utf8')), `reapareció «Proyecto Modular» en ${f}`)
   }
   assert.ok(/t\('project_default_name'\)/.test(read('components/ProjectsPanel.jsx')), 'ProjectsPanel debe usar el catálogo')
-  assert.ok(/t\('project_label_modules'\)/.test(read('App.jsx')), 'App debe usar el catálogo para la etiqueta de guardado')
+  assert.ok(/tn\('project_label_modules'/.test(read('App.jsx')), 'App debe usar el catálogo para la etiqueta de guardado')
 })
 
 function walk(dir, out = []) {

@@ -22,7 +22,7 @@ import GalleryCard from './GalleryCard.jsx'
  *                          literal, sin motor) en el visor. Local: no depende de Supabase.
  */
 export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopTemplate, shopCfg }) {
-  const { t: tr } = usePreferences()
+  const { t: tr, tn } = usePreferences()
   // ★ R3B·T3: la auditoría de chapa usa la placa del TALLER (shopCfg = configuración de diseño con platePreset/plateWidth/plateHeight).
   const plateKey = `${shopCfg?.platePreset ?? ''}|${shopCfg?.plateWidth ?? ''}|${shopCfg?.plateHeight ?? ''}`
   const workshop = useMemo(() => WORKSHOP_TEMPLATES.filter(t => t.viewerReady).map(t => ({ t, audit: auditWorkshopTemplate(t, shopCfg) })), [plateKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -180,7 +180,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                     badges={[{ icon: <Hammer size={10} aria-hidden="true" />, text: tr('gal_in_production') }]}
                     lines={[
                       ...(ov ? [{ text: `${ov.width} × ${ov.height} × ${ov.depth} mm`, mono: true }] : []),
-                      { text: `${tr('gal_card_modules').replace('{n}', (t.layout || []).length)} · ${tr('gal_card_pieces').replace('{n}', nPieces)} · ${t.source}` },
+                      { text: `${tn('gal_card_modules', (t.layout || []).length)} · ${tn('gal_card_pieces', nPieces)} · ${t.source}` },
                     ]}
                     actions={
                       <button type="button" onClick={() => onLoadWorkshopTemplate(t.id)} className="btn-primary flex-1 px-3 py-2 text-xs uppercase tracking-widest">
@@ -190,7 +190,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                     // Las observaciones del taller son preguntas al jefe de obra, NO errores del software:
                     // la tarjeta las muestra colapsadas para consulta técnica, sin alarma visual.
                     notes={obs}
-                    notesLabel={tr('gal_card_notes').replace('{n}', obs.length)}
+                    notesLabel={tn('gal_card_notes', obs.length)}
                   />
                 )
               })}
@@ -211,8 +211,8 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
                       { text: `${(p.width ?? '—')} × ${(p.height ?? '—')} × ${(p.depth ?? '—')} mm`, mono: true },
                       // ★ 2026-10-18: detalle uniforme en todas las tarjetas (gavetas · puertas · disposición · rodapié)
                       { text: [
-                        tr('gal_card_drawers').replace('{n}', p.numDrawers ?? 0),
-                        tr('gal_card_doors').replace('{n}', nDoors),
+                        tn('gal_card_drawers', p.numDrawers ?? 0),
+                        tn('gal_card_doors', nDoors),
                         layout,
                         p.baseboard ? tr('gal_card_baseboard') : tr('gal_card_no_baseboard'),
                       ].join(' · ') },

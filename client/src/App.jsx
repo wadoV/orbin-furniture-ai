@@ -152,7 +152,7 @@ function sanitizeModulesPositions(mods) {
 }
 
 export default function App() {
-  const { t, lang, clipboardModule, fmtDateTime, fmtDate } = usePreferences()
+  const { t, tn, lang, clipboardModule, fmtDateTime, fmtDate } = usePreferences()
   const { isFree, canAddModule, canUseChat, planConfig, refreshPlan, user } = useUser()
   const [planAlert, setPlanAlert] = useState(null)   // { message, description }
   // RECOVERY [2026-06-26]: feedback post-checkout (Stripe/Mercado Pago redirige a
@@ -955,7 +955,7 @@ export default function App() {
     }
     setSavingProject(true)
     try {
-      const label = t('project_label_modules').replace('{n}', project.modules.length).replace('{date}', fmtDateTime(new Date()))
+      const label = tn('project_label_modules', project.modules.length, { date: fmtDateTime(new Date()) })
       const r = await api.saveProject(project, label, lang)
       setHasUnsavedChanges(false)
       flashPaste('ok', r?.local?.file
@@ -1014,7 +1014,7 @@ export default function App() {
     setSelectedModuleId(mods[Math.floor(mods.length / 2)].id)
     setGalleryOpen(false)
     const n = mods.reduce((acc, m) => acc + (m.pieces || []).reduce((k, p) => k + (p.quantity || 0), 0), 0)
-    flashPaste('ok', t('app_workshop_template_loaded').replace('{m}', mods.length).replace('{n}', n))
+    flashPaste('ok', t('app_workshop_template_loaded').replace('{modules}', tn('gal_card_modules', mods.length)).replace('{pieces}', tn('gal_card_pieces', n)))
   }
 
   const flashPaste = (type, msg) => {

@@ -20,7 +20,7 @@ test('acciones de la tarjeta con área táctil >=44 px', () => {
   assert.match(CARD, /\[&>button\]:min-h-\[44px\]/)
 })
 test('texto de la tarjeta: claves gal_card_* y gal_*_named existen en PT/ES/EN con sus placeholders', () => {
-  const keys = [...new Set([...CATALOG.matchAll(/tr\('(gal_[a-z_]+|cat_[a-z_]+)'\)/g)].map(m => m[1]))]
+  const keys = [...new Set([...CATALOG.matchAll(/(?:tr|tn)\('(gal_[a-z_]+|cat_[a-z_]+)'[,)]/g)].map(m => m[1]))]
   assert.ok(keys.includes('gal_card_drawers') && keys.includes('gal_delete_named'))
   for (const l of ['PT', 'ES', 'EN']) for (const k of keys) assert.equal(typeof translations[l][k], 'string', `${l}.${k}`)
   for (const l of ['PT', 'ES', 'EN']) {

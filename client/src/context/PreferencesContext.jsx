@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { translations } from '../i18n';
+import { pluralText } from '../lib/plural.js';
 import { resolveInitialLang, formatNumber, formatMoney, formatDate, formatDateTime } from '../lib/formatLocale.js';
 
 // ★ UX-1 P2 · Bloque C — unidades de VISUALIZACIÓN. La SSOT y el motor siguen en mm: solo se convierte al mostrar
@@ -64,6 +65,9 @@ export function PreferencesProvider({ children }) {
     };
   }, [lang]);
 
+  // Plural por clave: tn('gal_card_doors', n) → usa gal_card_doors_one cuando n === 1 (lib/plural.js).
+  const tn = useMemo(() => (key, n, vars) => pluralText(translations[lang] || {}, key, n, vars), [lang]);
+
   // Convert internal mm value to display value (mm, cm or in)
   const convert = useMemo(() => {
     return (value) => mmToDisplay(value, unit);
@@ -93,8 +97,8 @@ export function PreferencesProvider({ children }) {
     lang, setLang,
     unit, setUnit,
     clipboardModule, setClipboardModule,
-    t, convert, format, fmtDate, fmtDateTime, fmtMoney, fmtNumber
-  }), [lang, unit, clipboardModule, t, convert, format, fmtDate, fmtDateTime, fmtMoney, fmtNumber]);
+    t, tn, convert, format, fmtDate, fmtDateTime, fmtMoney, fmtNumber
+  }), [lang, unit, clipboardModule, t, tn, convert, format, fmtDate, fmtDateTime, fmtMoney, fmtNumber]);
 
   return (
     <PreferencesContext.Provider value={value}>
