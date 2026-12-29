@@ -175,3 +175,14 @@ Formato en `claude/FASE4_R4A_REGISTRO_PILOTO.md`: consumo de placas por proyecto
 3. **Cuenta real:** necesito el export de los 18 para evaluarlos; hasta entonces no se toca.
 4. **Respaldo:** copiar `_r4a_backups_2026-12-29/` fuera de la carpeta del proyecto.
 5. Push: NO (lo hace Eduardo). Sueltos de siempre fuera de todo commit: `claude/evidencia_fase1/_harness/door798.response.json` (modificado), `_arrancar_api_node.bat`, `_arrancar_client.bat`, `backup_pre_ai_fix.patch`, `orbin-tarea3.bundle`.
+
+## Decisiones ratificadas (2026-12-29)
+
+Eduardo delegó en el criterio de Céu las decisiones pendientes de esta ronda. Quedan así, sin cambiar lo anterior:
+
+1. **Tolerancia de 2 mm en el criterio 4: aceptada como criterio permanente del chequeo de salud.** Una pieza que falta o sobra, o una medida que cambia más de 2 mm entre el snapshot guardado y lo que el motor construye hoy, falla; un ajuste de ≤ 2 mm es nota, no fallo.
+2. **«Declarado» = lo que consta en `KNOWN_VIOLATIONS` y en las uniones declaradas** (fondo ranurado, muescas, G1 de las gavetas cava 45°, solapes del falso regrueso). Confirmado.
+3. **Gosa 02 oculta de la Galería con `galleryHidden: true`, no borrada.** Es NO SANA (alto total incoherente 1030 vs 1000 mm y cotización incompleta) pero es registro del taller y `workshopTemplatesPlate.test.mjs` depende de ella. La bandera es solo presentación: dato, despiece y auditoría no cambian. `GalleryCatalog` toma ahora su lista de `galleryWorkshopTemplates()` (`viewerReady` y no `galleryHidden`). Candado nuevo: `client/src/lib/galleryHidden.test.mjs` (4 tests).
+4. **Las 6 plantillas `viewerReady: false`** (Pórtico Router, Balcão Frigobar S-25, Módulos Isla Tampo Duplo, Balcão Gavetero Tamponado, Balcão Tamponado Puertas de Correr 2000, Cozinha Master Grande Cava 2800) quedan como **registro de briefs del taller, fuera de la Galería**, hasta que el taller complete sus cotas.
+
+Gates tras los ajustes: cliente **244/244** (240 + 4 del candado nuevo; `workshopTemplatesPlate.test.mjs` pasa sin tocarlo). Servidor sin cambios (938 · 0 fallos · 0 conocidos, confirmado por Céu sobre `d957a62`).

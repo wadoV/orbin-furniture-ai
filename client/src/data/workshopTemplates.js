@@ -149,6 +149,8 @@ const GOSA02 = {
   engineReady: false,
   engineReadyReason: 'Zócalo reticular, tampo engrosado en 2 tramos y techo aligerado no existen en closetEngine: el despiece se carga literal desde el taller.',
   viewerReady: true,
+  // R4A·A1 (2026-12-29): oculta de la Galería — NO SANA (alto total incoherente 1030 vs 1000 y cotización incompleta). Metadata de presentación: el dato, la geometría y los tests de taller no cambian.
+  galleryHidden: true,
   declared: {
     overall: { width: 3010, height: 1000, depth: 490, depthAlt: 500 },
     sideCarcass: { width: 880, height: 880, depth: 404 },      // tal cual el briefing
@@ -455,6 +457,14 @@ export function auditWorkshopTemplate(tpl, cfg) {
     findings.push({ level: 'info', code: 'NOT_ENGINE_READY', text: tpl.engineReadyReason })
   }
   return { id: tpl.id, releasable: !findings.some(f => f.level === 'error'), findings }
+}
+
+/**
+ * Plantillas que la Galería muestra: `viewerReady` y NO `galleryHidden`.
+ * `galleryHidden` es solo presentación (no cambia el despiece ni la auditoría de la plantilla).
+ */
+export function galleryWorkshopTemplates(list = WORKSHOP_TEMPLATES) {
+  return list.filter(t => t && t.viewerReady && !t.galleryHidden)
 }
 
 export function getWorkshopTemplate(id) {

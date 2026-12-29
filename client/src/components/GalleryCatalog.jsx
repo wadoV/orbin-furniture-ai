@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
 import { LayoutGrid, Filter, Search, Copy, Check, X, PackageOpen, Loader2, Hammer, AlertTriangle, Trash2 } from 'lucide-react'
 // (X ya estaba importado; se reutiliza para el botón cancelar de la confirmación inline)
-import { WORKSHOP_TEMPLATES, auditWorkshopTemplate } from '../data/workshopTemplates.js'
+import { galleryWorkshopTemplates, auditWorkshopTemplate } from '../data/workshopTemplates.js'
 import { api } from '../api/client.js'
 import { listViable, removeViable } from '../api/viableStore.js'
 import { DEMO_MODE } from '../config/demoMode.js'
@@ -26,7 +26,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
   const { t: tr, tn } = usePreferences()
   // ★ R3B·T3: la auditoría de chapa usa la placa del TALLER (shopCfg = configuración de diseño con platePreset/plateWidth/plateHeight).
   const plateKey = `${shopCfg?.platePreset ?? ''}|${shopCfg?.plateWidth ?? ''}|${shopCfg?.plateHeight ?? ''}`
-  const workshop = useMemo(() => WORKSHOP_TEMPLATES.filter(t => t.viewerReady).map(t => ({ t, audit: auditWorkshopTemplate(t, shopCfg) })), [plateKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const workshop = useMemo(() => galleryWorkshopTemplates().map(t => ({ t, audit: auditWorkshopTemplate(t, shopCfg) })), [plateKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const [loading, setLoading] = useState(true)
   const [error, setError]     = useState(null)
   const [designs, setDesigns] = useState([])
