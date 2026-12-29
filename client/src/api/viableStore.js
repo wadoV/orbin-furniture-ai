@@ -18,6 +18,7 @@
  */
 import { api } from './client.js'
 import { getInitialSeeds } from '../data/seedViableDesigns.js'
+import { persistViable, classifyLocal, uploadOwnDesigns, ViableSaveError } from '../lib/viableSync.js'
 
 const LS_KEY = 'orbin:viableDesigns'
 const isLocalId = (id) => typeof id === 'string' && id.startsWith('local:')
@@ -98,21 +99,13 @@ function readLocal() {
     return Array.isArray(arr) ? arr : []
   } catch { return [] }
 }
+const UPLOAD_MAP_KEY = 'orbin:viableUploadMap'   // {localId → serverId}: idempotencia de la subida (R4B)
+function readUploadMap() {
+  try { const o = JSON.parse(localStorage.getItem(UPLOAD_MAP_KEY) || '{}'); return o && typeof o === 'object' ? o : {} } catch { return {} }
+}
+function writeUploadMap(m) { try { localStorage.setItem(UPLOAD_MAP_KEY, JSON.stringify(m)); return true } catch { return false } }
 function writeLocal(arr) {
   try { localStorage.setItem(LS_KEY, JSON.stringify(arr)); return true } catch { return false }
-}
-
-function toLocalRecord({ designName, params, category, moduleType, engineVersion }) {
-  return {
-    id: `local:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
-    design_name: designName,
-    module_type: moduleType || params?.moduleType || 'standard',
-    category: category || null,
-    parametric_json: params || {},
-    engine_version: engineVersion || null,
-    created_at: new Date().toISOString(),
-    _local: true,
-  }
 }
 
 /** Error tipado para distinguir "rechazado por no viable" de un fallo de transporte. */
@@ -123,28 +116,21 @@ export class ViabilityError extends Error {
 }
 
 /**
- * Guarda un diseño verificado. `design` es el módulo completo (lleva configuration).
- * Lanza ViabilityError{blocked:true} si el server lo rechaza por NO VIABLE (no se
- * persiste en ningún lado). Cualquier otro fallo de transporte cae a localStorage.
- * @returns {Promise<object>} registro guardado (forma de fila `viable_designs`).
+ * Guarda un diseño verificado EN EL SERVIDOR (con el user_id de la cuenta).
+ * ★ 2026-12-29 (R4B): ya NO hay fallback silencioso a localStorage. Antes un 401/503/red/500
+ *   devolvía un registro `local:` y la UI decía «Guardado» aunque el server no lo tenía.
+ *   · Rechazo del guard (400/NOT_VIABLE/BAD_INPUT) → ViabilityError{blocked:true}.
+ *   · Cualquier otro fallo → ViableSaveError (el diseño NO quedó guardado; la UI debe decirlo).
+ * localStorage no recibe copia de lo guardado: es por navegador, no por cuenta, y mezclaría
+ * cuentas en un equipo compartido. El server es la única fuente de verdad de lo guardado.
+ * @returns {Promise<object>} fila guardada en el server (id, design_name, module_type, category, created_at).
  */
 export async function saveViable({ designName, params, category }) {
-  const moduleType = params?.moduleType
-  try {
-    const res = await api.saveViableDesign(designName, params, category || null)
-    return res?.saved || res
-  } catch (err) {
-    // ApiError: `.serverCode` lleva el código de dominio ('NOT_VIABLE'|'BAD_INPUT'|…),
-    // `.status` el HTTP. NOT_VIABLE/BAD_INPUT = 400 → decisión del guard: NO persistir.
-    const code = err?.serverCode
-    if (err?.status === 400 || code === 'NOT_VIABLE' || code === 'BAD_INPUT') {
-      throw new ViabilityError(err?.message || 'Diseño no viable', { blocked: true, code })
-    }
-    // 503 / red / 500 → fallback de transporte a localStorage (demo-resiliencia).
-    const rec = toLocalRecord({ designName, params, category, moduleType })
-    const all = readLocal(); all.unshift(rec); writeLocal(all)
-    return rec
-  }
+  return persistViable(
+    (n, p, c) => api.saveViableDesign(n, p, c),
+    { designName, params, category },
+    (err) => new ViabilityError(err?.message || 'Diseño no viable', { blocked: true, code: err?.serverCode || null }),
+  )
 }
 
 /**
@@ -162,7 +148,8 @@ export async function listViable() {
     const res = await api.listViableDesigns()
     server = Array.isArray(res?.designs) ? res.designs : []
   } catch { /* cae a solo-local */ }
-  const local = readLocal()
+  const uploaded = readUploadMap()
+  const local = readLocal().filter(d => !uploaded[d.id])   // R4B: lo ya subido se ve por su fila del server
   const seen = new Set(server.map(d => d.id))
   const merged = [...server, ...local.filter(d => !seen.has(d.id))]
   const sorted = merged.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
@@ -199,4 +186,28 @@ export async function removeViable(id) {
   return true
 }
 
-export default { saveViable, listViable, removeViable, ViabilityError }
+/** Qué hay en este navegador y qué haría la subida (sin tocar nada). */
+export function localUploadSummary() {
+  const c = classifyLocal(readLocal(), DEMO_SEED.map(s => s.id))
+  const map = readUploadMap()
+  return { pending: c.own.filter(d => !map[d.id]).length, own: c.own.length, catalog: c.catalog.length, legacy: c.legacy.length }
+}
+
+/**
+ * Subida única, explícita e idempotente de los diseños propios (`local:`) a la cuenta actual.
+ * No sube semillas de catálogo ni semillas legado; no borra ni pisa nada local.
+ */
+export async function uploadLocalToServer() {
+  const { own } = classifyLocal(readLocal(), DEMO_SEED.map(s => s.id))
+  let serverRows = []
+  try { serverRows = (await api.listViableDesigns())?.designs || [] }
+  catch (err) { throw new ViableSaveError(err) }
+  return uploadOwnDesigns({
+    own, serverRows,
+    saveFn: (n, p, c) => api.saveViableDesign(n, p, c),
+    getMap: readUploadMap, setMap: writeUploadMap,
+  })
+}
+
+export { ViableSaveError }
+export default { saveViable, listViable, removeViable, ViabilityError, localUploadSummary, uploadLocalToServer }

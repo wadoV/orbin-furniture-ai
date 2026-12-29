@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from 'react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
+import { localizeApiError } from '../engine/apiErrors.js'
 import { LayoutGrid, Filter, Search, Copy, Check, X, PackageOpen, Loader2, Hammer, AlertTriangle, Trash2 } from 'lucide-react'
 // (X ya estaba importado; se reutiliza para el botón cancelar de la confirmación inline)
 import { galleryWorkshopTemplates, auditWorkshopTemplate } from '../data/workshopTemplates.js'
 import { api } from '../api/client.js'
-import { listViable, removeViable } from '../api/viableStore.js'
+import { listViable, removeViable, localUploadSummary, uploadLocalToServer } from '../api/viableStore.js'
 import { DEMO_MODE } from '../config/demoMode.js'
 import { GALLERY_CATEGORIES, CATEGORY_LABELS, MODULE_TYPE_KEYS } from '../data/galleryCategories.js'
 import GalleryCard from './GalleryCard.jsx'
@@ -23,7 +24,7 @@ import { matchesQuery, filterWorkshop } from '../lib/gallerySearch.js'
  *                          literal, sin motor) en el visor. Local: no depende de Supabase.
  */
 export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopTemplate, shopCfg }) {
-  const { t: tr, tn } = usePreferences()
+  const { t: tr, tn, lang } = usePreferences()
   // ★ R3B·T3: la auditoría de chapa usa la placa del TALLER (shopCfg = configuración de diseño con platePreset/plateWidth/plateHeight).
   const plateKey = `${shopCfg?.platePreset ?? ''}|${shopCfg?.plateWidth ?? ''}|${shopCfg?.plateHeight ?? ''}`
   const workshop = useMemo(() => galleryWorkshopTemplates().map(t => ({ t, audit: auditWorkshopTemplate(t, shopCfg) })), [plateKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -35,6 +36,9 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
   const [copiedId, setCopiedId]   = useState(null)
   const [deletingId, setDeletingId] = useState(null)
   const [confirmingId, setConfirmingId] = useState(null)   // tarjeta en estado "¿eliminar?"
+  // R4B: subida explícita de los diseños propios que solo viven en este navegador.
+  const [localSum, setLocalSum] = useState(() => localUploadSummary())
+  const [uploadState, setUploadState] = useState({ busy: false, msg: null, failed: false })
 
   useEffect(() => {
     let alive = true
@@ -69,6 +73,23 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
       setError(err?.message || tr('gal_delete_error'))
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  async function doUpload() {
+    setUploadState({ busy: true, msg: null, failed: false })
+    try {
+      const r = await uploadLocalToServer()
+      const failed = r.failed.length > 0
+      setLocalSum(localUploadSummary())
+      setUploadState({
+        busy: false, failed,
+        msg: failed ? tr('gal_upload_fail').replace('{n}', r.failed.length) : tr('gal_upload_done').replace('{n}', r.uploaded.length + r.skipped.length),
+      })
+      const list = await listViable()
+      setDesigns(Array.isArray(list) ? list : [])
+    } catch (err) {
+      setUploadState({ busy: false, failed: true, msg: localizeApiError(err, lang) || tr('gal_upload_fail').replace('{n}', localSum.pending) })
     }
   }
 
@@ -119,6 +140,22 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
       >
         {/* Glow */}
         <div className="absolute -top-16 -left-16 w-40 h-40 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+
+        {/* R4B: diseños propios que solo existen en este navegador → subida explícita y visible */}
+        {(localSum.pending > 0 || localSum.legacy > 0 || uploadState.msg) && (
+          <div className="px-5 sm:px-6 py-3 border-b border-white/5 bg-primary/5 text-[11px] text-white/80 flex flex-wrap items-center gap-3" role="status">
+            {localSum.pending > 0 && (
+              <>
+                <span>{tr('gal_upload_banner').replace('{n}', localSum.pending)}</span>
+                <button onClick={doUpload} disabled={uploadState.busy} className="px-3 py-1 rounded-lg bg-primary text-white font-bold disabled:opacity-60">
+                  {uploadState.busy ? tr('gal_upload_busy') : tr('gal_upload_btn')}
+                </button>
+              </>
+            )}
+            {uploadState.msg && <span className={uploadState.failed ? 'text-danger-fg' : 'text-success'}>{uploadState.msg}</span>}
+            {localSum.legacy > 0 && <span className="text-muted">{tr('gal_upload_legacy').replace('{n}', localSum.legacy)}</span>}
+          </div>
+        )}
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-white/5">
