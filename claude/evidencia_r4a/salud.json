@@ -1,0 +1,1052 @@
+{
+  "generatedAt": "2026-12-29T18:33:41.776Z",
+  "total": 58,
+  "sano": 45,
+  "results": [
+    {
+      "id": "cca08189-4447-4681-a937-cde23c919cda",
+      "name": "Mueble Base QA Test CASE A",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-07-22 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": false
+      },
+      "fails": [
+        "C4 snapshot≠motor actual — medidas que cambian >2 mm (10): Frente Gaveta 1: 760×176 → 760×173 · Lateral Cajón 1: 550×140 → 500×172 · Frente/Trasera Cajón 1: 702×140 → 702×172 · Fondo Cajón 1: 738×550 → 738×500"
+      ],
+      "notes": [],
+      "price": 285.42,
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "ec1fa3bb-799e-463b-af49-e78be784c61a",
+      "name": "QA · Cajonera horizontal 4 gav · 1050×300×400 · sin rodapié",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-18 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [],
+      "price": 251.37,
+      "verdict": "SANO"
+    },
+    {
+      "id": "796f9c5a-50c5-44b7-adda-1a99d17cf39c",
+      "name": "QA · Mueble TV horizontal 4 gav · 1600×400×450 · sin rodapié",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-18 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [],
+      "price": 383.55,
+      "verdict": "SANO"
+    },
+    {
+      "id": "118329c5-c840-4892-83cc-fa2b81fe4c43",
+      "name": "QA · Base cocina horizontal 1 gav + 1 puerta · 800×720×560 · con rodapié",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-18 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": false
+      },
+      "fails": [
+        "C4 snapshot≠motor actual — medidas que cambian >2 mm (2): Lateral Cajón 1: 500×172 → 500×106 · Frente/Trasera Cajón 1: 702×172 → 702×106"
+      ],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 213.78,
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "e16e8c9d-6efd-4518-9ddf-ea59161f5c94",
+      "name": "QA · Cajonera vertical 3 gav · 450×600×400 · sin rodapié",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [],
+      "price": 175.63,
+      "verdict": "SANO"
+    },
+    {
+      "id": "0ed10d06-f3ff-49ee-b526-cd45e849f2f9",
+      "name": "QA · Cómoda vertical 4 gav · 600×900×560 · con rodapié",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [],
+      "price": 315.51,
+      "verdict": "SANO"
+    },
+    {
+      "id": "0712a448-2ea0-4910-bd83-f2e7e42ec062",
+      "name": "Aéreo elevable 800×600×350 · 1 puerta pistón · sin gavetas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 96.62,
+      "verdict": "SANO"
+    },
+    {
+      "id": "4cf87150-f100-44ea-b4b4-6e6e685d03e4",
+      "name": "Cajonera horizontal con puertas abatibles 1200×600×450 · 2 puertas · 2 gavetas · con rodapié",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 265.25,
+      "verdict": "SANO"
+    },
+    {
+      "id": "8d1d1c41-a9e0-4d51-9a35-ad7b3fd1c433",
+      "name": "Cocina QA 2026-10-19 · Base 800 · 2 puertas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 204.26,
+      "verdict": "SANO"
+    },
+    {
+      "id": "751588e6-3193-4ada-bc27-61ec3658b8f4",
+      "name": "Cocina QA 2026-10-19 · Base 600 · 3 gavetas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [],
+      "price": 268.71,
+      "verdict": "SANO"
+    },
+    {
+      "id": "e14bdc64-bb9c-4a1e-9da7-8572ca961575",
+      "name": "Cocina QA 2026-10-19 · Base 400 · 1 puerta",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 121.92,
+      "verdict": "SANO"
+    },
+    {
+      "id": "e44a504c-cd84-47d8-aa3a-b054f193579b",
+      "name": "Cocina QA 2026-10-19 · Aéreo 800 · 2 puertas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 178.66,
+      "verdict": "SANO"
+    },
+    {
+      "id": "872e7373-9001-408d-83b9-033984318acf",
+      "name": "Cocina QA 2026-10-19 · Aéreo 600 · 2 puertas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 149.26,
+      "verdict": "SANO"
+    },
+    {
+      "id": "757dfc7a-ed4f-4197-95d5-b896494bbf47",
+      "name": "Cocina QA 2026-10-19 · Aéreo 400 · puerta elevable",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 84.18,
+      "verdict": "SANO"
+    },
+    {
+      "id": "384a57f9-ef75-4e84-a763-95564bd5f188",
+      "name": "cocina entera-prueba1",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 84.18,
+      "verdict": "SANO"
+    },
+    {
+      "id": "06ca8bf5-a067-4a99-a60d-b3927318a6cd",
+      "name": "Cocina v2 2026-10-19 · B1 Horno 600 (nicho cerrado)",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": false,
+        "3": true,
+        "4": true
+      },
+      "fails": [
+        "C2 1 violación(es): solape TAPA-HORNO-010|TRAV-F-003 (Travesaño Frontal × Tapa Superior Nicho Horno, mín 14.0 mm)"
+      ],
+      "notes": [],
+      "price": 136.46,
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "21a6bc01-e53d-49ec-b292-ae6e2fd013e9",
+      "name": "Cocina v2 2026-10-19 · B2 Puertas 600 · 2 hojas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 175.25,
+      "verdict": "SANO"
+    },
+    {
+      "id": "d1a9587f-5a5b-4400-a1c6-36491cb15db1",
+      "name": "Cocina v2 2026-10-19 · B3 Puerta 400",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 124.15,
+      "verdict": "SANO"
+    },
+    {
+      "id": "bf18c48b-cf76-4702-9266-b4d53fdc8807",
+      "name": "Cocina v2 2026-10-19 · B4 Gavetas 400 · 3",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [],
+      "price": 224.43,
+      "verdict": "SANO"
+    },
+    {
+      "id": "f592092c-b9ac-442f-b7f7-2c20fcdc9264",
+      "name": "Cocina v2 2026-10-19 · A1 Campana 600 · 2 puertas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 156,
+      "verdict": "SANO"
+    },
+    {
+      "id": "816bfbb7-3a51-4661-b33b-c1109e216e00",
+      "name": "Cocina v2 2026-10-19 · A2 Aéreo 800 · 2 puertas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 186.71,
+      "verdict": "SANO"
+    },
+    {
+      "id": "7a221894-fa5d-45c1-bcc6-9bc7f2753a08",
+      "name": "Cocina v2 2026-10-19 · A3 Microondas 600 · nicho",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 152.02,
+      "verdict": "SANO"
+    },
+    {
+      "id": "a365574b-ad20-4ad0-aae6-58729385adde",
+      "name": "Cocina v2 2026-10-19 · A4 Aéreo 300 · 1 puerta",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 90.94,
+      "verdict": "SANO"
+    },
+    {
+      "id": "5ce04406-ada0-40b1-bb09-ec46c6674621",
+      "name": "Cocina lineal 2 · 2026-10-19 · B1 Bajo fregadero 800 · 2 puertas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 207.38,
+      "verdict": "SANO"
+    },
+    {
+      "id": "fbc2e423-eeb6-49a9-8a23-02fb7aea1d09",
+      "name": "Cocina lineal 2 · 2026-10-19 · B2 Gavetas 600 · 3",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [],
+      "price": 273.85,
+      "verdict": "SANO"
+    },
+    {
+      "id": "372f526d-620f-4eea-a20b-d74ab5878d72",
+      "name": "Cocina lineal 2 · 2026-10-19 · B3 Puerta 400",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 124.15,
+      "verdict": "SANO"
+    },
+    {
+      "id": "7d516363-53f1-49b4-85b1-9e6bb6c9cf1b",
+      "name": "Cocina lineal 2 · 2026-10-19 · A1 Aéreo 600 · 2 puertas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 156,
+      "verdict": "SANO"
+    },
+    {
+      "id": "21617ba8-481a-4dc9-9324-17598e1f801e",
+      "name": "Cocina lineal 2 · 2026-10-19 · A2 Aéreo 800 · 2 puertas",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 186.71,
+      "verdict": "SANO"
+    },
+    {
+      "id": "653acd07-dfe4-4f02-9e5c-db90bebf5d4d",
+      "name": "Cocina lineal 2 · 2026-10-19 · A3 Aéreo 400 · 1 puerta",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 106.29,
+      "verdict": "SANO"
+    },
+    {
+      "id": "97168272-3feb-4286-b645-427e2b2b6cc4",
+      "name": "Cava 45° 2026-10-19 · C1 Base 3 gavetas con cava 45°",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": false
+      },
+      "fails": [
+        "C4 snapshot≠motor actual — medidas que cambian >2 mm (2): Lateral Cajón 3: 500×244 → 500×193 · Frente/Trasera Cajón 3: 502×244 → 502×193"
+      ],
+      "notes": [
+        "3 solape(s) DECLARADOS como decisión de taller (KNOWN_VIOLATIONS): G1 cava45 (decisión de taller) GAV-FF-013|TRAV-GAV-021…"
+      ],
+      "price": 257.48,
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "72d60f67-8c0e-4165-b30a-634bdce18fdd",
+      "name": "Cava 45° · C2 Base 2 puertas (rev 2026-10-19)",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 196.48,
+      "verdict": "SANO"
+    },
+    {
+      "id": "2d9e5864-6f47-4417-aad4-ba3ac05c78b3",
+      "name": "Cava 45° · C3 Aéreo 2 puertas (rev 2026-10-19)",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 154.72,
+      "verdict": "SANO"
+    },
+    {
+      "id": "77a7e360-6352-41d5-939c-9dafb1d9a80a",
+      "name": "Cava 45° · Base 600 2 puertas (test 2026-10-19)",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 164.58,
+      "verdict": "SANO"
+    },
+    {
+      "id": "59d33562-bad0-4481-8fb4-3e4f9da40cf0",
+      "name": "Cava 45° · Base 400 1 puerta (test 2026-10-19)",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 118.71,
+      "verdict": "SANO"
+    },
+    {
+      "id": "6101a7c2-8a3a-4f72-8c51-e82568a4cc2a",
+      "name": "Cava 45° · Base 800 3 puertas (test 2026-10-19)",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [],
+      "price": 210.51,
+      "verdict": "SANO"
+    },
+    {
+      "id": "a06934cd-94d9-440f-98ec-c0a008502a8f",
+      "name": "Cava 45° · Aéreo 400 2 puertas (test 2026-10-19)",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "2 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 121.06,
+      "verdict": "SANO"
+    },
+    {
+      "id": "018f4e0e-4179-4466-9904-00739410e8a3",
+      "name": "Cava 45° · Aéreo 300 1 puerta (test 2026-10-19)",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-19 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "1 pieza(s) con ajuste ≤2 mm respecto del snapshot (holgura del motor actual; no es descarte)"
+      ],
+      "price": 90.05,
+      "verdict": "SANO"
+    },
+    {
+      "id": "08940865-5c4b-4327-ada8-76f5682d69ba",
+      "name": "Bajo Regrueso - Tamponado Izquierdo - 1550x770x530",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-30 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "9 solape(s) DECLARADOS como decisión de taller (KNOWN_VIOLATIONS): solape BR-003|BR-006 (Regrueso Lateral Izquierdo × Regrueso Base 2, mín 9.5 mm)…"
+      ],
+      "price": 313.55,
+      "verdict": "SANO"
+    },
+    {
+      "id": "1dd2ace8-3023-4ddf-960a-36b0d474912b",
+      "name": "Bajo Regrueso - Tamponado Derecho - 1550x770x530",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-10-30 · 4.5.0-LEGACY_RESTORATION",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "9 solape(s) DECLARADOS como decisión de taller (KNOWN_VIOLATIONS): solape BR-003|BR-006 (Regrueso Lateral Derecho × Regrueso Base 2, mín 9.5 mm)…"
+      ],
+      "price": 313.55,
+      "verdict": "SANO"
+    },
+    {
+      "id": "78ea7fde-0b99-4e04-91e0-4a08513b69b2",
+      "name": "base 800x720",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-12-21 · 4.6.0",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": false
+      },
+      "fails": [
+        "C4 snapshot≠motor actual — piezas que faltan/sobran (2): Techo|techo|q1: guardado 1 / motor actual 0 · Travesaño Trasero|tie_strip|q1: guardado 0 / motor actual 1 · snapshot≠motor actual — medidas que cambian >2 mm (12): Lateral Izquierdo: 580×702 → 580×720 · Lateral Derecho: 580×702 → 580×720 · Fondo: 764×584 → 764×532 · Frente Gaveta 1: 760×188 → 760×193"
+      ],
+      "notes": [],
+      "price": 256.15,
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "ce687e1d-c028-4d05-99d4-866a1b20d82e",
+      "name": "QA CÉU Prueba B 21/12/2026",
+      "set": "demo",
+      "origin": "Supabase viable_designs · 2026-12-21 · 4.6.0",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [],
+      "price": 292.14,
+      "verdict": "SANO"
+    },
+    {
+      "id": "seed-001-vanitory-banheiro-800",
+      "name": "Vanitory Banheiro Dinamarca 800",
+      "set": "demo",
+      "origin": "semilla en código (seedViableDesigns.js)",
+      "c": {
+        "1": true,
+        "2": false,
+        "3": true,
+        "4": true
+      },
+      "fails": [
+        "C2 2 violación(es): solape DIV-GAV-015|TRAV-F-003 (Travesaño Frontal × Montante Gavetas Central, mín 15.0 mm) · solape DIV-GAV-015|TRAV-B-004 (Travesaño Trasero × Montante Gavetas Central, mín 15.0 mm)"
+      ],
+      "notes": [
+        "sin snapshot guardado: solo se verifica pedido vs construido"
+      ],
+      "price": 215.51,
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "seed-002-espelheira-aerea-soho-800",
+      "name": "Espelheira Aérea Soho 800",
+      "set": "demo",
+      "origin": "semilla en código (seedViableDesigns.js)",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "sin snapshot guardado: solo se verifica pedido vs construido"
+      ],
+      "price": 88.06,
+      "verdict": "SANO"
+    },
+    {
+      "id": "seed-003-balcao-cozinha-pia-1200",
+      "name": "Balcão Cozinha Pia 1200 Pro",
+      "set": "demo",
+      "origin": "semilla en código (seedViableDesigns.js)",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "sin snapshot guardado: solo se verifica pedido vs construido"
+      ],
+      "price": 424.12,
+      "verdict": "SANO"
+    },
+    {
+      "id": "seed-004-aereo-cozinha-gourmet-1200",
+      "name": "Aéreo Cozinha Gourmet 1200",
+      "set": "demo",
+      "origin": "semilla en código (seedViableDesigns.js)",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "sin snapshot guardado: solo se verifica pedido vs construido"
+      ],
+      "price": 173.32,
+      "verdict": "SANO"
+    },
+    {
+      "id": "seed-005-torre-quente-fornos-600",
+      "name": "Torre Quente Fornos 600",
+      "set": "demo",
+      "origin": "semilla en código (seedViableDesigns.js)",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "sin snapshot guardado: solo se verifica pedido vs construido"
+      ],
+      "price": 382.15,
+      "verdict": "SANO"
+    },
+    {
+      "id": "seed-006-ropero-casal-correr-1800",
+      "name": "Ropero Casal Correr 1800",
+      "set": "demo",
+      "origin": "semilla en código (seedViableDesigns.js)",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "sin snapshot guardado: solo se verifica pedido vs construido"
+      ],
+      "price": 703.14,
+      "verdict": "SANO"
+    },
+    {
+      "id": "seed-007-ropero-juvenil-900-duo",
+      "name": "Ropero Juvenil 900 Duo",
+      "set": "demo",
+      "origin": "semilla en código (seedViableDesigns.js)",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "sin snapshot guardado: solo se verifica pedido vs construido"
+      ],
+      "price": 536.83,
+      "verdict": "SANO"
+    },
+    {
+      "id": "seed-008-comoda-4-gavetas-master-800",
+      "name": "Cómoda 4 Gavetas Master 800",
+      "set": "demo",
+      "origin": "semilla en código (seedViableDesigns.js)",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "3 solape(s) DECLARADOS como decisión de taller (KNOWN_VIOLATIONS): G1 cava45 (decisión de taller) GAV-FF-011|TRAV-GAV-023…",
+        "sin snapshot guardado: solo se verifica pedido vs construido"
+      ],
+      "price": 286.57,
+      "verdict": "SANO"
+    },
+    {
+      "id": "seed-009-escritorio-home-office-pro-1300",
+      "name": "Escritorio Home Office Pro 1300",
+      "set": "demo",
+      "origin": "semilla en código (seedViableDesigns.js)",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "sin snapshot guardado: solo se verifica pedido vs construido"
+      ],
+      "price": 280.58,
+      "verdict": "SANO"
+    },
+    {
+      "id": "seed-010-rack-buffet-tv-living-1600",
+      "name": "Rack Buffet TV Living 1600",
+      "set": "demo",
+      "origin": "semilla en código (seedViableDesigns.js)",
+      "c": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true
+      },
+      "fails": [],
+      "notes": [
+        "sin snapshot guardado: solo se verifica pedido vs construido"
+      ],
+      "price": 240.55,
+      "verdict": "SANO"
+    },
+    {
+      "id": "wt-portico-router",
+      "name": "Pórtico Router",
+      "set": "demo",
+      "origin": "plantilla de taller en código (workshopTemplates.js) · viewerReady=false · engineReady=false",
+      "c": {
+        "1": false,
+        "2": false,
+        "3": false,
+        "4": false
+      },
+      "fails": [
+        "C1 no carga: viewerReady=false (no se arma en el visor) — Topología de pórtico/estructura, no de módulo-carcasa: closetEngine no la modela.",
+        "C2 auditoría de taller: PIECE_EXCEEDS_PLATE Travesaño / larguero 2855: 2855 mm > 2750 mm → mínimo 2 tramos con empalme. · PIECE_EXCEEDS_PLATE Travesaño / larguero 3005: 3005 mm > 2750 mm → mínimo 2 tramos con empalme. · MISSING_DIMENSIONS Faltan cotas: anchoPieza, espesor, profundidadPortico, alturaPortico, solapeEmpalmeMm, desfaseEntreJuntasMm, numeroCapas.",
+        "C3 no cotizable (no se arma el módulo)",
+        "C4 plantilla sin cotas completas: lo declarado no alcanza para construir el despiece"
+      ],
+      "notes": [],
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "wt-balcao-frigobar-s25",
+      "name": "Balcão Frigobar S-25",
+      "set": "demo",
+      "origin": "plantilla de taller en código (workshopTemplates.js) · viewerReady=false · engineReady=false",
+      "c": {
+        "1": false,
+        "2": false,
+        "3": false,
+        "4": false
+      },
+      "fails": [
+        "C1 no carga: viewerReady=false (no se arma en el visor) — Faltan profundidad y altura; el zócalo reticular no existe aún como tipo de base en el motor.",
+        "C2 auditoría de taller: MISSING_DIMENSIONS Faltan cotas: profundidad, altura, espesor, alturaNicho, posicionNicho, espesorCostillas, separacionCostillas.",
+        "C3 no cotizable (no se arma el módulo)",
+        "C4 plantilla sin cotas completas: lo declarado no alcanza para construir el despiece"
+      ],
+      "notes": [],
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "wt-isla-tampo-duplo",
+      "name": "Módulos Isla Tampo Duplo",
+      "set": "demo",
+      "origin": "plantilla de taller en código (workshopTemplates.js) · viewerReady=false · engineReady=false",
+      "c": {
+        "1": false,
+        "2": false,
+        "3": false,
+        "4": false
+      },
+      "fails": [
+        "C1 no carga: viewerReady=false (no se arma en el visor) — Faltan ancho/profundidad de módulos, número de módulos y largo total del tampo.",
+        "C2 auditoría de taller: MISSING_DIMENSIONS Faltan cotas: numeroModulos, anchoModulo, profundidad, vueloTampo, largoTotalTampo, espesorCarcasa.",
+        "C3 no cotizable (no se arma el módulo)",
+        "C4 plantilla sin cotas completas: lo declarado no alcanza para construir el despiece"
+      ],
+      "notes": [],
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "wt-balcao-gavetero-tamponado",
+      "name": "Balcão Gavetero Tamponado",
+      "set": "demo",
+      "origin": "plantilla de taller en código (workshopTemplates.js) · viewerReady=false · engineReady=false",
+      "c": {
+        "1": false,
+        "2": false,
+        "3": false,
+        "4": false
+      },
+      "fails": [
+        "C1 no carga: viewerReady=false (no se arma en el visor) — Estructura aligerada con ripas: el motor genera carcasas de panel completo; faltan medidas generales.",
+        "C2 auditoría de taller: MISSING_DIMENSIONS Faltan cotas: ancho, altura, profundidad, numeroGavetas, alturaGavetas, espesorTamponado, ubicacionRipas50vs70.",
+        "C3 no cotizable (no se arma el módulo)",
+        "C4 plantilla sin cotas completas: lo declarado no alcanza para construir el despiece"
+      ],
+      "notes": [],
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "wt-ilha-solo-gosa-02",
+      "name": "Ilha Comercial — Moveis Solo Gosa 02",
+      "set": "demo",
+      "origin": "plantilla de taller en código (workshopTemplates.js) · viewerReady=true · engineReady=false",
+      "c": {
+        "1": true,
+        "2": false,
+        "3": false,
+        "4": false
+      },
+      "fails": [
+        "C2 auditoría de taller: OVERALL_HEIGHT Zócalo 120 + lateral 880 + tampo 30 = 1030 mm ≠ 1000 mm (y el tamponado vertical mide 1000). Falta definir cuál manda: ¿lateral 850 o alto total 1030? · SLIDING_OVERLAP Correderas — laterales: 2 × 500 = 1000 sobre 972 → solape 28 mm (coherente). Central: 2 × 490 = 980 sobre 990 → FALTAN 10 mm: las hojas no se cruzan y queda una ranura a la vista (solo cerraría si corren por dentro, entre laterales de 960: solape 20 mm). Confirmar. · MISSING_DIMENSIONS Faltan cotas: tirasRiel80 (largo, espesor, cantidad), perfilRiel (marca/modelo, descuento de alto de hoja), largoRiel por módulo, espesorPuertaRiviera.",
+        "C3 cotización incompleta: MATERIAL_UNPRICED,MATERIAL_UNPRICED,MATERIAL_UNPRICED",
+        "C4 plantilla sin cotas completas: lo declarado no alcanza para construir el despiece"
+      ],
+      "notes": [],
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "balcao-tamponado-correr-2000",
+      "name": "Balcão Tamponado Puertas de Correr 2000",
+      "set": "demo",
+      "origin": "plantilla de taller en código (workshopTemplates.js) · viewerReady=false · engineReady=true",
+      "c": {
+        "1": false,
+        "2": true,
+        "3": false,
+        "4": false
+      },
+      "fails": [
+        "C1 no carga: viewerReady=false (no se arma en el visor)",
+        "C3 no cotizable (no se arma el módulo)",
+        "C4 plantilla sin cotas completas: lo declarado no alcanza para construir el despiece"
+      ],
+      "notes": [],
+      "verdict": "NO SANO"
+    },
+    {
+      "id": "wt-cozinha-master-2800",
+      "name": "Cozinha Master Grande Cava 2800",
+      "set": "demo",
+      "origin": "plantilla de taller en código (workshopTemplates.js) · viewerReady=false · engineReady=false",
+      "c": {
+        "1": false,
+        "2": false,
+        "3": false,
+        "4": false
+      },
+      "fails": [
+        "C1 no carga: viewerReady=false (no se arma en el visor) — Requiere composición mixta (base + aéreo) y alineación de tamponado lateral con cava inferior; cliente debe confirmar detalles de instalación eléctrica/plomería.",
+        "C2 auditoría de taller: MISSING_DIMENSIONS Faltan cotas: confirmacionCliente-distancia-enchufes, tipoPintura-frentes, pruebaHidraulica-plomeria, secuenciaInstalacion.",
+        "C3 no cotizable (no se arma el módulo)",
+        "C4 plantilla sin cotas completas: lo declarado no alcanza para construir el despiece"
+      ],
+      "notes": [],
+      "verdict": "NO SANO"
+    }
+  ]
+}
