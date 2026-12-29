@@ -477,6 +477,16 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
               {designTotals ? `${formatMoney(designTotals.total, lang)} · ${designTotals.moduleCount} ${t('pd_mod')} · ${designTotals.pieceCount} ${t('pd_pieces_short')}` : t('pd_calculating')}
             </span>
           </div>
+          {/* ★ Ronda 2A · corrección C2: la bancada es una línea propia del presupuesto (PricingEngine) y se ve
+              aquí, junto al total del diseño. El panel de costos de abajo (modelo propio) no se reescribe: Fase 3. */}
+          {designTotals?.quote?.countertop?.m2 > 0 && (
+            <div data-testid="resumo-bancada-externa" className="p-4 bg-surface-3/40 rounded-2xl border border-white/10 flex items-center justify-between">
+              <span className="text-[9px] font-black uppercase tracking-widest text-muted">
+                {t('pd_countertop_line')} · {designTotals.quote.countertop.m2} m²
+              </span>
+              <span className="text-sm font-mono font-black text-white tabular-nums">{formatMoney(designTotals.quote.countertop.cost, lang)}</span>
+            </div>
+          )}
           <CostEstimationPanel design={design} t={t} />
         </>
       )}
