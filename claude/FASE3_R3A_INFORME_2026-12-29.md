@@ -7,6 +7,8 @@ base: main@8ccbe6b
 
 # Fase 3 · Ronda 3A — el precio sale del despiece
 
+> **Superado por `FASE3_R3A_AJUSTES_INFORME_2026-12-29.md`:** los precios de este informe eran la PROPUESTA. El dorado ratificado es **$ 256,15 / $ 292,14**.
+
 **Rama:** `fase3-ronda3a-precios` (desde `main` = `8ccbe6b`) · **Push:** NO · **Modelo:** Sonnet 5.5
 
 ## 0. Lo más importante (léelo primero)

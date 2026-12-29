@@ -6,8 +6,8 @@
     "canteoMetros": 17.426,
     "lineas": {
       "materiales": {
-        "calculo": "4.8228 m² × 15 $/m²",
-        "valor": 72.34
+        "calculo": "3.3093 m² (MDF 18) × 15 + 1.5134 m² (fondos 6 mm, Fondo HDF) × 6",
+        "valor": 58.72
       },
       "tapacanto": {
         "calculo": "17.426 m × 0.8 $/m",
@@ -22,45 +22,50 @@
         "valor": 20.88
       },
       "manoDeObra": {
-        "calculo": "4.8228 m² × 18 $/m²",
-        "valor": 86.81
+        "calculo": "4.8228 m² × 8.73 $/m²",
+        "valor": 42.1
       },
       "subtotal": {
-        "valor": 227.87
+        "valor": 169.54
       },
       "overhead": {
         "calculo": "12% × (mat + canto + herrajes + bancada + mano de obra)",
-        "valor": 27.34
+        "valor": 20.35
       },
       "costoBase": {
-        "valor": 255.21
+        "valor": 189.89
       },
       "margen": {
         "calculo": "precio = costo base / (1 − 0.35)",
-        "valor": 137.42
+        "valor": 102.25
       },
       "PRECIO": {
-        "valor": 392.63
+        "valor": 292.14
       }
     },
-    "sensibilidad_informativa": {
-      "regla_vigente_18usd_m2_sin_desperdicio": 392.64,
-      "mano_obra_igual_al_dolar_anterior_8_73usd_m2": 315.62,
-      "desperdicio_15pct_sobre_material": 411.34,
-      "desperdicio_25pct_sobre_material": 423.8
+    "recomputo_exacto": {
+      "precio_exacto_sin_redondeos_intermedios": 292.1384,
+      "precio_motor": 292.14
     },
     "quote": {
       "materials": [
         {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 1.51,
+          "costPerM2": 6,
+          "cost": 9.08
+        },
+        {
           "id": "mdf_18",
           "name": "MDF 18mm",
-          "m2": 4.82,
+          "m2": 3.31,
           "costPerM2": 15,
-          "cost": 72.34
+          "cost": 49.64
         }
       ],
       "totalMaterialM2": 4.82,
-      "materialTotal": 72.34,
+      "materialTotal": 58.72,
       "materialSource": "pieces",
       "edgeBanding": {
         "meters": 17.43,
@@ -100,23 +105,23 @@
         "cost": 20.88,
         "label": "Bancada (externa)"
       },
-      "labor": 86.81,
-      "overhead": 27.34,
-      "subtotal": 227.87,
-      "costBase": 255.21,
+      "labor": 42.1,
+      "overhead": 20.35,
+      "subtotal": 169.54,
+      "costBase": 189.89,
       "marginRate": 0.35,
-      "marginAmount": 137.42,
-      "finalPrice": 392.63,
+      "marginAmount": 102.25,
+      "finalPrice": 292.14,
       "modules": [
         {
           "id": "M1",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 4.82,
-          "materialCost": 72.34,
+          "materialCost": 58.72,
           "edgeMeters": 17.43,
           "edgeCost": 13.94,
-          "laborCost": 86.81
+          "laborCost": 42.1
         }
       ],
       "warnings": [],
@@ -133,8 +138,8 @@
     "canteoMetros": 17.426,
     "lineas": {
       "materiales": {
-        "calculo": "4.8228 m² × 15 $/m²",
-        "valor": 72.34
+        "calculo": "3.3093 m² (MDF 18) × 15 + 1.5134 m² (fondos 6 mm, Fondo HDF) × 6",
+        "valor": 58.72
       },
       "tapacanto": {
         "calculo": "17.426 m × 0.8 $/m",
@@ -149,45 +154,50 @@
         "valor": 0
       },
       "manoDeObra": {
-        "calculo": "4.8228 m² × 18 $/m²",
-        "valor": 86.81
+        "calculo": "4.8228 m² × 8.73 $/m²",
+        "valor": 42.1
       },
       "subtotal": {
-        "valor": 206.99
+        "valor": 148.66
       },
       "overhead": {
         "calculo": "12% × (mat + canto + herrajes + bancada + mano de obra)",
-        "valor": 24.84
+        "valor": 17.84
       },
       "costoBase": {
-        "valor": 231.83
+        "valor": 166.5
       },
       "margen": {
         "calculo": "precio = costo base / (1 − 0.35)",
-        "valor": 124.83
+        "valor": 89.65
       },
       "PRECIO": {
-        "valor": 356.66
+        "valor": 256.15
       }
     },
-    "sensibilidad_informativa": {
-      "regla_vigente_18usd_m2_sin_desperdicio": 356.66,
-      "mano_obra_igual_al_dolar_anterior_8_73usd_m2": 279.64,
-      "desperdicio_15pct_sobre_material": 375.36,
-      "desperdicio_25pct_sobre_material": 387.82
+    "recomputo_exacto": {
+      "precio_exacto_sin_redondeos_intermedios": 256.1606,
+      "precio_motor": 256.15
     },
     "quote": {
       "materials": [
         {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 1.51,
+          "costPerM2": 6,
+          "cost": 9.08
+        },
+        {
           "id": "mdf_18",
           "name": "MDF 18mm",
-          "m2": 4.82,
+          "m2": 3.31,
           "costPerM2": 15,
-          "cost": 72.34
+          "cost": 49.64
         }
       ],
       "totalMaterialM2": 4.82,
-      "materialTotal": 72.34,
+      "materialTotal": 58.72,
       "materialSource": "pieces",
       "edgeBanding": {
         "meters": 17.43,
@@ -227,23 +237,23 @@
         "cost": 0,
         "label": "Bancada (externa)"
       },
-      "labor": 86.81,
-      "overhead": 24.84,
-      "subtotal": 206.99,
-      "costBase": 231.83,
+      "labor": 42.1,
+      "overhead": 17.84,
+      "subtotal": 148.66,
+      "costBase": 166.5,
       "marginRate": 0.35,
-      "marginAmount": 124.83,
-      "finalPrice": 356.66,
+      "marginAmount": 89.65,
+      "finalPrice": 256.15,
       "modules": [
         {
           "id": "M1",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 4.82,
-          "materialCost": 72.34,
+          "materialCost": 58.72,
           "edgeMeters": 17.43,
           "edgeCost": 13.94,
-          "laborCost": 86.81
+          "laborCost": 42.1
         }
       ],
       "warnings": [],

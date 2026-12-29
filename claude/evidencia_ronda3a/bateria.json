@@ -9,8 +9,8 @@
       {
         "line": "materiales",
         "before": 35.09,
-        "after": 72.34,
-        "delta": 37.25
+        "after": 58.72,
+        "delta": 23.63
       },
       {
         "line": "tapacanto",
@@ -33,38 +33,38 @@
       {
         "line": "mano de obra",
         "before": 42.11,
-        "after": 86.81,
-        "delta": 44.7
+        "after": 42.1,
+        "delta": -0.01
       },
       {
         "line": "subtotal",
         "before": 131.98,
-        "after": 227.87,
-        "delta": 95.89
+        "after": 169.54,
+        "delta": 37.56
       },
       {
         "line": "overhead",
         "before": 15.84,
-        "after": 27.34,
-        "delta": 11.5
+        "after": 20.35,
+        "delta": 4.51
       },
       {
         "line": "costo base",
         "before": 147.82,
-        "after": 255.21,
-        "delta": 107.39
+        "after": 189.89,
+        "delta": 42.07
       },
       {
         "line": "margen",
         "before": 79.6,
-        "after": 137.42,
-        "delta": 57.82
+        "after": 102.25,
+        "delta": 22.65
       },
       {
         "line": "PRECIO",
         "before": 227.42,
-        "after": 392.63,
-        "delta": 165.21
+        "after": 292.14,
+        "delta": 64.72
       }
     ],
     "warnings": [],
@@ -72,15 +72,22 @@
     "quote": {
       "materials": [
         {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 1.51,
+          "costPerM2": 6,
+          "cost": 9.08
+        },
+        {
           "id": "mdf_18",
           "name": "MDF 18mm",
-          "m2": 4.82,
+          "m2": 3.31,
           "costPerM2": 15,
-          "cost": 72.34
+          "cost": 49.64
         }
       ],
       "totalMaterialM2": 4.82,
-      "materialTotal": 72.34,
+      "materialTotal": 58.72,
       "materialSource": "pieces",
       "edgeBanding": {
         "meters": 17.43,
@@ -120,23 +127,23 @@
         "cost": 20.88,
         "label": "Bancada (externa)"
       },
-      "labor": 86.81,
-      "overhead": 27.34,
-      "subtotal": 227.87,
-      "costBase": 255.21,
+      "labor": 42.1,
+      "overhead": 20.35,
+      "subtotal": 169.54,
+      "costBase": 189.89,
       "marginRate": 0.35,
-      "marginAmount": 137.42,
-      "finalPrice": 392.63,
+      "marginAmount": 102.25,
+      "finalPrice": 292.14,
       "modules": [
         {
           "id": "M1",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 4.82,
-          "materialCost": 72.34,
+          "materialCost": 58.72,
           "edgeMeters": 17.43,
           "edgeCost": 13.94,
-          "laborCost": 86.81
+          "laborCost": 42.1
         }
       ],
       "warnings": [],
@@ -156,8 +163,8 @@
       {
         "line": "materiales",
         "before": 35.09,
-        "after": 72.34,
-        "delta": 37.25
+        "after": 58.72,
+        "delta": 23.63
       },
       {
         "line": "tapacanto",
@@ -180,38 +187,38 @@
       {
         "line": "mano de obra",
         "before": 42.11,
-        "after": 86.81,
-        "delta": 44.7
+        "after": 42.1,
+        "delta": -0.01
       },
       {
         "line": "subtotal",
         "before": 111.1,
-        "after": 206.99,
-        "delta": 95.89
+        "after": 148.66,
+        "delta": 37.56
       },
       {
         "line": "overhead",
         "before": 13.33,
-        "after": 24.84,
-        "delta": 11.51
+        "after": 17.84,
+        "delta": 4.51
       },
       {
         "line": "costo base",
         "before": 124.43,
-        "after": 231.83,
-        "delta": 107.4
+        "after": 166.5,
+        "delta": 42.07
       },
       {
         "line": "margen",
         "before": 67,
-        "after": 124.83,
-        "delta": 57.83
+        "after": 89.65,
+        "delta": 22.65
       },
       {
         "line": "PRECIO",
         "before": 191.43,
-        "after": 356.66,
-        "delta": 165.23
+        "after": 256.15,
+        "delta": 64.72
       }
     ],
     "warnings": [],
@@ -219,15 +226,22 @@
     "quote": {
       "materials": [
         {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 1.51,
+          "costPerM2": 6,
+          "cost": 9.08
+        },
+        {
           "id": "mdf_18",
           "name": "MDF 18mm",
-          "m2": 4.82,
+          "m2": 3.31,
           "costPerM2": 15,
-          "cost": 72.34
+          "cost": 49.64
         }
       ],
       "totalMaterialM2": 4.82,
-      "materialTotal": 72.34,
+      "materialTotal": 58.72,
       "materialSource": "pieces",
       "edgeBanding": {
         "meters": 17.43,
@@ -267,23 +281,23 @@
         "cost": 0,
         "label": "Bancada (externa)"
       },
-      "labor": 86.81,
-      "overhead": 24.84,
-      "subtotal": 206.99,
-      "costBase": 231.83,
+      "labor": 42.1,
+      "overhead": 17.84,
+      "subtotal": 148.66,
+      "costBase": 166.5,
       "marginRate": 0.35,
-      "marginAmount": 124.83,
-      "finalPrice": 356.66,
+      "marginAmount": 89.65,
+      "finalPrice": 256.15,
       "modules": [
         {
           "id": "M1",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 4.82,
-          "materialCost": 72.34,
+          "materialCost": 58.72,
           "edgeMeters": 17.43,
           "edgeCost": 13.94,
-          "laborCost": 86.81
+          "laborCost": 42.1
         }
       ],
       "warnings": [],
@@ -303,8 +317,8 @@
       {
         "line": "materiales",
         "before": 35.09,
-        "after": 35.7,
-        "delta": 0.61
+        "after": 32.04,
+        "delta": -3.05
       },
       {
         "line": "tapacanto",
@@ -327,38 +341,38 @@
       {
         "line": "mano de obra",
         "before": 42.11,
-        "after": 42.83,
-        "delta": 0.72
+        "after": 20.77,
+        "delta": -21.34
       },
       {
         "line": "subtotal",
         "before": 117.68,
-        "after": 126.4,
-        "delta": 8.72
+        "after": 100.68,
+        "delta": -17
       },
       {
         "line": "overhead",
         "before": 14.12,
-        "after": 15.17,
-        "delta": 1.05
+        "after": 12.08,
+        "delta": -2.04
       },
       {
         "line": "costo base",
         "before": 131.8,
-        "after": 141.57,
-        "delta": 9.77
+        "after": 112.76,
+        "delta": -19.04
       },
       {
         "line": "margen",
         "before": 70.97,
-        "after": 76.23,
-        "delta": 5.26
+        "after": 60.72,
+        "delta": -10.25
       },
       {
         "line": "PRECIO",
         "before": 202.77,
-        "after": 217.8,
-        "delta": 15.03
+        "after": 173.48,
+        "delta": -29.29
       }
     ],
     "warnings": [],
@@ -366,15 +380,22 @@
     "quote": {
       "materials": [
         {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 0.41,
+          "costPerM2": 6,
+          "cost": 2.44
+        },
+        {
           "id": "mdf_18",
           "name": "MDF 18mm",
-          "m2": 2.38,
+          "m2": 1.97,
           "costPerM2": 15,
-          "cost": 35.7
+          "cost": 29.6
         }
       ],
       "totalMaterialM2": 2.38,
-      "materialTotal": 35.7,
+      "materialTotal": 32.04,
       "materialSource": "pieces",
       "edgeBanding": {
         "meters": 9.24,
@@ -414,23 +435,23 @@
         "cost": 20.88,
         "label": "Bancada (externa)"
       },
-      "labor": 42.83,
-      "overhead": 15.17,
-      "subtotal": 126.4,
-      "costBase": 141.57,
+      "labor": 20.77,
+      "overhead": 12.08,
+      "subtotal": 100.68,
+      "costBase": 112.76,
       "marginRate": 0.35,
-      "marginAmount": 76.23,
-      "finalPrice": 217.8,
+      "marginAmount": 60.72,
+      "finalPrice": 173.48,
       "modules": [
         {
           "id": "M1",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 2.38,
-          "materialCost": 35.7,
+          "materialCost": 32.04,
           "edgeMeters": 9.24,
           "edgeCost": 7.39,
-          "laborCost": 42.83
+          "laborCost": 20.77
         }
       ],
       "warnings": [],
@@ -450,8 +471,8 @@
       {
         "line": "materiales",
         "before": 35.09,
-        "after": 42.29,
-        "delta": 7.2
+        "after": 38.63,
+        "delta": 3.54
       },
       {
         "line": "tapacanto",
@@ -474,38 +495,38 @@
       {
         "line": "mano de obra",
         "before": 42.11,
-        "after": 50.75,
-        "delta": 8.64
+        "after": 24.61,
+        "delta": -17.5
       },
       {
         "line": "subtotal",
         "before": 79.6,
-        "after": 100.87,
-        "delta": 21.27
+        "after": 71.07,
+        "delta": -8.53
       },
       {
         "line": "overhead",
         "before": 9.55,
-        "after": 12.1,
-        "delta": 2.55
+        "after": 8.53,
+        "delta": -1.02
       },
       {
         "line": "costo base",
         "before": 89.15,
-        "after": 112.97,
-        "delta": 23.82
+        "after": 79.6,
+        "delta": -9.55
       },
       {
         "line": "margen",
         "before": 48,
-        "after": 60.83,
-        "delta": 12.83
+        "after": 42.86,
+        "delta": -5.14
       },
       {
         "line": "PRECIO",
         "before": 137.15,
-        "after": 173.8,
-        "delta": 36.65
+        "after": 122.46,
+        "delta": -14.69
       }
     ],
     "warnings": [],
@@ -513,15 +534,22 @@
     "quote": {
       "materials": [
         {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 0.41,
+          "costPerM2": 6,
+          "cost": 2.44
+        },
+        {
           "id": "mdf_18",
           "name": "MDF 18mm",
-          "m2": 2.82,
+          "m2": 2.41,
           "costPerM2": 15,
-          "cost": 42.29
+          "cost": 36.19
         }
       ],
       "totalMaterialM2": 2.82,
-      "materialTotal": 42.29,
+      "materialTotal": 38.63,
       "materialSource": "pieces",
       "edgeBanding": {
         "meters": 6.78,
@@ -561,23 +589,23 @@
         "cost": 0,
         "label": "Bancada (externa)"
       },
-      "labor": 50.75,
-      "overhead": 12.1,
-      "subtotal": 100.87,
-      "costBase": 112.97,
+      "labor": 24.61,
+      "overhead": 8.53,
+      "subtotal": 71.07,
+      "costBase": 79.6,
       "marginRate": 0.35,
-      "marginAmount": 60.83,
-      "finalPrice": 173.8,
+      "marginAmount": 42.86,
+      "finalPrice": 122.46,
       "modules": [
         {
           "id": "M1",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 2.82,
-          "materialCost": 42.29,
+          "materialCost": 38.63,
           "edgeMeters": 6.78,
           "edgeCost": 5.43,
-          "laborCost": 50.75
+          "laborCost": 24.61
         }
       ],
       "warnings": [],
@@ -621,38 +649,38 @@
       {
         "line": "mano de obra",
         "before": 28.98,
-        "after": 41.85,
-        "delta": 12.87
+        "after": 20.3,
+        "delta": -8.68
       },
       {
         "line": "subtotal",
         "before": 73.93,
-        "after": 103.97,
-        "delta": 30.04
+        "after": 82.42,
+        "delta": 8.49
       },
       {
         "line": "overhead",
         "before": 8.87,
-        "after": 12.48,
-        "delta": 3.61
+        "after": 9.89,
+        "delta": 1.02
       },
       {
         "line": "costo base",
         "before": 82.8,
-        "after": 116.45,
-        "delta": 33.65
+        "after": 92.31,
+        "delta": 9.51
       },
       {
         "line": "margen",
         "before": 44.58,
-        "after": 62.7,
-        "delta": 18.12
+        "after": 49.71,
+        "delta": 5.13
       },
       {
         "line": "PRECIO",
         "before": 127.38,
-        "after": 179.15,
-        "delta": 51.77
+        "after": 142.02,
+        "delta": 14.64
       }
     ],
     "warnings": [],
@@ -708,13 +736,13 @@
         "cost": 0,
         "label": "Bancada (externa)"
       },
-      "labor": 41.85,
-      "overhead": 12.48,
-      "subtotal": 103.97,
-      "costBase": 116.45,
+      "labor": 20.3,
+      "overhead": 9.89,
+      "subtotal": 82.42,
+      "costBase": 92.31,
       "marginRate": 0.35,
-      "marginAmount": 62.7,
-      "finalPrice": 179.15,
+      "marginAmount": 49.71,
+      "finalPrice": 142.02,
       "modules": [
         {
           "id": "M1",
@@ -724,7 +752,7 @@
           "materialCost": 34.87,
           "edgeMeters": 8.06,
           "edgeCost": 6.45,
-          "laborCost": 41.85
+          "laborCost": 20.3
         }
       ],
       "warnings": [],
@@ -744,8 +772,8 @@
       {
         "line": "materiales",
         "before": 40.73,
-        "after": 41.79,
-        "delta": 1.06
+        "after": 37.18,
+        "delta": -3.55
       },
       {
         "line": "tapacanto",
@@ -768,38 +796,38 @@
       {
         "line": "mano de obra",
         "before": 48.87,
-        "after": 50.15,
-        "delta": 1.28
+        "after": 24.32,
+        "delta": -24.55
       },
       {
         "line": "subtotal",
         "before": 135.3,
-        "after": 146.15,
-        "delta": 10.85
+        "after": 115.71,
+        "delta": -19.59
       },
       {
         "line": "overhead",
         "before": 16.24,
-        "after": 17.54,
-        "delta": 1.3
+        "after": 13.89,
+        "delta": -2.35
       },
       {
         "line": "costo base",
         "before": 151.54,
-        "after": 163.69,
-        "delta": 12.15
+        "after": 129.6,
+        "delta": -21.94
       },
       {
         "line": "margen",
         "before": 81.6,
-        "after": 88.14,
-        "delta": 6.54
+        "after": 69.78,
+        "delta": -11.82
       },
       {
         "line": "PRECIO",
         "before": 233.14,
-        "after": 251.83,
-        "delta": 18.69
+        "after": 199.38,
+        "delta": -33.76
       }
     ],
     "warnings": [],
@@ -807,15 +835,22 @@
     "quote": {
       "materials": [
         {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 0.51,
+          "costPerM2": 6,
+          "cost": 3.08
+        },
+        {
           "id": "mdf_18",
           "name": "MDF 18mm",
-          "m2": 2.79,
+          "m2": 2.27,
           "costPerM2": 15,
-          "cost": 41.79
+          "cost": 34.1
         }
       ],
       "totalMaterialM2": 2.79,
-      "materialTotal": 41.79,
+      "materialTotal": 37.18,
       "materialSource": "pieces",
       "edgeBanding": {
         "meters": 10.64,
@@ -855,23 +890,23 @@
         "cost": 26.1,
         "label": "Bancada (externa)"
       },
-      "labor": 50.15,
-      "overhead": 17.54,
-      "subtotal": 146.15,
-      "costBase": 163.69,
+      "labor": 24.32,
+      "overhead": 13.89,
+      "subtotal": 115.71,
+      "costBase": 129.6,
       "marginRate": 0.35,
-      "marginAmount": 88.14,
-      "finalPrice": 251.83,
+      "marginAmount": 69.78,
+      "finalPrice": 199.38,
       "modules": [
         {
           "id": "M1",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 2.79,
-          "materialCost": 41.79,
+          "materialCost": 37.18,
           "edgeMeters": 10.64,
           "edgeCost": 8.51,
-          "laborCost": 50.15
+          "laborCost": 24.32
         }
       ],
       "warnings": [],
@@ -891,8 +926,8 @@
       {
         "line": "materiales",
         "before": 29.45,
-        "after": 24.27,
-        "delta": -5.18
+        "after": 21.57,
+        "delta": -7.88
       },
       {
         "line": "tapacanto",
@@ -915,38 +950,38 @@
       {
         "line": "mano de obra",
         "before": 35.34,
-        "after": 29.13,
-        "delta": -6.21
+        "after": 14.13,
+        "delta": -21.21
       },
       {
         "line": "subtotal",
         "before": 64.79,
-        "after": 56.81,
-        "delta": -7.98
+        "after": 39.11,
+        "delta": -25.68
       },
       {
         "line": "overhead",
         "before": 7.77,
-        "after": 6.82,
-        "delta": -0.95
+        "after": 4.69,
+        "delta": -3.08
       },
       {
         "line": "costo base",
         "before": 72.56,
-        "after": 63.63,
-        "delta": -8.93
+        "after": 43.8,
+        "delta": -28.76
       },
       {
         "line": "margen",
         "before": 39.07,
-        "after": 34.26,
-        "delta": -4.81
+        "after": 23.58,
+        "delta": -15.49
       },
       {
         "line": "PRECIO",
         "before": 111.63,
-        "after": 97.89,
-        "delta": -13.74
+        "after": 67.38,
+        "delta": -44.25
       }
     ],
     "warnings": [],
@@ -954,15 +989,22 @@
     "quote": {
       "materials": [
         {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 0.3,
+          "costPerM2": 6,
+          "cost": 1.8
+        },
+        {
           "id": "mdf_18",
           "name": "MDF 18mm",
-          "m2": 1.62,
+          "m2": 1.32,
           "costPerM2": 15,
-          "cost": 24.27
+          "cost": 19.77
         }
       ],
       "totalMaterialM2": 1.62,
-      "materialTotal": 24.27,
+      "materialTotal": 21.57,
       "materialSource": "pieces",
       "edgeBanding": {
         "meters": 4.26,
@@ -1002,23 +1044,23 @@
         "cost": 0,
         "label": "Bancada (externa)"
       },
-      "labor": 29.13,
-      "overhead": 6.82,
-      "subtotal": 56.81,
-      "costBase": 63.63,
+      "labor": 14.13,
+      "overhead": 4.69,
+      "subtotal": 39.11,
+      "costBase": 43.8,
       "marginRate": 0.35,
-      "marginAmount": 34.26,
-      "finalPrice": 97.89,
+      "marginAmount": 23.58,
+      "finalPrice": 67.38,
       "modules": [
         {
           "id": "M1",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 1.62,
-          "materialCost": 24.27,
+          "materialCost": 21.57,
           "edgeMeters": 4.26,
           "edgeCost": 3.41,
-          "laborCost": 29.13
+          "laborCost": 14.13
         }
       ],
       "warnings": [],
@@ -1038,8 +1080,8 @@
       {
         "line": "materiales",
         "before": 98.76,
-        "after": 173.9,
-        "delta": 75.14
+        "after": 152.28,
+        "delta": 53.52
       },
       {
         "line": "tapacanto",
@@ -1062,38 +1104,38 @@
       {
         "line": "mano de obra",
         "before": 118.51,
-        "after": 208.69,
-        "delta": 90.18
+        "after": 101.21,
+        "delta": -17.3
       },
       {
         "line": "subtotal",
         "before": 255.67,
-        "after": 440.51,
-        "delta": 184.84
+        "after": 311.41,
+        "delta": 55.74
       },
       {
         "line": "overhead",
         "before": 30.68,
-        "after": 52.86,
-        "delta": 22.18
+        "after": 37.37,
+        "delta": 6.69
       },
       {
         "line": "costo base",
         "before": 286.35,
-        "after": 493.37,
-        "delta": 207.02
+        "after": 348.78,
+        "delta": 62.43
       },
       {
         "line": "margen",
         "before": 154.19,
-        "after": 265.66,
-        "delta": 111.47
+        "after": 187.8,
+        "delta": 33.61
       },
       {
         "line": "PRECIO",
         "before": 440.54,
-        "after": 759.03,
-        "delta": 318.49
+        "after": 536.58,
+        "delta": 96.04
       }
     ],
     "warnings": [],
@@ -1101,15 +1143,22 @@
     "quote": {
       "materials": [
         {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 2.4,
+          "costPerM2": 6,
+          "cost": 14.41
+        },
+        {
           "id": "mdf_18",
           "name": "MDF 18mm",
-          "m2": 11.59,
+          "m2": 9.19,
           "costPerM2": 15,
-          "cost": 173.9
+          "cost": 137.87
         }
       ],
       "totalMaterialM2": 11.59,
-      "materialTotal": 173.9,
+      "materialTotal": 152.28,
       "materialSource": "pieces",
       "edgeBanding": {
         "meters": 24.4,
@@ -1149,23 +1198,23 @@
         "cost": 0,
         "label": "Bancada (externa)"
       },
-      "labor": 208.69,
-      "overhead": 52.86,
-      "subtotal": 440.51,
-      "costBase": 493.37,
+      "labor": 101.21,
+      "overhead": 37.37,
+      "subtotal": 311.41,
+      "costBase": 348.78,
       "marginRate": 0.35,
-      "marginAmount": 265.66,
-      "finalPrice": 759.03,
+      "marginAmount": 187.8,
+      "finalPrice": 536.58,
       "modules": [
         {
           "id": "M1",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 11.59,
-          "materialCost": 173.9,
+          "materialCost": 152.28,
           "edgeMeters": 24.4,
           "edgeCost": 19.52,
-          "laborCost": 208.69
+          "laborCost": 101.21
         }
       ],
       "warnings": [],
@@ -1185,8 +1234,8 @@
       {
         "line": "materiales",
         "before": 158,
-        "after": 281.12,
-        "delta": 123.12
+        "after": 245.88,
+        "delta": 87.88
       },
       {
         "line": "tapacanto",
@@ -1209,38 +1258,38 @@
       {
         "line": "mano de obra",
         "before": 189.6,
-        "after": 337.34,
-        "delta": 147.74
+        "after": 163.61,
+        "delta": -25.99
       },
       {
         "line": "subtotal",
         "before": 461.58,
-        "after": 772.35,
-        "delta": 310.77
+        "after": 563.38,
+        "delta": 101.8
       },
       {
         "line": "overhead",
         "before": 55.39,
-        "after": 92.68,
-        "delta": 37.29
+        "after": 67.61,
+        "delta": 12.22
       },
       {
         "line": "costo base",
         "before": 516.97,
-        "after": 865.03,
-        "delta": 348.06
+        "after": 630.99,
+        "delta": 114.02
       },
       {
         "line": "margen",
         "before": 278.37,
-        "after": 465.79,
-        "delta": 187.42
+        "after": 339.76,
+        "delta": 61.39
       },
       {
         "line": "PRECIO",
         "before": 795.34,
-        "after": 1330.82,
-        "delta": 535.48
+        "after": 970.75,
+        "delta": 175.41
       }
     ],
     "warnings": [],
@@ -1248,15 +1297,22 @@
     "quote": {
       "materials": [
         {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 3.92,
+          "costPerM2": 6,
+          "cost": 23.5
+        },
+        {
           "id": "mdf_18",
           "name": "MDF 18mm",
-          "m2": 18.74,
+          "m2": 14.83,
           "costPerM2": 15,
-          "cost": 281.12
+          "cost": 222.38
         }
       ],
       "totalMaterialM2": 18.74,
-      "materialTotal": 281.12,
+      "materialTotal": 245.88,
       "materialSource": "pieces",
       "edgeBanding": {
         "meters": 49.89,
@@ -1296,23 +1352,23 @@
         "cost": 20.88,
         "label": "Bancada (externa)"
       },
-      "labor": 337.34,
-      "overhead": 92.68,
-      "subtotal": 772.35,
-      "costBase": 865.03,
+      "labor": 163.61,
+      "overhead": 67.61,
+      "subtotal": 563.38,
+      "costBase": 630.99,
       "marginRate": 0.35,
-      "marginAmount": 465.79,
-      "finalPrice": 1330.82,
+      "marginAmount": 339.76,
+      "finalPrice": 970.75,
       "modules": [
         {
           "id": "M1",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 4.82,
-          "materialCost": 72.34,
+          "materialCost": 58.72,
           "edgeMeters": 17.43,
           "edgeCost": 13.94,
-          "laborCost": 86.81
+          "laborCost": 42.1
         },
         {
           "id": "M2",
@@ -1322,17 +1378,17 @@
           "materialCost": 34.87,
           "edgeMeters": 8.06,
           "edgeCost": 6.45,
-          "laborCost": 41.85
+          "laborCost": 20.3
         },
         {
           "id": "M3",
           "source": "pieces",
           "materialId": "mdf_18",
           "areaM2": 11.59,
-          "materialCost": 173.9,
+          "materialCost": 152.28,
           "edgeMeters": 24.4,
           "edgeCost": 19.52,
-          "laborCost": 208.69
+          "laborCost": 101.21
         }
       ],
       "warnings": [],

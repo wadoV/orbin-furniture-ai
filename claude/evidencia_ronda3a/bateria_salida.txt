@@ -1,108 +1,108 @@
 
 ## 1 dorado (balcão 800×720×580, 3 gavetas, bancada) — 25 piezas · área despiece 4.823 m² (envolvente 2.34 m²) · canto 17.43 m
-  materiales        35.09 →     72.34  Δ +37.25
+  materiales        35.09 →     58.72  Δ +23.63
   tapacanto          0.00 →     13.94  Δ +13.94
   herrajes          33.90 →     33.90  Δ +0.00
   bancada           20.88 →     20.88  Δ +0.00
-  mano de obra      42.11 →     86.81  Δ +44.70
-  subtotal         131.98 →    227.87  Δ +95.89
-  overhead          15.84 →     27.34  Δ +11.50
-  costo base       147.82 →    255.21  Δ +107.39
-  margen            79.60 →    137.42  Δ +57.82
-  PRECIO           227.42 →    392.63  Δ +165.21
+  mano de obra      42.11 →     42.10  Δ -0.01
+  subtotal         131.98 →    169.54  Δ +37.56
+  overhead          15.84 →     20.35  Δ +4.51
+  costo base       147.82 →    189.89  Δ +42.07
+  margen            79.60 →    102.25  Δ +22.65
+  PRECIO           227.42 →    292.14  Δ +64.72
 
 ## 1b dorado sin bancada — 25 piezas · área despiece 4.823 m² (envolvente 2.34 m²) · canto 17.43 m
-  materiales        35.09 →     72.34  Δ +37.25
+  materiales        35.09 →     58.72  Δ +23.63
   tapacanto          0.00 →     13.94  Δ +13.94
   herrajes          33.90 →     33.90  Δ +0.00
   bancada            0.00 →      0.00  Δ +0.00
-  mano de obra      42.11 →     86.81  Δ +44.70
-  subtotal         111.10 →    206.99  Δ +95.89
-  overhead          13.33 →     24.84  Δ +11.51
-  costo base       124.43 →    231.83  Δ +107.40
-  margen            67.00 →    124.83  Δ +57.83
-  PRECIO           191.43 →    356.66  Δ +165.23
+  mano de obra      42.11 →     42.10  Δ -0.01
+  subtotal         111.10 →    148.66  Δ +37.56
+  overhead          13.33 →     17.84  Δ +4.51
+  costo base       124.43 →    166.50  Δ +42.07
+  margen            67.00 →     89.65  Δ +22.65
+  PRECIO           191.43 →    256.15  Δ +64.72
 
 ## 2 dorado con 2 puertas (en vez de gavetas) — 10 piezas · área despiece 2.380 m² (envolvente 2.34 m²) · canto 9.24 m
-  materiales        35.09 →     35.70  Δ +0.61
+  materiales        35.09 →     32.04  Δ -3.05
   tapacanto          0.00 →      7.39  Δ +7.39
   herrajes          19.60 →     19.60  Δ +0.00
   bancada           20.88 →     20.88  Δ +0.00
-  mano de obra      42.11 →     42.83  Δ +0.72
-  subtotal         117.68 →    126.40  Δ +8.72
-  overhead          14.12 →     15.17  Δ +1.05
-  costo base       131.80 →    141.57  Δ +9.77
-  margen            70.97 →     76.23  Δ +5.26
-  PRECIO           202.77 →    217.80  Δ +15.03
+  mano de obra      42.11 →     20.77  Δ -21.34
+  subtotal         117.68 →    100.68  Δ -17.00
+  overhead          14.12 →     12.08  Δ -2.04
+  costo base       131.80 →    112.76  Δ -19.04
+  margen            70.97 →     60.72  Δ -10.25
+  PRECIO           202.77 →    173.48  Δ -29.29
 
 ## 3 repisas en módulo con vano (abierto, 2 repisas) — 10 piezas · área despiece 2.819 m² (envolvente 2.34 m²) · canto 6.78 m
-  materiales        35.09 →     42.29  Δ +7.20
+  materiales        35.09 →     38.63  Δ +3.54
   tapacanto          0.00 →      5.43  Δ +5.43
   herrajes           2.40 →      2.40  Δ +0.00
   bancada            0.00 →      0.00  Δ +0.00
-  mano de obra      42.11 →     50.75  Δ +8.64
-  subtotal          79.60 →    100.87  Δ +21.27
-  overhead           9.55 →     12.10  Δ +2.55
-  costo base        89.15 →    112.97  Δ +23.82
-  margen            48.00 →     60.83  Δ +12.83
-  PRECIO           137.15 →    173.80  Δ +36.65
+  mano de obra      42.11 →     24.61  Δ -17.50
+  subtotal          79.60 →     71.07  Δ -8.53
+  overhead           9.55 →      8.53  Δ -1.02
+  costo base        89.15 →     79.60  Δ -9.55
+  margen            48.00 →     42.86  Δ -5.14
+  PRECIO           137.15 →    122.46  Δ -14.69
 
 ## 4 aéreo 800×700×350, 2 puertas, 1 repisa — 8 piezas · área despiece 2.325 m² (envolvente 1.61 m²) · canto 8.06 m
   materiales        24.15 →     34.87  Δ +10.72
   tapacanto          0.00 →      6.45  Δ +6.45
   herrajes          20.80 →     20.80  Δ +0.00
   bancada            0.00 →      0.00  Δ +0.00
-  mano de obra      28.98 →     41.85  Δ +12.87
-  subtotal          73.93 →    103.97  Δ +30.04
-  overhead           8.87 →     12.48  Δ +3.61
-  costo base        82.80 →    116.45  Δ +33.65
-  margen            44.58 →     62.70  Δ +18.12
-  PRECIO           127.38 →    179.15  Δ +51.77
+  mano de obra      28.98 →     20.30  Δ -8.68
+  subtotal          73.93 →     82.42  Δ +8.49
+  overhead           8.87 →      9.89  Δ +1.02
+  costo base        82.80 →     92.31  Δ +9.51
+  margen            44.58 →     49.71  Δ +5.13
+  PRECIO           127.38 →    142.02  Δ +14.64
 
 ## 5 módulo de pileta (base 1000, 2 puertas, bancada; sin tipo propio en el motor) — 10 piezas · área despiece 2.786 m² (envolvente 2.72 m²) · canto 10.64 m
-  materiales        40.73 →     41.79  Δ +1.06
+  materiales        40.73 →     37.18  Δ -3.55
   tapacanto          0.00 →      8.51  Δ +8.51
   herrajes          19.60 →     19.60  Δ +0.00
   bancada           26.10 →     26.10  Δ +0.00
-  mano de obra      48.87 →     50.15  Δ +1.28
-  subtotal         135.30 →    146.15  Δ +10.85
-  overhead          16.24 →     17.54  Δ +1.30
-  costo base       151.54 →    163.69  Δ +12.15
-  margen            81.60 →     88.14  Δ +6.54
-  PRECIO           233.14 →    251.83  Δ +18.69
+  mano de obra      48.87 →     24.32  Δ -24.55
+  subtotal         135.30 →    115.71  Δ -19.59
+  overhead          16.24 →     13.89  Δ -2.35
+  costo base       151.54 →    129.60  Δ -21.94
+  margen            81.60 →     69.78  Δ -11.82
+  PRECIO           233.14 →    199.38  Δ -33.76
 
 ## 6 módulo de horno (base 600, ovenPanel, puerta falsa) — 8 piezas · área despiece 1.618 m² (envolvente 1.96 m²) · canto 4.26 m
-  materiales        29.45 →     24.27  Δ -5.18
+  materiales        29.45 →     21.57  Δ -7.88
   tapacanto          0.00 →      3.41  Δ +3.41
   herrajes           0.00 →      0.00  Δ +0.00
   bancada            0.00 →      0.00  Δ +0.00
-  mano de obra      35.34 →     29.13  Δ -6.21
-  subtotal          64.79 →     56.81  Δ -7.98
-  overhead           7.77 →      6.82  Δ -0.95
-  costo base        72.56 →     63.63  Δ -8.93
-  margen            39.07 →     34.26  Δ -4.81
-  PRECIO           111.63 →     97.89  Δ -13.74
+  mano de obra      35.34 →     14.13  Δ -21.21
+  subtotal          64.79 →     39.11  Δ -25.68
+  overhead           7.77 →      4.69  Δ -3.08
+  costo base        72.56 →     43.80  Δ -28.76
+  margen            39.07 →     23.58  Δ -15.49
+  PRECIO           111.63 →     67.38  Δ -44.25
 
 ## 7 armario/closet 1200×2200×580, 2 puertas, 4 repisas — 13 piezas · área despiece 11.594 m² (envolvente 6.58 m²) · canto 24.40 m
-  materiales        98.76 →    173.90  Δ +75.14
+  materiales        98.76 →    152.28  Δ +53.52
   tapacanto          0.00 →     19.52  Δ +19.52
   herrajes          38.40 →     38.40  Δ +0.00
   bancada            0.00 →      0.00  Δ +0.00
-  mano de obra     118.51 →    208.69  Δ +90.18
-  subtotal         255.67 →    440.51  Δ +184.84
-  overhead          30.68 →     52.86  Δ +22.18
-  costo base       286.35 →    493.37  Δ +207.02
-  margen           154.19 →    265.66  Δ +111.47
-  PRECIO           440.54 →    759.03  Δ +318.49
+  mano de obra     118.51 →    101.21  Δ -17.30
+  subtotal         255.67 →    311.41  Δ +55.74
+  overhead          30.68 →     37.37  Δ +6.69
+  costo base       286.35 →    348.78  Δ +62.43
+  margen           154.19 →    187.80  Δ +33.61
+  PRECIO           440.54 →    536.58  Δ +96.04
 
 ## 8 proyecto de 3 módulos mezclados (dorado + aéreo + armario) — 46 piezas · área despiece 18.741 m² (envolvente 10.53 m²) · canto 49.89 m
-  materiales       158.00 →    281.12  Δ +123.12
+  materiales       158.00 →    245.88  Δ +87.88
   tapacanto          0.00 →     39.91  Δ +39.91
   herrajes          93.10 →     93.10  Δ +0.00
   bancada           20.88 →     20.88  Δ +0.00
-  mano de obra     189.60 →    337.34  Δ +147.74
-  subtotal         461.58 →    772.35  Δ +310.77
-  overhead          55.39 →     92.68  Δ +37.29
-  costo base       516.97 →    865.03  Δ +348.06
-  margen           278.37 →    465.79  Δ +187.42
-  PRECIO           795.34 →   1330.82  Δ +535.48
+  mano de obra     189.60 →    163.61  Δ -25.99
+  subtotal         461.58 →    563.38  Δ +101.80
+  overhead          55.39 →     67.61  Δ +12.22
+  costo base       516.97 →    630.99  Δ +114.02
+  margen           278.37 →    339.76  Δ +61.39
+  PRECIO           795.34 →    970.75  Δ +175.41

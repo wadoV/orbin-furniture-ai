@@ -1,20 +1,20 @@
-id,nombre,tipo,orientacion,ancho_mm,alto_mm,cant,area_m2,canto,canto_m,costo_material,costo_canto
-LAT-L-001,Lateral Izquierdo,lateral,x,580,720,1,0.4176,{"front":true},0.720,6.2640,0.5760
-LAT-R-002,Lateral Derecho,lateral,x,580,720,1,0.4176,{"front":true},0.720,6.2640,0.5760
-TRAV-B-003,Travesaño Trasero,tie_strip,z,764,70,1,0.0535,{"front":true},0.764,0.8022,0.6112
-BASE-004,Base Inferior,piso,y,764,580,1,0.4431,{"front":true},0.764,6.6468,0.6112
-FUNDO-005,Fondo,fondo,z,764,532,1,0.4064,{},0.000,6.0967,0.0000
-RODAPIE-FRONTAL-006,Zócalo Frontal,baseboard,z,764,100,1,0.0764,{"front":true},0.764,1.1460,0.6112
-RODAPIE-TRASERO-007,Zócalo Trasero,baseboard,z,764,100,1,0.0764,{"front":true},0.764,1.1460,0.6112
-GAV-FF-008,Frente Gaveta 1,drawer_front,z,760,193,1,0.1467,{"all":true},1.906,2.2002,1.5248
-GAV-LAT-009,Lateral Cajón 1,drawer_box,x,500,192,2,0.1920,{"top":true},1.000,2.8800,0.8000
-GAV-EST-010,Frente/Trasera Cajón 1,drawer_box,z,702,192,2,0.2696,{"front":true},1.404,4.0435,1.1232
-GAV-FUNDO-011,Fondo Cajón 1,drawer_bottom,y,738,500,1,0.3690,{"none":true},0.000,5.5350,0.0000
-GAV-FF-012,Frente Gaveta 2,drawer_front,z,760,193,1,0.1467,{"all":true},1.906,2.2002,1.5248
-GAV-LAT-013,Lateral Cajón 2,drawer_box,x,500,192,2,0.1920,{"top":true},1.000,2.8800,0.8000
-GAV-EST-014,Frente/Trasera Cajón 2,drawer_box,z,702,192,2,0.2696,{"front":true},1.404,4.0435,1.1232
-GAV-FUNDO-015,Fondo Cajón 2,drawer_bottom,y,738,500,1,0.3690,{"none":true},0.000,5.5350,0.0000
-GAV-FF-016,Frente Gaveta 3,drawer_front,z,760,193,1,0.1467,{"all":true},1.906,2.2002,1.5248
-GAV-LAT-017,Lateral Cajón 3,drawer_box,x,500,192,2,0.1920,{"top":true},1.000,2.8800,0.8000
-GAV-EST-018,Frente/Trasera Cajón 3,drawer_box,z,702,192,2,0.2696,{"front":true},1.404,4.0435,1.1232
-GAV-FUNDO-019,Fondo Cajón 3,drawer_bottom,y,738,500,1,0.3690,{"none":true},0.000,5.5350,0.0000
+id,nombre,tipo,orientacion,ancho_mm,alto_mm,cant,area_m2,canto,canto_m,material,costo_material,costo_canto
+LAT-L-001,Lateral Izquierdo,lateral,x,580,720,1,0.4176,{"front":true},0.720,MDF 18mm,6.2640,0.5760
+LAT-R-002,Lateral Derecho,lateral,x,580,720,1,0.4176,{"front":true},0.720,MDF 18mm,6.2640,0.5760
+TRAV-B-003,Travesaño Trasero,tie_strip,z,764,70,1,0.0535,{"front":true},0.764,MDF 18mm,0.8022,0.6112
+BASE-004,Base Inferior,piso,y,764,580,1,0.4431,{"front":true},0.764,MDF 18mm,6.6468,0.6112
+FUNDO-005,Fondo,fondo,z,764,532,1,0.4064,{},0.000,Fondo HDF,2.4387,0.0000
+RODAPIE-FRONTAL-006,Zócalo Frontal,baseboard,z,764,100,1,0.0764,{"front":true},0.764,MDF 18mm,1.1460,0.6112
+RODAPIE-TRASERO-007,Zócalo Trasero,baseboard,z,764,100,1,0.0764,{"front":true},0.764,MDF 18mm,1.1460,0.6112
+GAV-FF-008,Frente Gaveta 1,drawer_front,z,760,193,1,0.1467,{"all":true},1.906,MDF 18mm,2.2002,1.5248
+GAV-LAT-009,Lateral Cajón 1,drawer_box,x,500,192,2,0.1920,{"top":true},1.000,MDF 18mm,2.8800,0.8000
+GAV-EST-010,Frente/Trasera Cajón 1,drawer_box,z,702,192,2,0.2696,{"front":true},1.404,MDF 18mm,4.0435,1.1232
+GAV-FUNDO-011,Fondo Cajón 1,drawer_bottom,y,738,500,1,0.3690,{"none":true},0.000,Fondo HDF,2.2140,0.0000
+GAV-FF-012,Frente Gaveta 2,drawer_front,z,760,193,1,0.1467,{"all":true},1.906,MDF 18mm,2.2002,1.5248
+GAV-LAT-013,Lateral Cajón 2,drawer_box,x,500,192,2,0.1920,{"top":true},1.000,MDF 18mm,2.8800,0.8000
+GAV-EST-014,Frente/Trasera Cajón 2,drawer_box,z,702,192,2,0.2696,{"front":true},1.404,MDF 18mm,4.0435,1.1232
+GAV-FUNDO-015,Fondo Cajón 2,drawer_bottom,y,738,500,1,0.3690,{"none":true},0.000,Fondo HDF,2.2140,0.0000
+GAV-FF-016,Frente Gaveta 3,drawer_front,z,760,193,1,0.1467,{"all":true},1.906,MDF 18mm,2.2002,1.5248
+GAV-LAT-017,Lateral Cajón 3,drawer_box,x,500,192,2,0.1920,{"top":true},1.000,MDF 18mm,2.8800,0.8000
+GAV-EST-018,Frente/Trasera Cajón 3,drawer_box,z,702,192,2,0.2696,{"front":true},1.404,MDF 18mm,4.0435,1.1232
+GAV-FUNDO-019,Fondo Cajón 3,drawer_bottom,y,738,500,1,0.3690,{"none":true},0.000,Fondo HDF,2.2140,0.0000
