@@ -34,6 +34,17 @@ export function edgeLengthMm(piece) {
   return len
 }
 
+/**
+ * ★ R3A (ajustes · 1) — «PIEZA DE FONDO»: panel delgado de fondo (fondo del módulo y fondo de gaveta de 6 mm). Se cobra
+ * al precio del material de fondo del catálogo («Fondo HDF»), no al del material del diseño. Se decide por TIPO y por
+ * ESPESOR: un fondo estructural (p. ej. el de 15 mm de un aéreo) es MDF del diseño y NO es pieza de fondo.
+ */
+export const BACK_PANEL_TYPES = ['fondo', 'drawer_bottom']
+export const BACK_PANEL_MAX_THICKNESS_MM = 6
+export function isBackPanelPiece(piece) {
+  return !!piece && BACK_PANEL_TYPES.includes(piece.type) && Number(piece.thickness) > 0 && Number(piece.thickness) <= BACK_PANEL_MAX_THICKNESS_MM
+}
+
 const qtyOf = (p) => Math.max(1, Number(p && p.quantity) || 1)
 
 /** Área bruta (m²) de una pieza × su cantidad. */
@@ -52,10 +63,14 @@ export function summarizePieces(pieces = []) {
   const list = Array.isArray(pieces) ? pieces.filter(Boolean) : []
   const rows = list.map(p => ({
     id: p.id, name: p.name, type: p.type, width: p.width, height: p.height, quantity: qtyOf(p),
-    areaM2: pieceAreaM2(p), edgeMeters: pieceEdgeMeters(p), edgeBanding: p.edgeBanding || null,
+    isBack: isBackPanelPiece(p), areaM2: pieceAreaM2(p), edgeMeters: pieceEdgeMeters(p), edgeBanding: p.edgeBanding || null,
   }))
+  const backAreaM2 = list.filter(isBackPanelPiece).reduce((a, p) => a + pieceAreaM2(p), 0)
+  const areaM2 = rows.reduce((a, r) => a + r.areaM2, 0)
   return {
-    areaM2: rows.reduce((a, r) => a + r.areaM2, 0),
+    areaM2,
+    backAreaM2,                       // piezas de fondo (6 mm) — material de fondo
+    bodyAreaM2: areaM2 - backAreaM2,  // resto — material del diseño
     edgeMeters: rows.reduce((a, r) => a + r.edgeMeters, 0),
     pieceCount: rows.reduce((a, r) => a + r.quantity, 0),
     rows,

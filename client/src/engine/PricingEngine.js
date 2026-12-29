@@ -20,6 +20,9 @@
 import { MATERIALS_DB, HARDWARE_COSTS, EDGE_BANDING_COSTS, getMaterialById } from '../data/materials.js'
 import { summarizePieces } from './pieceCosting.js'
 
+// Material de fondo (Fondo HDF, 6 mm): ya es parte del catálogo de la matriz de precios.
+const BACK_PANEL_LABEL = 'Fondo HDF'
+
 // ─── LIVE PRICES STATE & FETCHING ────────────────────────────────
 let LIVE_PRICES = null
 let LAST_UPDATED = null
@@ -108,7 +111,11 @@ const HARDWARE_MATRIX = {
 const COUNTERTOP_LINE_LABEL = 'Bancada (externa)'
 const OVERHEAD_RATE  = 0.12   // 12% costos operativos
 const MARGIN_RATE    = 0.35   // 35% margen comercial
-const LABOR_PER_M2   = 18.00  // USD mano de obra por m² de panel
+// ★ R3A (ajustes · 2) — 8,73 USD/m² sobre el ÁREA DEL DESPIECE. Ancla: calibrada para conservar la mano de obra del
+//   dorado ($ 42,11) al pasar de envolvente (2,34 m² × 18) a despiece (4,82 m²); recalibrar con datos de taller en Fase 4.
+const LABOR_PER_M2   = 8.73
+// Módulos SIN despiece (proyectos viejos) siguen sobre envolvente: ahí la tarifa calibrada original (18 USD/m²) es la coherente.
+const LABOR_PER_M2_ENVELOPE = 18.00
 
 // ─── INFERENCIA DE HERRAJES POR TIPO DE MÓDULO ───────────────────
 // Cada entrada define cuántas puertas/cajones/estantes tiene por defecto
@@ -308,20 +315,34 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
     const hasPieces  = Array.isArray(mod.pieces) && mod.pieces.length > 0
 
     // 1. Material, tapacanto y mano de obra.
-    let panelM2, panelCost, matKey, matName, matCostPerM2, edgeM = 0, edgeCost = 0
+    let panelM2, bodyM2, panelCost, matKey, matName, matCostPerM2, edgeM = 0, edgeCost = 0, backCostForTrace = 0
     if (hasPieces) {
       // ★ R3A · T1 — DESDE EL DESPIECE: área bruta de cada pieza × precio del material del diseño (sin fallback);
       //   tapacanto por los bordes realmente canteados de cada pieza. Lo que se cotiza es lo que se corta.
       piecesModules++
       const sum = summarizePieces(mod.pieces)
       const { id: dId, material: dMat } = resolveDesignMaterial(cfg)
-      panelM2 = sum.areaM2
+      panelM2 = sum.areaM2; bodyM2 = sum.bodyAreaM2
       matKey = dId || 'sin_material'
+      // Cuerpo: material del diseño (sin fallback)
       if (dMat) {
-        matName = dMat.fallback; matCostPerM2 = getMaterialCostPerM2(dMat); panelCost = panelM2 * matCostPerM2
+        matName = dMat.fallback; matCostPerM2 = getMaterialCostPerM2(dMat); panelCost = sum.bodyAreaM2 * matCostPerM2
       } else {
         matName = dId ? `${dId} (sin precio)` : 'Sin material'; matCostPerM2 = 0; panelCost = 0
         warnings.push({ code: 'MATERIAL_UNPRICED', moduleId: mod.id || null, materialId: dId, message: dId ? `Material "${dId}" no está en el catálogo: el módulo no suma costo de material.` : 'El diseño no declara material: el módulo no suma costo de material.' })
+      }
+      // ★ R3A (ajustes · 1) — piezas de fondo (6 mm): precio del material de fondo del catálogo; si falta → MATERIAL_UNPRICED.
+      if (sum.backAreaM2 > 0) {
+        const backPrice = HARDWARE_MATRIX.back_panel && Number.isFinite(HARDWARE_MATRIX.back_panel.unitCost) ? HARDWARE_MATRIX.back_panel.unitCost : null
+        if (!materialMap.fondo_hdf) materialMap.fondo_hdf = { name: BACK_PANEL_LABEL, costPerM2: backPrice || 0, m2: 0, cost: 0 }
+        materialMap.fondo_hdf.m2 += sum.backAreaM2
+        if (backPrice !== null) {
+          const backCost = sum.backAreaM2 * backPrice
+          materialMap.fondo_hdf.cost += backCost
+          backCostForTrace = backCost
+        } else {
+          warnings.push({ code: 'MATERIAL_UNPRICED', moduleId: mod.id || null, materialId: 'fondo', message: 'El material de fondo no tiene precio en el catálogo: las piezas de fondo no suman costo de material.' })
+        }
       }
       const edgePrice = resolveEdgePricePerM(cfg)
       edgeM = sum.edgeMeters
@@ -342,20 +363,20 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
       panelM2 = (cfg.moduleType === 'base_regrueso' && Array.isArray(mod.pieces) && mod.pieces.length)
         ? calcPiecesAreaM2(mod.pieces)
         : calcPanelAreaM2(cfg)
-      panelCost = panelM2 * matCostPerM2
+      panelCost = panelM2 * matCostPerM2; bodyM2 = panelM2
     }
 
     // Acumula por material
     if (!materialMap[matKey]) {
       materialMap[matKey] = { name: matName, costPerM2: matCostPerM2, m2: 0, cost: 0 }
     }
-    materialMap[matKey].m2   += panelM2
+    materialMap[matKey].m2   += bodyM2
     materialMap[matKey].cost += panelCost
 
     moduleTrace.push({
       id: mod.id || null, source: hasPieces ? 'pieces' : 'envelope', materialId: matKey,
-      areaM2: round2(panelM2), materialCost: round2(panelCost), edgeMeters: round2(edgeM), edgeCost: round2(edgeCost),
-      laborCost: round2(panelM2 * LABOR_PER_M2),
+      areaM2: round2(panelM2), materialCost: round2(panelCost + backCostForTrace), edgeMeters: round2(edgeM), edgeCost: round2(edgeCost),
+      laborCost: round2(panelM2 * (hasPieces ? LABOR_PER_M2 : LABOR_PER_M2_ENVELOPE)),
     })
 
     // 2. Herrajes — infiere por tipo de módulo
@@ -397,7 +418,7 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
     totalCountertopM2 += calcCountertopAreaM2(cfg)
 
     // 4. Mano de obra por m² de panel
-    totalLaborCost += panelM2 * LABOR_PER_M2
+    totalLaborCost += panelM2 * (hasPieces ? LABOR_PER_M2 : LABOR_PER_M2_ENVELOPE)
   })
 
   // ─── COSTOS DE MATERIALES ─────────────────────────────────────
@@ -515,4 +536,4 @@ function round2(n) {
 }
 
 // ─── EXPORTS ─────────────────────────────────────────────────────
-export { MARGIN_RATE, OVERHEAD_RATE, MODULE_HARDWARE_PROFILE, HARDWARE_MATRIX, calcPiecesAreaM2 }
+export { MARGIN_RATE, OVERHEAD_RATE, LABOR_PER_M2, LABOR_PER_M2_ENVELOPE, MODULE_HARDWARE_PROFILE, HARDWARE_MATRIX, calcPiecesAreaM2 }
