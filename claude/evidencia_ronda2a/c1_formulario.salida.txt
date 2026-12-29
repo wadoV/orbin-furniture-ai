@@ -1,0 +1,112 @@
+ANTES — árbol pre-D3 (d0f8250^), el que midió Ceu en la app:
+
+== DORADO sin bancada · 19 piezas · techo: Techo 800x580
+   1 × Lateral Izquierdo              580 x 702 x 18
+   1 × Lateral Derecho                580 x 702 x 18
+   1 × Techo                          800 x 580 x 18
+   1 × Base Inferior                  764 x 580 x 18
+   1 × Fondo                          764 x 584 x 6
+   1 × Zócalo Frontal                 764 x 100 x 18
+   1 × Zócalo Trasero                 764 x 100 x 18
+   1 × Frente Gaveta 1                760 x 188 x 18
+   2 × Lateral Cajón 1                500 x 187 x 18
+   2 × Frente/Trasera Cajón 1         702 x 187 x 18
+   1 × Fondo Cajón 1                  738 x 500 x 6
+   1 × Frente Gaveta 2                760 x 188 x 18
+   2 × Lateral Cajón 2                500 x 187 x 18
+   2 × Frente/Trasera Cajón 2         702 x 187 x 18
+   1 × Fondo Cajón 2                  738 x 500 x 6
+   1 × Frente Gaveta 3                760 x 188 x 18
+   2 × Lateral Cajón 3                500 x 187 x 18
+   2 × Frente/Trasera Cajón 3         702 x 187 x 18
+   1 × Fondo Cajón 3                  738 x 500 x 6
+
+== DORADO con bancada · 19 piezas · techo: ninguno
+   1 × Lateral Izquierdo              580 x 720 x 18
+   1 × Lateral Derecho                580 x 720 x 18
+   1 × Travesaño Trasero              764 x 70 x 18
+   1 × Base Inferior                  764 x 580 x 18
+   1 × Fondo                          764 x 532 x 6
+   1 × Zócalo Frontal                 764 x 100 x 18
+   1 × Zócalo Trasero                 764 x 100 x 18
+   1 × Frente Gaveta 1                760 x 193 x 18
+   2 × Lateral Cajón 1                500 x 192 x 18
+   2 × Frente/Trasera Cajón 1         702 x 192 x 18
+   1 × Fondo Cajón 1                  738 x 500 x 6
+   1 × Frente Gaveta 2                760 x 193 x 18
+   2 × Lateral Cajón 2                500 x 192 x 18
+   2 × Frente/Trasera Cajón 2         702 x 192 x 18
+   1 × Fondo Cajón 2                  738 x 500 x 6
+   1 × Frente Gaveta 3                760 x 193 x 18
+   2 × Lateral Cajón 3                500 x 192 x 18
+   2 × Frente/Trasera Cajón 3         702 x 192 x 18
+   1 × Fondo Cajón 3                  738 x 500 x 6
+
+== BASE 2 puertas sin bancada · 10 piezas · techo: Techo 800x562
+   1 × Lateral Izquierdo              562 x 702 x 18
+   1 × Lateral Derecho                562 x 702 x 18
+   1 × Techo                          800 x 562 x 18
+   1 × Base Inferior                  764 x 562 x 18
+   1 × Fondo                          764 x 584 x 6
+   1 × Zócalo Frontal                 764 x 100 x 18
+   1 × Zócalo Trasero                 764 x 100 x 18
+   1 × Estante 1                      762 x 536 x 18
+   1 × Puerta 1                       397 x 598 x 18
+   1 × Puerta 2                       397 x 598 x 18
+
+DESPUES — rama corregida:
+
+== DORADO sin bancada · 19 piezas · techo: ninguno
+   1 × Lateral Izquierdo              580 x 720 x 18
+   1 × Lateral Derecho                580 x 720 x 18
+   1 × Travesaño Trasero              764 x 70 x 18
+   1 × Base Inferior                  764 x 580 x 18
+   1 × Fondo                          764 x 532 x 6
+   1 × Zócalo Frontal                 764 x 100 x 18
+   1 × Zócalo Trasero                 764 x 100 x 18
+   1 × Frente Gaveta 1                760 x 193 x 18
+   2 × Lateral Cajón 1                500 x 192 x 18
+   2 × Frente/Trasera Cajón 1         702 x 192 x 18
+   1 × Fondo Cajón 1                  738 x 500 x 6
+   1 × Frente Gaveta 2                760 x 193 x 18
+   2 × Lateral Cajón 2                500 x 192 x 18
+   2 × Frente/Trasera Cajón 2         702 x 192 x 18
+   1 × Fondo Cajón 2                  738 x 500 x 6
+   1 × Frente Gaveta 3                760 x 193 x 18
+   2 × Lateral Cajón 3                500 x 192 x 18
+   2 × Frente/Trasera Cajón 3         702 x 192 x 18
+   1 × Fondo Cajón 3                  738 x 500 x 6
+
+== DORADO con bancada · 19 piezas · techo: ninguno
+   1 × Lateral Izquierdo              580 x 720 x 18
+   1 × Lateral Derecho                580 x 720 x 18
+   1 × Travesaño Trasero              764 x 70 x 18
+   1 × Base Inferior                  764 x 580 x 18
+   1 × Fondo                          764 x 532 x 6
+   1 × Zócalo Frontal                 764 x 100 x 18
+   1 × Zócalo Trasero                 764 x 100 x 18
+   1 × Frente Gaveta 1                760 x 193 x 18
+   2 × Lateral Cajón 1                500 x 192 x 18
+   2 × Frente/Trasera Cajón 1         702 x 192 x 18
+   1 × Fondo Cajón 1                  738 x 500 x 6
+   1 × Frente Gaveta 2                760 x 193 x 18
+   2 × Lateral Cajón 2                500 x 192 x 18
+   2 × Frente/Trasera Cajón 2         702 x 192 x 18
+   1 × Fondo Cajón 2                  738 x 500 x 6
+   1 × Frente Gaveta 3                760 x 193 x 18
+   2 × Lateral Cajón 3                500 x 192 x 18
+   2 × Frente/Trasera Cajón 3         702 x 192 x 18
+   1 × Fondo Cajón 3                  738 x 500 x 6
+
+== BASE 2 puertas sin bancada · 11 piezas · techo: ninguno
+   1 × Lateral Izquierdo              562 x 720 x 18
+   1 × Lateral Derecho                562 x 720 x 18
+   1 × Travesaño Frontal              764 x 70 x 18
+   1 × Travesaño Trasero              764 x 70 x 18
+   1 × Base Inferior                  764 x 562 x 18
+   1 × Fondo                          764 x 532 x 6
+   1 × Zócalo Frontal                 764 x 100 x 18
+   1 × Zócalo Trasero                 764 x 100 x 18
+   1 × Estante 1                      762 x 536 x 18
+   1 × Puerta 1                       397 x 598 x 18
+   1 × Puerta 2                       397 x 598 x 18
