@@ -1,0 +1,1345 @@
+[
+  {
+    "name": "1 dorado (balcão 800×720×580, 3 gavetas, bancada)",
+    "pieceCount": 25,
+    "areaM2": 4.822792,
+    "edgeMeters": 17.426000000000002,
+    "envelopeM2": 2.34,
+    "lines": [
+      {
+        "line": "materiales",
+        "before": 35.09,
+        "after": 72.34,
+        "delta": 37.25
+      },
+      {
+        "line": "tapacanto",
+        "before": 0,
+        "after": 13.94,
+        "delta": 13.94
+      },
+      {
+        "line": "herrajes",
+        "before": 33.9,
+        "after": 33.9,
+        "delta": 0
+      },
+      {
+        "line": "bancada",
+        "before": 20.88,
+        "after": 20.88,
+        "delta": 0
+      },
+      {
+        "line": "mano de obra",
+        "before": 42.11,
+        "after": 86.81,
+        "delta": 44.7
+      },
+      {
+        "line": "subtotal",
+        "before": 131.98,
+        "after": 227.87,
+        "delta": 95.89
+      },
+      {
+        "line": "overhead",
+        "before": 15.84,
+        "after": 27.34,
+        "delta": 11.5
+      },
+      {
+        "line": "costo base",
+        "before": 147.82,
+        "after": 255.21,
+        "delta": 107.39
+      },
+      {
+        "line": "margen",
+        "before": 79.6,
+        "after": 137.42,
+        "delta": 57.82
+      },
+      {
+        "line": "PRECIO",
+        "before": 227.42,
+        "after": 392.63,
+        "delta": 165.21
+      }
+    ],
+    "warnings": [],
+    "source": "pieces",
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 4.82,
+          "costPerM2": 15,
+          "cost": 72.34
+        }
+      ],
+      "totalMaterialM2": 4.82,
+      "materialTotal": 72.34,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 17.43,
+        "unit": "m",
+        "cost": 13.94,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "drawerSlides": {
+          "qty": 3,
+          "unit": "par",
+          "cost": 25.5
+        },
+        "handles": {
+          "qty": 3,
+          "unit": "un",
+          "cost": 8.4
+        },
+        "shelfPins": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "total": 33.9,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0.46,
+        "unit": "m²",
+        "cost": 20.88,
+        "label": "Bancada (externa)"
+      },
+      "labor": 86.81,
+      "overhead": 27.34,
+      "subtotal": 227.87,
+      "costBase": 255.21,
+      "marginRate": 0.35,
+      "marginAmount": 137.42,
+      "finalPrice": 392.63,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 4.82,
+          "materialCost": 72.34,
+          "edgeMeters": 17.43,
+          "edgeCost": 13.94,
+          "laborCost": 86.81
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  },
+  {
+    "name": "1b dorado sin bancada",
+    "pieceCount": 25,
+    "areaM2": 4.822792,
+    "edgeMeters": 17.426000000000002,
+    "envelopeM2": 2.34,
+    "lines": [
+      {
+        "line": "materiales",
+        "before": 35.09,
+        "after": 72.34,
+        "delta": 37.25
+      },
+      {
+        "line": "tapacanto",
+        "before": 0,
+        "after": 13.94,
+        "delta": 13.94
+      },
+      {
+        "line": "herrajes",
+        "before": 33.9,
+        "after": 33.9,
+        "delta": 0
+      },
+      {
+        "line": "bancada",
+        "before": 0,
+        "after": 0,
+        "delta": 0
+      },
+      {
+        "line": "mano de obra",
+        "before": 42.11,
+        "after": 86.81,
+        "delta": 44.7
+      },
+      {
+        "line": "subtotal",
+        "before": 111.1,
+        "after": 206.99,
+        "delta": 95.89
+      },
+      {
+        "line": "overhead",
+        "before": 13.33,
+        "after": 24.84,
+        "delta": 11.51
+      },
+      {
+        "line": "costo base",
+        "before": 124.43,
+        "after": 231.83,
+        "delta": 107.4
+      },
+      {
+        "line": "margen",
+        "before": 67,
+        "after": 124.83,
+        "delta": 57.83
+      },
+      {
+        "line": "PRECIO",
+        "before": 191.43,
+        "after": 356.66,
+        "delta": 165.23
+      }
+    ],
+    "warnings": [],
+    "source": "pieces",
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 4.82,
+          "costPerM2": 15,
+          "cost": 72.34
+        }
+      ],
+      "totalMaterialM2": 4.82,
+      "materialTotal": 72.34,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 17.43,
+        "unit": "m",
+        "cost": 13.94,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "drawerSlides": {
+          "qty": 3,
+          "unit": "par",
+          "cost": 25.5
+        },
+        "handles": {
+          "qty": 3,
+          "unit": "un",
+          "cost": 8.4
+        },
+        "shelfPins": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "total": 33.9,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0,
+        "unit": "m²",
+        "cost": 0,
+        "label": "Bancada (externa)"
+      },
+      "labor": 86.81,
+      "overhead": 24.84,
+      "subtotal": 206.99,
+      "costBase": 231.83,
+      "marginRate": 0.35,
+      "marginAmount": 124.83,
+      "finalPrice": 356.66,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 4.82,
+          "materialCost": 72.34,
+          "edgeMeters": 17.43,
+          "edgeCost": 13.94,
+          "laborCost": 86.81
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  },
+  {
+    "name": "2 dorado con 2 puertas (en vez de gavetas)",
+    "pieceCount": 10,
+    "areaM2": 2.3796679999999997,
+    "edgeMeters": 9.24,
+    "envelopeM2": 2.34,
+    "lines": [
+      {
+        "line": "materiales",
+        "before": 35.09,
+        "after": 35.7,
+        "delta": 0.61
+      },
+      {
+        "line": "tapacanto",
+        "before": 0,
+        "after": 7.39,
+        "delta": 7.39
+      },
+      {
+        "line": "herrajes",
+        "before": 19.6,
+        "after": 19.6,
+        "delta": 0
+      },
+      {
+        "line": "bancada",
+        "before": 20.88,
+        "after": 20.88,
+        "delta": 0
+      },
+      {
+        "line": "mano de obra",
+        "before": 42.11,
+        "after": 42.83,
+        "delta": 0.72
+      },
+      {
+        "line": "subtotal",
+        "before": 117.68,
+        "after": 126.4,
+        "delta": 8.72
+      },
+      {
+        "line": "overhead",
+        "before": 14.12,
+        "after": 15.17,
+        "delta": 1.05
+      },
+      {
+        "line": "costo base",
+        "before": 131.8,
+        "after": 141.57,
+        "delta": 9.77
+      },
+      {
+        "line": "margen",
+        "before": 70.97,
+        "after": 76.23,
+        "delta": 5.26
+      },
+      {
+        "line": "PRECIO",
+        "before": 202.77,
+        "after": 217.8,
+        "delta": 15.03
+      }
+    ],
+    "warnings": [],
+    "source": "pieces",
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 2.38,
+          "costPerM2": 15,
+          "cost": 35.7
+        }
+      ],
+      "totalMaterialM2": 2.38,
+      "materialTotal": 35.7,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 9.24,
+        "unit": "m",
+        "cost": 7.39,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 4,
+          "unit": "un",
+          "cost": 14
+        },
+        "drawerSlides": {
+          "qty": 0,
+          "unit": "par",
+          "cost": 0
+        },
+        "handles": {
+          "qty": 2,
+          "unit": "un",
+          "cost": 5.6
+        },
+        "shelfPins": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "total": 19.6,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0.46,
+        "unit": "m²",
+        "cost": 20.88,
+        "label": "Bancada (externa)"
+      },
+      "labor": 42.83,
+      "overhead": 15.17,
+      "subtotal": 126.4,
+      "costBase": 141.57,
+      "marginRate": 0.35,
+      "marginAmount": 76.23,
+      "finalPrice": 217.8,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 2.38,
+          "materialCost": 35.7,
+          "edgeMeters": 9.24,
+          "edgeCost": 7.39,
+          "laborCost": 42.83
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  },
+  {
+    "name": "3 repisas en módulo con vano (abierto, 2 repisas)",
+    "pieceCount": 10,
+    "areaM2": 2.819304,
+    "edgeMeters": 6.784000000000001,
+    "envelopeM2": 2.34,
+    "lines": [
+      {
+        "line": "materiales",
+        "before": 35.09,
+        "after": 42.29,
+        "delta": 7.2
+      },
+      {
+        "line": "tapacanto",
+        "before": 0,
+        "after": 5.43,
+        "delta": 5.43
+      },
+      {
+        "line": "herrajes",
+        "before": 2.4,
+        "after": 2.4,
+        "delta": 0
+      },
+      {
+        "line": "bancada",
+        "before": 0,
+        "after": 0,
+        "delta": 0
+      },
+      {
+        "line": "mano de obra",
+        "before": 42.11,
+        "after": 50.75,
+        "delta": 8.64
+      },
+      {
+        "line": "subtotal",
+        "before": 79.6,
+        "after": 100.87,
+        "delta": 21.27
+      },
+      {
+        "line": "overhead",
+        "before": 9.55,
+        "after": 12.1,
+        "delta": 2.55
+      },
+      {
+        "line": "costo base",
+        "before": 89.15,
+        "after": 112.97,
+        "delta": 23.82
+      },
+      {
+        "line": "margen",
+        "before": 48,
+        "after": 60.83,
+        "delta": 12.83
+      },
+      {
+        "line": "PRECIO",
+        "before": 137.15,
+        "after": 173.8,
+        "delta": 36.65
+      }
+    ],
+    "warnings": [],
+    "source": "pieces",
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 2.82,
+          "costPerM2": 15,
+          "cost": 42.29
+        }
+      ],
+      "totalMaterialM2": 2.82,
+      "materialTotal": 42.29,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 6.78,
+        "unit": "m",
+        "cost": 5.43,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "drawerSlides": {
+          "qty": 0,
+          "unit": "par",
+          "cost": 0
+        },
+        "handles": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "shelfPins": {
+          "qty": 8,
+          "unit": "un",
+          "cost": 2.4
+        },
+        "total": 2.4,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0,
+        "unit": "m²",
+        "cost": 0,
+        "label": "Bancada (externa)"
+      },
+      "labor": 50.75,
+      "overhead": 12.1,
+      "subtotal": 100.87,
+      "costBase": 112.97,
+      "marginRate": 0.35,
+      "marginAmount": 60.83,
+      "finalPrice": 173.8,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 2.82,
+          "materialCost": 42.29,
+          "edgeMeters": 6.78,
+          "edgeCost": 5.43,
+          "laborCost": 50.75
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  },
+  {
+    "name": "4 aéreo 800×700×350, 2 puertas, 1 repisa",
+    "pieceCount": 8,
+    "areaM2": 2.32475,
+    "edgeMeters": 8.062,
+    "envelopeM2": 1.61,
+    "lines": [
+      {
+        "line": "materiales",
+        "before": 24.15,
+        "after": 34.87,
+        "delta": 10.72
+      },
+      {
+        "line": "tapacanto",
+        "before": 0,
+        "after": 6.45,
+        "delta": 6.45
+      },
+      {
+        "line": "herrajes",
+        "before": 20.8,
+        "after": 20.8,
+        "delta": 0
+      },
+      {
+        "line": "bancada",
+        "before": 0,
+        "after": 0,
+        "delta": 0
+      },
+      {
+        "line": "mano de obra",
+        "before": 28.98,
+        "after": 41.85,
+        "delta": 12.87
+      },
+      {
+        "line": "subtotal",
+        "before": 73.93,
+        "after": 103.97,
+        "delta": 30.04
+      },
+      {
+        "line": "overhead",
+        "before": 8.87,
+        "after": 12.48,
+        "delta": 3.61
+      },
+      {
+        "line": "costo base",
+        "before": 82.8,
+        "after": 116.45,
+        "delta": 33.65
+      },
+      {
+        "line": "margen",
+        "before": 44.58,
+        "after": 62.7,
+        "delta": 18.12
+      },
+      {
+        "line": "PRECIO",
+        "before": 127.38,
+        "after": 179.15,
+        "delta": 51.77
+      }
+    ],
+    "warnings": [],
+    "source": "pieces",
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 2.32,
+          "costPerM2": 15,
+          "cost": 34.87
+        }
+      ],
+      "totalMaterialM2": 2.32,
+      "materialTotal": 34.87,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 8.06,
+        "unit": "m",
+        "cost": 6.45,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 4,
+          "unit": "un",
+          "cost": 14
+        },
+        "drawerSlides": {
+          "qty": 0,
+          "unit": "par",
+          "cost": 0
+        },
+        "handles": {
+          "qty": 2,
+          "unit": "un",
+          "cost": 5.6
+        },
+        "shelfPins": {
+          "qty": 4,
+          "unit": "un",
+          "cost": 1.2
+        },
+        "total": 20.8,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0,
+        "unit": "m²",
+        "cost": 0,
+        "label": "Bancada (externa)"
+      },
+      "labor": 41.85,
+      "overhead": 12.48,
+      "subtotal": 103.97,
+      "costBase": 116.45,
+      "marginRate": 0.35,
+      "marginAmount": 62.7,
+      "finalPrice": 179.15,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 2.32,
+          "materialCost": 34.87,
+          "edgeMeters": 8.06,
+          "edgeCost": 6.45,
+          "laborCost": 41.85
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  },
+  {
+    "name": "5 módulo de pileta (base 1000, 2 puertas, bancada; sin tipo propio en el motor)",
+    "pieceCount": 10,
+    "areaM2": 2.786068,
+    "edgeMeters": 10.639999999999999,
+    "envelopeM2": 2.72,
+    "lines": [
+      {
+        "line": "materiales",
+        "before": 40.73,
+        "after": 41.79,
+        "delta": 1.06
+      },
+      {
+        "line": "tapacanto",
+        "before": 0,
+        "after": 8.51,
+        "delta": 8.51
+      },
+      {
+        "line": "herrajes",
+        "before": 19.6,
+        "after": 19.6,
+        "delta": 0
+      },
+      {
+        "line": "bancada",
+        "before": 26.1,
+        "after": 26.1,
+        "delta": 0
+      },
+      {
+        "line": "mano de obra",
+        "before": 48.87,
+        "after": 50.15,
+        "delta": 1.28
+      },
+      {
+        "line": "subtotal",
+        "before": 135.3,
+        "after": 146.15,
+        "delta": 10.85
+      },
+      {
+        "line": "overhead",
+        "before": 16.24,
+        "after": 17.54,
+        "delta": 1.3
+      },
+      {
+        "line": "costo base",
+        "before": 151.54,
+        "after": 163.69,
+        "delta": 12.15
+      },
+      {
+        "line": "margen",
+        "before": 81.6,
+        "after": 88.14,
+        "delta": 6.54
+      },
+      {
+        "line": "PRECIO",
+        "before": 233.14,
+        "after": 251.83,
+        "delta": 18.69
+      }
+    ],
+    "warnings": [],
+    "source": "pieces",
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 2.79,
+          "costPerM2": 15,
+          "cost": 41.79
+        }
+      ],
+      "totalMaterialM2": 2.79,
+      "materialTotal": 41.79,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 10.64,
+        "unit": "m",
+        "cost": 8.51,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 4,
+          "unit": "un",
+          "cost": 14
+        },
+        "drawerSlides": {
+          "qty": 0,
+          "unit": "par",
+          "cost": 0
+        },
+        "handles": {
+          "qty": 2,
+          "unit": "un",
+          "cost": 5.6
+        },
+        "shelfPins": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "total": 19.6,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0.58,
+        "unit": "m²",
+        "cost": 26.1,
+        "label": "Bancada (externa)"
+      },
+      "labor": 50.15,
+      "overhead": 17.54,
+      "subtotal": 146.15,
+      "costBase": 163.69,
+      "marginRate": 0.35,
+      "marginAmount": 88.14,
+      "finalPrice": 251.83,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 2.79,
+          "materialCost": 41.79,
+          "edgeMeters": 10.64,
+          "edgeCost": 8.51,
+          "laborCost": 50.15
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  },
+  {
+    "name": "6 módulo de horno (base 600, ovenPanel, puerta falsa)",
+    "pieceCount": 8,
+    "areaM2": 1.6180559999999997,
+    "edgeMeters": 4.26,
+    "envelopeM2": 1.96,
+    "lines": [
+      {
+        "line": "materiales",
+        "before": 29.45,
+        "after": 24.27,
+        "delta": -5.18
+      },
+      {
+        "line": "tapacanto",
+        "before": 0,
+        "after": 3.41,
+        "delta": 3.41
+      },
+      {
+        "line": "herrajes",
+        "before": 0,
+        "after": 0,
+        "delta": 0
+      },
+      {
+        "line": "bancada",
+        "before": 0,
+        "after": 0,
+        "delta": 0
+      },
+      {
+        "line": "mano de obra",
+        "before": 35.34,
+        "after": 29.13,
+        "delta": -6.21
+      },
+      {
+        "line": "subtotal",
+        "before": 64.79,
+        "after": 56.81,
+        "delta": -7.98
+      },
+      {
+        "line": "overhead",
+        "before": 7.77,
+        "after": 6.82,
+        "delta": -0.95
+      },
+      {
+        "line": "costo base",
+        "before": 72.56,
+        "after": 63.63,
+        "delta": -8.93
+      },
+      {
+        "line": "margen",
+        "before": 39.07,
+        "after": 34.26,
+        "delta": -4.81
+      },
+      {
+        "line": "PRECIO",
+        "before": 111.63,
+        "after": 97.89,
+        "delta": -13.74
+      }
+    ],
+    "warnings": [],
+    "source": "pieces",
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 1.62,
+          "costPerM2": 15,
+          "cost": 24.27
+        }
+      ],
+      "totalMaterialM2": 1.62,
+      "materialTotal": 24.27,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 4.26,
+        "unit": "m",
+        "cost": 3.41,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "drawerSlides": {
+          "qty": 0,
+          "unit": "par",
+          "cost": 0
+        },
+        "handles": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "shelfPins": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "total": 0,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0,
+        "unit": "m²",
+        "cost": 0,
+        "label": "Bancada (externa)"
+      },
+      "labor": 29.13,
+      "overhead": 6.82,
+      "subtotal": 56.81,
+      "costBase": 63.63,
+      "marginRate": 0.35,
+      "marginAmount": 34.26,
+      "finalPrice": 97.89,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 1.62,
+          "materialCost": 24.27,
+          "edgeMeters": 4.26,
+          "edgeCost": 3.41,
+          "laborCost": 29.13
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  },
+  {
+    "name": "7 armario/closet 1200×2200×580, 2 puertas, 4 repisas",
+    "pieceCount": 13,
+    "areaM2": 11.59366,
+    "edgeMeters": 24.403999999999996,
+    "envelopeM2": 6.58,
+    "lines": [
+      {
+        "line": "materiales",
+        "before": 98.76,
+        "after": 173.9,
+        "delta": 75.14
+      },
+      {
+        "line": "tapacanto",
+        "before": 0,
+        "after": 19.52,
+        "delta": 19.52
+      },
+      {
+        "line": "herrajes",
+        "before": 38.4,
+        "after": 38.4,
+        "delta": 0
+      },
+      {
+        "line": "bancada",
+        "before": 0,
+        "after": 0,
+        "delta": 0
+      },
+      {
+        "line": "mano de obra",
+        "before": 118.51,
+        "after": 208.69,
+        "delta": 90.18
+      },
+      {
+        "line": "subtotal",
+        "before": 255.67,
+        "after": 440.51,
+        "delta": 184.84
+      },
+      {
+        "line": "overhead",
+        "before": 30.68,
+        "after": 52.86,
+        "delta": 22.18
+      },
+      {
+        "line": "costo base",
+        "before": 286.35,
+        "after": 493.37,
+        "delta": 207.02
+      },
+      {
+        "line": "margen",
+        "before": 154.19,
+        "after": 265.66,
+        "delta": 111.47
+      },
+      {
+        "line": "PRECIO",
+        "before": 440.54,
+        "after": 759.03,
+        "delta": 318.49
+      }
+    ],
+    "warnings": [],
+    "source": "pieces",
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 11.59,
+          "costPerM2": 15,
+          "cost": 173.9
+        }
+      ],
+      "totalMaterialM2": 11.59,
+      "materialTotal": 173.9,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 24.4,
+        "unit": "m",
+        "cost": 19.52,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 8,
+          "unit": "un",
+          "cost": 28
+        },
+        "drawerSlides": {
+          "qty": 0,
+          "unit": "par",
+          "cost": 0
+        },
+        "handles": {
+          "qty": 2,
+          "unit": "un",
+          "cost": 5.6
+        },
+        "shelfPins": {
+          "qty": 16,
+          "unit": "un",
+          "cost": 4.8
+        },
+        "total": 38.4,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0,
+        "unit": "m²",
+        "cost": 0,
+        "label": "Bancada (externa)"
+      },
+      "labor": 208.69,
+      "overhead": 52.86,
+      "subtotal": 440.51,
+      "costBase": 493.37,
+      "marginRate": 0.35,
+      "marginAmount": 265.66,
+      "finalPrice": 759.03,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 11.59,
+          "materialCost": 173.9,
+          "edgeMeters": 24.4,
+          "edgeCost": 19.52,
+          "laborCost": 208.69
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  },
+  {
+    "name": "8 proyecto de 3 módulos mezclados (dorado + aéreo + armario)",
+    "pieceCount": 46,
+    "areaM2": 18.741202000000005,
+    "edgeMeters": 49.892,
+    "envelopeM2": 10.53,
+    "lines": [
+      {
+        "line": "materiales",
+        "before": 158,
+        "after": 281.12,
+        "delta": 123.12
+      },
+      {
+        "line": "tapacanto",
+        "before": 0,
+        "after": 39.91,
+        "delta": 39.91
+      },
+      {
+        "line": "herrajes",
+        "before": 93.1,
+        "after": 93.1,
+        "delta": 0
+      },
+      {
+        "line": "bancada",
+        "before": 20.88,
+        "after": 20.88,
+        "delta": 0
+      },
+      {
+        "line": "mano de obra",
+        "before": 189.6,
+        "after": 337.34,
+        "delta": 147.74
+      },
+      {
+        "line": "subtotal",
+        "before": 461.58,
+        "after": 772.35,
+        "delta": 310.77
+      },
+      {
+        "line": "overhead",
+        "before": 55.39,
+        "after": 92.68,
+        "delta": 37.29
+      },
+      {
+        "line": "costo base",
+        "before": 516.97,
+        "after": 865.03,
+        "delta": 348.06
+      },
+      {
+        "line": "margen",
+        "before": 278.37,
+        "after": 465.79,
+        "delta": 187.42
+      },
+      {
+        "line": "PRECIO",
+        "before": 795.34,
+        "after": 1330.82,
+        "delta": 535.48
+      }
+    ],
+    "warnings": [],
+    "source": "pieces",
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 18.74,
+          "costPerM2": 15,
+          "cost": 281.12
+        }
+      ],
+      "totalMaterialM2": 18.74,
+      "materialTotal": 281.12,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 49.89,
+        "unit": "m",
+        "cost": 39.91,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 12,
+          "unit": "un",
+          "cost": 42
+        },
+        "drawerSlides": {
+          "qty": 3,
+          "unit": "par",
+          "cost": 25.5
+        },
+        "handles": {
+          "qty": 7,
+          "unit": "un",
+          "cost": 19.6
+        },
+        "shelfPins": {
+          "qty": 20,
+          "unit": "un",
+          "cost": 6
+        },
+        "total": 93.1,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0.46,
+        "unit": "m²",
+        "cost": 20.88,
+        "label": "Bancada (externa)"
+      },
+      "labor": 337.34,
+      "overhead": 92.68,
+      "subtotal": 772.35,
+      "costBase": 865.03,
+      "marginRate": 0.35,
+      "marginAmount": 465.79,
+      "finalPrice": 1330.82,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 4.82,
+          "materialCost": 72.34,
+          "edgeMeters": 17.43,
+          "edgeCost": 13.94,
+          "laborCost": 86.81
+        },
+        {
+          "id": "M2",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 2.32,
+          "materialCost": 34.87,
+          "edgeMeters": 8.06,
+          "edgeCost": 6.45,
+          "laborCost": 41.85
+        },
+        {
+          "id": "M3",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 11.59,
+          "materialCost": 173.9,
+          "edgeMeters": 24.4,
+          "edgeCost": 19.52,
+          "laborCost": 208.69
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 3,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  }
+]

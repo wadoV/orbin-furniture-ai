@@ -1,0 +1,256 @@
+[
+  {
+    "caso": "dorado con_bancada",
+    "piezas": 25,
+    "areaM2": 4.8228,
+    "canteoMetros": 17.426,
+    "lineas": {
+      "materiales": {
+        "calculo": "4.8228 m² × 15 $/m²",
+        "valor": 72.34
+      },
+      "tapacanto": {
+        "calculo": "17.426 m × 0.8 $/m",
+        "valor": 13.94
+      },
+      "herrajes": {
+        "calculo": "BOM: 3 pares × 8.5 + 3 manijas × 2.8 + 0 bisagras + 0 pinos",
+        "valor": 33.9
+      },
+      "bancada": {
+        "calculo": "0.46 m² × 45 $/m²",
+        "valor": 20.88
+      },
+      "manoDeObra": {
+        "calculo": "4.8228 m² × 18 $/m²",
+        "valor": 86.81
+      },
+      "subtotal": {
+        "valor": 227.87
+      },
+      "overhead": {
+        "calculo": "12% × (mat + canto + herrajes + bancada + mano de obra)",
+        "valor": 27.34
+      },
+      "costoBase": {
+        "valor": 255.21
+      },
+      "margen": {
+        "calculo": "precio = costo base / (1 − 0.35)",
+        "valor": 137.42
+      },
+      "PRECIO": {
+        "valor": 392.63
+      }
+    },
+    "sensibilidad_informativa": {
+      "regla_vigente_18usd_m2_sin_desperdicio": 392.64,
+      "mano_obra_igual_al_dolar_anterior_8_73usd_m2": 315.62,
+      "desperdicio_15pct_sobre_material": 411.34,
+      "desperdicio_25pct_sobre_material": 423.8
+    },
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 4.82,
+          "costPerM2": 15,
+          "cost": 72.34
+        }
+      ],
+      "totalMaterialM2": 4.82,
+      "materialTotal": 72.34,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 17.43,
+        "unit": "m",
+        "cost": 13.94,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "drawerSlides": {
+          "qty": 3,
+          "unit": "par",
+          "cost": 25.5
+        },
+        "handles": {
+          "qty": 3,
+          "unit": "un",
+          "cost": 8.4
+        },
+        "shelfPins": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "total": 33.9,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0.46,
+        "unit": "m²",
+        "cost": 20.88,
+        "label": "Bancada (externa)"
+      },
+      "labor": 86.81,
+      "overhead": 27.34,
+      "subtotal": 227.87,
+      "costBase": 255.21,
+      "marginRate": 0.35,
+      "marginAmount": 137.42,
+      "finalPrice": 392.63,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 4.82,
+          "materialCost": 72.34,
+          "edgeMeters": 17.43,
+          "edgeCost": 13.94,
+          "laborCost": 86.81
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  },
+  {
+    "caso": "dorado sin_bancada",
+    "piezas": 25,
+    "areaM2": 4.8228,
+    "canteoMetros": 17.426,
+    "lineas": {
+      "materiales": {
+        "calculo": "4.8228 m² × 15 $/m²",
+        "valor": 72.34
+      },
+      "tapacanto": {
+        "calculo": "17.426 m × 0.8 $/m",
+        "valor": 13.94
+      },
+      "herrajes": {
+        "calculo": "BOM: 3 pares × 8.5 + 3 manijas × 2.8 + 0 bisagras + 0 pinos",
+        "valor": 33.9
+      },
+      "bancada": {
+        "calculo": "0 m² × 45 $/m²",
+        "valor": 0
+      },
+      "manoDeObra": {
+        "calculo": "4.8228 m² × 18 $/m²",
+        "valor": 86.81
+      },
+      "subtotal": {
+        "valor": 206.99
+      },
+      "overhead": {
+        "calculo": "12% × (mat + canto + herrajes + bancada + mano de obra)",
+        "valor": 24.84
+      },
+      "costoBase": {
+        "valor": 231.83
+      },
+      "margen": {
+        "calculo": "precio = costo base / (1 − 0.35)",
+        "valor": 124.83
+      },
+      "PRECIO": {
+        "valor": 356.66
+      }
+    },
+    "sensibilidad_informativa": {
+      "regla_vigente_18usd_m2_sin_desperdicio": 356.66,
+      "mano_obra_igual_al_dolar_anterior_8_73usd_m2": 279.64,
+      "desperdicio_15pct_sobre_material": 375.36,
+      "desperdicio_25pct_sobre_material": 387.82
+    },
+    "quote": {
+      "materials": [
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 4.82,
+          "costPerM2": 15,
+          "cost": 72.34
+        }
+      ],
+      "totalMaterialM2": 4.82,
+      "materialTotal": 72.34,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 17.43,
+        "unit": "m",
+        "cost": 13.94,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "drawerSlides": {
+          "qty": 3,
+          "unit": "par",
+          "cost": 25.5
+        },
+        "handles": {
+          "qty": 3,
+          "unit": "un",
+          "cost": 8.4
+        },
+        "shelfPins": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "total": 33.9,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0,
+        "unit": "m²",
+        "cost": 0,
+        "label": "Bancada (externa)"
+      },
+      "labor": 86.81,
+      "overhead": 24.84,
+      "subtotal": 206.99,
+      "costBase": 231.83,
+      "marginRate": 0.35,
+      "marginAmount": 124.83,
+      "finalPrice": 356.66,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 4.82,
+          "materialCost": 72.34,
+          "edgeMeters": 17.43,
+          "edgeCost": 13.94,
+          "laborCost": 86.81
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  }
+]
