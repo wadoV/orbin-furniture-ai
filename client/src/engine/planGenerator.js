@@ -514,7 +514,7 @@ export const PLAN_VIEWBOX = { w: 1000, h: 740 }
 export const CAJETIN_FIELDS = {
   empresa:    { x: 708, y: 28, w: 118, h: 16 },
   setor:      { x: 708, y: 60, w: 118, h: 16 },
-  desenhista: { x: 832, y: 60, w: 86,  h: 16 },
+  desenhista: { x: 832, y: 60, w: 64,  h: 16 },   // ★ Ronda 2B · T6b: 832+86=918 invadía a «data» (x 902): ahora termina en 896
   data:       { x: 902, y: 60, w: 72,  h: 16 },
 }
 
@@ -540,7 +540,7 @@ function buildCajetin(company, cfg, pieceCount, P, D, editable) {
   g += `<g transform="translate(708,26)">${editable ? fEdit(D.cj_empresa, F.empresa.w) : f(D.cj_empresa, co.empresa || co.name || D.def_empresa, 118)}</g>`
   g += `<g transform="translate(708,58)">${editable ? fEdit(D.cj_setor, F.setor.w) : f(D.cj_setor, co.setor || D.def_setor, 118)}</g>`
   g += `<g transform="translate(832,26)">${f(D.cj_material, matText, 64)}</g>`
-  g += `<g transform="translate(832,58)">${editable ? fEdit(D.cj_desenhista, F.desenhista.w) : f(D.cj_desenhista, co.desenhista || '—', 66)}</g>`
+  g += `<g transform="translate(832,58)">${editable ? fEdit(D.cj_desenhista, F.desenhista.w) : f(D.cj_desenhista, co.desenhista || '—', 64)}</g>`
   g += `<g transform="translate(902,26)">${f(D.cj_pecas, String(pieceCount), 72)}</g>`
   g += `<g transform="translate(902,58)">${editable ? fEdit(D.cj_data, F.data.w) : f(D.cj_data, co.data || new Date().toLocaleDateString(D.locale), 72)}</g>`
   return g

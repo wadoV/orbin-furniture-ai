@@ -1,4 +1,4 @@
-import { MATERIAL } from '../engine/constants.js'
+import { shopPlateOf } from '../engine/constants.js'
 import { useState, useRef, useEffect } from 'react'
 import { Send, Bot, User, Sparkles, Wand2, Hammer, Ruler, History, Zap, ChevronDown, ChevronUp, Lock, Crown, Check, X } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
@@ -98,7 +98,8 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
     const totalArea = pieces.reduce((sum, p) => sum + (p.width * p.height) / 1e6, 0) // m²
     const thicknesses = [...new Set(pieces.map(p => p.thickness))]
     const types = [...new Set(pieces.map(p => p.type))]
-    const sheetArea = 2.44 * 1.83 // standard MDP sheet m²
+    const shop = shopPlateOf(config)   // ★ T6c: placa del taller (antes 2,44×1,83 fijo y MATERIAL.PLATE_* globales)
+    const sheetArea = (shop.width * shop.height) / 1e6
     const sheetsNeeded = Math.ceil(totalArea / sheetArea)
     const wastePercent = sheetsNeeded > 0 ? Math.round((1 - totalArea / (sheetsNeeded * sheetArea)) * 100) : 0
 
@@ -109,13 +110,13 @@ export default function ChatPanel({ messages, onSendMessage, loading, aiStatus, 
 
     prompt += `CURRENT DESIGN ANALYSIS:\n`
     prompt += `- ${totalPieces} pieces, ${types.length} types (${types.join(', ')})\n`
-    prompt += `- Total material area: ${totalArea.toFixed(2)}m² → ${sheetsNeeded} standard sheets (${MATERIAL.PLATE_WIDTH}×${MATERIAL.PLATE_HEIGHT}mm)\n`
+    prompt += `- Total material area: ${totalArea.toFixed(2)}m² → ${sheetsNeeded} standard sheets (${shop.width}×${shop.height}mm)\n`
     prompt += `- Estimated waste: ${wastePercent}%\n`
     prompt += `- Dimensions: ${config.width || '?'}×${config.height || '?'}×${config.depth || '?'}mm\n`
     prompt += `- Thicknesses: ${thicknesses.join('mm, ')}mm\n\n`
 
     prompt += `OPTIMIZE FOR:\n`
-    prompt += `1. REDUCE WASTE: ${wastePercent > 25 ? 'HIGH PRIORITY — ' + wastePercent + '% waste detected. ' : ''}Adjust piece dimensions to maximize nesting on standard ${MATERIAL.PLATE_WIDTH}×${MATERIAL.PLATE_HEIGHT}mm sheets.\n`
+    prompt += `1. REDUCE WASTE: ${wastePercent > 25 ? 'HIGH PRIORITY — ' + wastePercent + '% waste detected. ' : ''}Adjust piece dimensions to maximize nesting on ${shop.width}×${shop.height}mm sheets.\n`
     prompt += `2. STRUCTURAL INTEGRITY: Evaluate if any piece is undersized or oversized for its role.\n`
     prompt += `3. SIMPLIFY CUTS: ${totalPieces > 12 ? 'Merge similar-sized pieces where structurally possible. ' : ''}Reduce the number of unique dimensions.\n`
     prompt += `4. COST REDUCTION: Suggest material substitutions or thickness changes that maintain quality.\n`

@@ -23,6 +23,7 @@ import { generateModulePlanSVG, generateConjuntoPlanSVG, generateCutlistSheetsSV
 import { localizePieceName } from '../engine/pieceNames.js'
 import { cutListHeaders, cutListRow } from '../engine/cutListTable.js'
 import { dt, materialLabel, scaleText as docScaleText, edgeSpec, unitDeclaration, criteriaLine, dimNum, dimWithUnit, unitName } from '../engine/shopDocs.js'
+import { shopPlateOf } from '../engine/constants.js'
 import { stampPieceCodes } from '../engine/pieceCodes.js'
 import { buildEtiquetasDoc } from '../engine/labelsPdf.js'
 import { bomRows, bomCsv, bomPdfDoc } from '../engine/bomExport.js'
@@ -454,7 +455,8 @@ export default function ExportPanel({ modules: modulesRaw = [], captureWireframe
         name: p.name, w: p.w, h: p.h, t: p.t
       }))
       if(!pieces.length){setError(t('export_err_no_pieces')); return}
-      setNestingResult(nestPieces(pieces).stats)
+      const shop = shopPlateOf((modules.find(Boolean) || {}).configuration)   // T6c: placa y kerf del taller
+      setNestingResult(nestPieces(pieces, { sheetWidth: shop.width, sheetHeight: shop.height, kerf: shop.kerf }).stats)
     }catch(e){setError(e.message)}
   }
 

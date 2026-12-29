@@ -5,7 +5,7 @@
  * Evaluates: waste efficiency, structural stability, manufacturing complexity,
  * cost optimization, and generates actionable suggestions.
  */
-import { MATERIAL } from './constants.js'
+import { MATERIAL, shopPlateOf } from './constants.js'
 import { plateOverflow } from './plateFit.js'
 
 
@@ -22,7 +22,8 @@ const WEIGHTS = {
 // ★ AUDIT-FIX 2026-12-21: antes 2440×1830 (hoja imperial). Ahora SSOT del cliente.
 const SHEET_W = MATERIAL.PLATE_WIDTH // mm
 const SHEET_H = MATERIAL.PLATE_HEIGHT // mm
-const SHEET_AREA = SHEET_W * SHEET_H // mm2
+const DEFAULT_SHEET_AREA = SHEET_W * SHEET_H // mm2 (default SSOT; el análisis usa la placa del taller: sheetAreaOf)
+const sheetAreaOf = (mods) => { const p = shopPlateOf(((mods || []).find(Boolean) || {}).configuration); return p.width * p.height }   // ★ T6c
 
 // ── Main Analyzer ──────────────────────────────────────────────────────────
 export function analyzeDesign(modules) {
@@ -31,10 +32,10 @@ export function analyzeDesign(modules) {
   const pieces = modules.flatMap(m => m.pieces || [])
   if (pieces.length === 0) return null
 
-  const wasteScore = calcWasteScore(pieces)
+  const wasteScore = calcWasteScore(pieces, sheetAreaOf(modules))
   const stabilityScore = calcStabilityScore(modules, pieces)
   const complexityScore = calcComplexityScore(modules, pieces)
-  const costScore = calcCostScore(pieces)
+  const costScore = calcCostScore(pieces, sheetAreaOf(modules), shopPlateOf(((modules || []).find(Boolean) || {}).configuration))
   const manufacturingScore = calcManufacturingScore(pieces)
 
   const overall = Math.round(
@@ -68,12 +69,12 @@ export function analyzeDesign(modules) {
       manufacturing: manufacturingScore,
     },
     suggestions: suggestions.slice(0, 5), // Top 5 most important
-    stats: computeStats(modules, pieces),
+    stats: computeStats(modules, pieces, sheetAreaOf(modules)),
   }
 }
 
 // ── Waste Score ─────────────────────────────────────────────────────────────
-function calcWasteScore(pieces) {
+function calcWasteScore(pieces, SHEET_AREA = DEFAULT_SHEET_AREA) {
   const totalArea = pieces.reduce((s, p) => {
     const qty = p.quantity || 1
     return s + (p.width * p.height * qty)
@@ -223,7 +224,7 @@ function calcComplexityScore(modules, pieces) {
 }
 
 // ── Cost Score ──────────────────────────────────────────────────────────────
-function calcCostScore(pieces) {
+function calcCostScore(pieces, SHEET_AREA = DEFAULT_SHEET_AREA, plate = null) {
   const suggestions = []
   const totalArea = pieces.reduce((s, p) => s + (p.width * p.height * (p.quantity || 1)), 0)
   const sheetsNeeded = Math.ceil(totalArea / SHEET_AREA)
@@ -233,7 +234,7 @@ function calcCostScore(pieces) {
 
   // Check for oversized pieces that waste a full sheet
   // Con rotación libre (misma ley que plateFit): un lateral 600×2400 SÍ entra en 2750×1840.
-  const oversized = pieces.filter(p => plateOverflow(p.width, p.height) !== null)
+  const oversized = pieces.filter(p => plateOverflow(p.width, p.height, plate) !== null)
   if (oversized.length > 0) {
     score -= 20
     suggestions.push({
@@ -306,7 +307,7 @@ function calcManufacturingScore(pieces) {
 }
 
 // ── Stats ──────────────────────────────────────────────────────────────────
-function computeStats(modules, pieces) {
+function computeStats(modules, pieces, SHEET_AREA = DEFAULT_SHEET_AREA) {
   const totalPieces = pieces.reduce((s, p) => s + (p.quantity || 1), 0)
   const totalArea = pieces.reduce((s, p) => s + (p.width * p.height * (p.quantity || 1)), 0)
   const sheetsNeeded = Math.ceil(totalArea / SHEET_AREA)

@@ -6,6 +6,7 @@
  * La bancada es línea propia del presupuesto, no un herraje: no entra al BOM.
  */
 import { jsPDF } from 'jspdf'
+import autoTable from 'jspdf-autotable'
 import { calculateQuote, HARDWARE_MATRIX } from './PricingEngine.js'
 import { formatMoney, formatDate } from '../lib/formatLocale.js'
 
@@ -50,7 +51,6 @@ export function bomCsv(modules, opts = {}) {
 
 /** PDF imprimible A4 vertical, mismo criterio visual que los demás documentos (cabecera ámbar, tabla en grilla). */
 export async function bomPdfDoc(modules, { lang = 'ES', t = (k) => k, company = 'Orbin AI', project = '' } = {}) {
-  const { default: autoTable } = await import('jspdf-autotable')
   const b = bomRows(modules, { lang, t })
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const W = doc.internal.pageSize.getWidth(), M = 14
