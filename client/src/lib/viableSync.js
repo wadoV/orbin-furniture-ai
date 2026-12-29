@@ -54,18 +54,20 @@ const isLocalId = (id) => typeof id === 'string' && id.startsWith('local:')
 
 /**
  * Clasifica lo que hay en localStorage (`seedIds` = ids de las semillas de código vigentes).
- *   own     → diseños del dueño (`local:`): se suben como suyos.
- *   catalog → semillas vigentes de código: catálogo, NO se suben.
- *   legacy  → semillas que ya no existen en código (p. ej. demo-seed-v1): NO se suben, se señalan
- *             para decisión del dueño. Nunca se borran.
+ *   own     → diseños del dueño (`local:`).
+ *   legacy  → semillas viejas que ya no existen en código (p. ej. demo-seed-v1): el dueño las
+ *             adoptó como suyas (decisión 2026-12-29) → también se suben.
+ *   catalog → semillas de código vigentes: catálogo, NO se suben.
+ * Nada se borra.
  */
 export function classifyLocal(local, seedIds) {
   const ids = new Set(seedIds)
   const out = { own: [], catalog: [], legacy: [] }
   for (const d of Array.isArray(local) ? local : []) {
     if (!d || typeof d.id !== 'string') continue
-    if (isLocalId(d.id) && !d._isSeed) out.own.push(d)
-    else if (d._isSeed || d.id.startsWith('seed')) (ids.has(d.id) ? out.catalog : out.legacy).push(d)
+    if (ids.has(d.id)) out.catalog.push(d)
+    else if (isLocalId(d.id) && !d._isSeed) out.own.push(d)
+    else out.legacy.push(d)
   }
   return out
 }

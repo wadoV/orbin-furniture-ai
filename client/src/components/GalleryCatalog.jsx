@@ -142,18 +142,17 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
         <div className="absolute -top-16 -left-16 w-40 h-40 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
         {/* R4B: diseños propios que solo existen en este navegador → subida explícita y visible */}
-        {(localSum.pending > 0 || localSum.legacy > 0 || uploadState.msg) && (
+        {(localSum.pending > 0 || uploadState.msg) && (
           <div className="px-5 sm:px-6 py-3 border-b border-white/5 bg-primary/5 text-[11px] text-white/80 flex flex-wrap items-center gap-3" role="status">
             {localSum.pending > 0 && (
               <>
-                <span>{tr('gal_upload_banner').replace('{n}', localSum.pending)}</span>
+                <span>{tr('gal_upload_banner').replace('{total}', localSum.pending).replace('{own}', localSum.ownPending).replace('{legacy}', localSum.legacyPending)}</span>
                 <button onClick={doUpload} disabled={uploadState.busy} className="px-3 py-1 rounded-lg bg-primary text-white font-bold disabled:opacity-60">
                   {uploadState.busy ? tr('gal_upload_busy') : tr('gal_upload_btn')}
                 </button>
               </>
             )}
             {uploadState.msg && <span className={uploadState.failed ? 'text-danger-fg' : 'text-success'}>{uploadState.msg}</span>}
-            {localSum.legacy > 0 && <span className="text-muted">{tr('gal_upload_legacy').replace('{n}', localSum.legacy)}</span>}
           </div>
         )}
 

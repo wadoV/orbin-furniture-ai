@@ -190,20 +190,23 @@ export async function removeViable(id) {
 export function localUploadSummary() {
   const c = classifyLocal(readLocal(), DEMO_SEED.map(s => s.id))
   const map = readUploadMap()
-  return { pending: c.own.filter(d => !map[d.id]).length, own: c.own.length, catalog: c.catalog.length, legacy: c.legacy.length }
+  const ownPending = c.own.filter(d => !map[d.id]).length
+  const legacyPending = c.legacy.filter(d => !map[d.id]).length
+  return { pending: ownPending + legacyPending, ownPending, legacyPending, catalog: c.catalog.length }
 }
 
 /**
  * Subida única, explícita e idempotente de los diseños propios (`local:`) a la cuenta actual.
- * No sube semillas de catálogo ni semillas legado; no borra ni pisa nada local.
+ * Sube los `local:` propios y las semillas legado adoptadas por el dueño (R4B ajuste);
+ * no sube semillas de código; no borra ni pisa nada local.
  */
 export async function uploadLocalToServer() {
-  const { own } = classifyLocal(readLocal(), DEMO_SEED.map(s => s.id))
+  const { own, legacy } = classifyLocal(readLocal(), DEMO_SEED.map(s => s.id))
   let serverRows = []
   try { serverRows = (await api.listViableDesigns())?.designs || [] }
   catch (err) { throw new ViableSaveError(err) }
   return uploadOwnDesigns({
-    own, serverRows,
+    own: [...own, ...legacy], serverRows,
     saveFn: (n, p, c) => api.saveViableDesign(n, p, c),
     getMap: readUploadMap, setMap: writeUploadMap,
   })
