@@ -8,6 +8,7 @@ import { listViable, removeViable } from '../api/viableStore.js'
 import { DEMO_MODE } from '../config/demoMode.js'
 import { GALLERY_CATEGORIES, CATEGORY_LABELS, MODULE_TYPE_KEYS } from '../data/galleryCategories.js'
 import GalleryCard from './GalleryCard.jsx'
+import { matchesQuery, filterWorkshop } from '../lib/gallerySearch.js'
 
 /**
  * GalleryCatalog — Verified Templates Catalog (Fase 1).
@@ -79,11 +80,9 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
   }, [onClose])
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
     return designs.filter(d => {
       const matchCat = activeCat === 'todos' || d.category === activeCat
-      const matchQ   = !q || (d.design_name || '').toLowerCase().includes(q)
-      return matchCat && matchQ
+      return matchCat && matchesQuery(d.design_name, search)
     })
   }, [designs, search, activeCat])
 
@@ -100,7 +99,9 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
     }
   }
 
-  const hasWorkshop = typeof onLoadWorkshopTemplate === 'function' && workshop.length > 0
+  // T5b: la búsqueda filtra TAMBIÉN las plantillas del taller (mismo criterio que los diseños guardados).
+  const workshopShown = useMemo(() => filterWorkshop(workshop, search), [workshop, search])
+  const hasWorkshop = typeof onLoadWorkshopTemplate === 'function' && workshopShown.length > 0
   const showDesigns = !loading && !error && filtered.length > 0
   const CHIPS = [{ value: 'todos', label: tr('cat_todos') }, ...GALLERY_CATEGORIES.map(c => ({ ...c, label: tr('cat_' + c.value) }))]
 
@@ -134,14 +135,14 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
 
         {/* Toolbar: búsqueda + chips de categoría */}
         <div className="px-5 sm:px-6 py-4 space-y-3 border-b border-white/5">
-          <div className="flex items-center gap-2 bg-surface-3/50 px-3 py-2 rounded-xl border border-white/5 focus-within:border-primary/30 transition-colors">
+          <div className="flex items-center gap-2 min-h-[44px] bg-surface-3/50 px-3 py-2 rounded-xl border border-white/5 focus-within:border-primary/30 transition-colors">
             <Search size={14} className="text-muted shrink-0" />
             <input
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder={tr('gal_search_ph')}
-              className="flex-1 bg-transparent text-white text-[12px] font-medium placeholder:text-muted outline-none"
+              className="flex-1 min-h-[44px] bg-transparent text-white text-[12px] font-medium placeholder:text-muted outline-none"
             />
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -150,7 +151,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
               <button
                 key={c.value}
                 onClick={() => setActiveCat(c.value)}
-                className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all ${
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all ${
                   activeCat === c.value
                     ? 'bg-primary text-black border-primary'
                     : 'bg-surface-3/40 text-muted border-white/5 hover:text-white hover:border-white/15'
@@ -168,7 +169,7 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
               luego los diseños viables. Las plantillas de taller son locales, no dependen de la carga ni del filtro. */}
           {(hasWorkshop || showDesigns) && (
             <div className="grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3">
-              {hasWorkshop && workshop.map(({ t, audit }) => {
+              {hasWorkshop && workshopShown.map(({ t, audit }) => {
                 const obs = audit.findings.filter(f => f.level !== 'info' || f.code !== 'NOT_ENGINE_READY')
                 const nPieces = (t.cutList || []).reduce((n, p) => n + (p.qty || 0), 0)
                 const ov = t.declared?.overall
@@ -289,13 +290,13 @@ export default function GalleryCatalog({ onClose, onUseTemplate, onLoadWorkshopT
             </div>
           )}
 
-          {!loading && !error && filtered.length === 0 && (
+          {!loading && !error && filtered.length === 0 && !(hasWorkshop && search.trim()) && (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted text-center">
               <PackageOpen size={30} className="opacity-30" />
               <p className="text-[11px] font-bold uppercase tracking-widest">
-                {designs.length === 0 ? tr('gal_empty_none') : tr('gal_empty_filter')}
+                {designs.length === 0 && !search.trim() ? tr('gal_empty_none') : tr('gal_empty_filter')}
               </p>
-              {designs.length === 0 && (
+              {designs.length === 0 && !search.trim() && (
                 <p className="text-[10px] text-muted max-w-xs">
                   {tr('gal_empty_hint')}
                 </p>
