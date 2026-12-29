@@ -1,12 +1,11 @@
 import { useState, useMemo } from 'react'
 import { FileText, Download, Save, Trash2, Box, Wrench, DollarSign, Layers, Package, X, Copy, ShieldCheck, Lock } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
-import { formatMoney, formatThickness } from '../lib/formatLocale.js'
+import { formatMoney, formatNumber, formatThickness } from '../lib/formatLocale.js'
 import { localizePieceName } from '../engine/pieceNames.js'
 import { api } from '../api/client.js'
 import CutListTable from './CutListTable.jsx'
 import ValidationReport from './ValidationReport.jsx'
-import { calculateCostEstimation } from '../data/materials.js'
 import { GALLERY_CATEGORIES, suggestCategory } from '../data/galleryCategories.js'
 import { localizeAdjustment } from '../engine/adjustmentMessages.js'
 import { localizeApiError } from '../engine/apiErrors.js'
@@ -138,65 +137,35 @@ function HardwareBOM({ hardware, t }) {
   )
 }
 
-// ─── Cost Estimation Panel ──────────────────────────────────────────────────
-function CostEstimationPanel({ design, t }) {
-  const { lang } = usePreferences()
-  const materialId = design?.configuration?.materialId || 'mdf_18'
-  const cost = calculateCostEstimation(design, materialId)
-  if (!cost) return <p className="text-muted text-sm text-center py-8">{t('no_cost_data') || 'No cost data available'}</p>
-
+// ─── CUSTOS ────────────────────────────────────────────────────────────────
+// ★ Fase 3 · R3A · T2 — UNA SOLA FUENTE DE PRECIO. Este panel ya no calcula nada: pinta, línea por línea, el MISMO
+//   objeto de cotización (`designTotals.quote`, de lib/designTotals → PricingEngine.calculateQuote) que alimenta el
+//   encabezado y las exportaciones. Mismas líneas, mismos importes, total idéntico al centavo.
+function CostBreakdownPanel({ quote, t, lang }) {
+  if (!quote) return <p className="text-muted text-sm text-center py-8">{t('pd_calculating')}</p>
   const fmt = (v) => formatMoney(v, lang)
-
+  const num = (v, d = 2) => formatNumber(v, lang, { maximumFractionDigits: d })
+  const hw = quote.hardware
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Total */}
-      <div className="p-5 bg-gradient-to-br from-primary/15 to-primary/5 rounded-2xl border border-primary/30">
-        <p className="text-[9px] text-primary font-black uppercase tracking-widest mb-1">{t('estimated_total') || 'Estimated Manufacturing Cost'}</p>
-        <p className="text-3xl font-black text-white tracking-tight">{fmt(cost.total)}</p>
-        <p className="text-[10px] text-muted mt-1">{t('cost_disclaimer') || 'Estimate based on material area, hardware, and labor'}</p>
-      </div>
-
-      {/* Breakdown */}
+    <div data-testid="custos-quote" className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
-        <CostCard
-          label={t('material_cost') || 'Material'}
-          value={fmt(cost.material.cost)}
-          sub={`${cost.material.totalAreaM2} m² × $${cost.material.costPerM2}/m²`}
-        />
-        <CostCard
-          label={t('waste_cost') || 'Waste'}
-          value={fmt(cost.waste.cost)}
-          sub={`${cost.waste.percent}% waste`}
-        />
-        <CostCard
-          label={t('hardware_cost') || 'Hardware'}
-          value={fmt(cost.hardware.cost)}
-          sub={`${cost.hardware.items.length} items`}
-        />
-        <CostCard
-          label={t('edge_cost') || 'Edge Banding'}
-          value={fmt(cost.edgeBanding.cost)}
-          sub={`${cost.edgeBanding.totalMeters} m`}
-        />
-        <CostCard
-          label={t('labor_cost') || 'Labor'}
-          value={fmt(cost.labor.cost)}
-          sub="~30% of material"
-        />
-        <CostCard
-          label={t('weight_estimate') || 'Weight'}
-          value={`${cost.weight.kg} kg`}
-          sub={`${cost.plates.count} plates`}
-        />
+        {quote.materials.map(m => (
+          <CostCard key={m.id} label={`${t('pd_materials')} · ${m.name}`} value={fmt(m.cost)} sub={`${num(m.m2)} m² × ${fmt(m.costPerM2)}/m²`} />
+        ))}
+        {quote.edgeBanding && quote.edgeBanding.meters > 0 && (
+          <CostCard label={t('pd_edge_banding')} value={fmt(quote.edgeBanding.cost)} sub={`${num(quote.edgeBanding.meters)} m`} />
+        )}
+        <CostCard label={t('pd_hardware')} value={fmt(hw.total)} sub={`${hw.hinges.qty} ${t('pd_hinges')} · ${hw.drawerSlides.qty} ${t('pd_slides')} · ${hw.handles.qty} ${t('pd_handles')}`} />
+        {quote.countertop && quote.countertop.m2 > 0 && (
+          <div data-testid="resumo-bancada-externa"><CostCard label={t('pd_countertop_line')} value={fmt(quote.countertop.cost)} sub={`${num(quote.countertop.m2)} m²`} /></div>
+        )}
+        <CostCard label={t('pd_labor')} value={fmt(quote.labor)} />
+        <CostCard label={t('pd_overhead')} value={fmt(quote.overhead)} />
+        <CostCard label={t('pd_base_cost')} value={fmt(quote.costBase)} />
+        <CostCard label={`${t('pd_margin')} (${Math.round(quote.marginRate * 100)}%)`} value={fmt(quote.marginAmount)} />
+        <CostCard label={t('pd_sale_price')} value={fmt(quote.finalPrice)} accent />
       </div>
-
-      {/* Material info */}
-      <div className="p-3 bg-surface-3/40 rounded-xl border border-white/5 flex items-center gap-3">
-        <Package size={14} className="text-primary shrink-0" />
-        <p className="text-[10px] text-muted">
-          <span className="text-white font-bold">{cost.material.name}</span> — {cost.material.totalAreaM2} m² net · {cost.plates.count} {t('plates') || 'plates'} · {cost.waste.percent}% {t('waste') || 'waste'}
-        </p>
-      </div>
+      <p className="text-[9px] text-muted">{quote.materialSource === 'pieces' ? t('pd_cost_source_pieces') : t('pd_cost_source_envelope')}</p>
     </div>
   )
 }
@@ -479,17 +448,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
               {designTotals ? `${formatMoney(designTotals.total, lang)} · ${designTotals.moduleCount} ${t('pd_mod')} · ${designTotals.pieceCount} ${t('pd_pieces_short')}` : t('pd_calculating')}
             </span>
           </div>
-          {/* ★ Ronda 2A · corrección C2: la bancada es una línea propia del presupuesto (PricingEngine) y se ve
-              aquí, junto al total del diseño. El panel de costos de abajo (modelo propio) no se reescribe: Fase 3. */}
-          {designTotals?.quote?.countertop?.m2 > 0 && (
-            <div data-testid="resumo-bancada-externa" className="p-4 bg-surface-3/40 rounded-2xl border border-white/10 flex items-center justify-between">
-              <span className="text-[9px] font-black uppercase tracking-widest text-muted">
-                {t('pd_countertop_line')} · {designTotals.quote.countertop.m2} m²
-              </span>
-              <span className="text-sm font-mono font-black text-white tabular-nums">{formatMoney(designTotals.quote.countertop.cost, lang)}</span>
-            </div>
-          )}
-          <CostEstimationPanel design={design} t={t} />
+          <CostBreakdownPanel quote={designTotals ? designTotals.quote : null} t={t} lang={lang} />
         </>
       )}
 

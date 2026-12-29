@@ -159,6 +159,16 @@ export default function PricingDisplay({ modules = [], totals = null, currency =
             ))}
           </div>
 
+          {/* ★ R3A · T1: Tapacanto = línea propia (metros de bordes canteados del despiece) */}
+          {quote.edgeBanding && quote.edgeBanding.meters > 0 && (
+            <DetailRow
+              label={`${t('pd_edge_banding')} (${formatNumber(quote.edgeBanding.meters, lang, { maximumFractionDigits: 2 })} m)`}
+              value={quote.edgeBanding.cost}
+              currency={currency} lang={lang}
+              sub
+            />
+          )}
+
           {/* Herrajes */}
           <div>
             <div className="flex items-center gap-1.5 text-[10px] text-muted uppercase tracking-widest mb-1">

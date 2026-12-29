@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { computeDesignTotals, breakdownAddsUp } from './designTotals.js'
 import { countPieces } from './pieceCount.js'
 import { buildLayerTree } from '../engine/layerHierarchy.js'
+import { createRequire } from 'node:module'
+const { generateProject } = createRequire(import.meta.url)('../../../server/src/engine/closetEngine.js')
 
 const piece = (name, q) => ({ name, width: 500, height: 300, thickness: 18, quantity: q })
 const STD = { id: 'M1', configuration: { moduleType: 'standard', materialId: 'mdf_18', width: 800, height: 720, depth: 580, thickness: 18, numShelves: 1, numDrawers: 0, hasDoors: true, numDoors: 2, hasCountertop: true }, pieces: [piece('Lateral', 2), piece('Techo', 1)] }
@@ -34,11 +36,13 @@ test('herrajes: sin puertas no hay bisagras; sin puertas ni gavetas no hay manij
   assert.ok(b.handles.qty > 0)         // con gavetas sí hay tiradores
 })
 
-test('candado 5-A: módulo simple 800×720×580 → $190 en 18mm, $180 en 15mm (mostrado al dólar)', () => {
-  const t18 = computeDesignTotals([STD]).total
-  const t15 = computeDesignTotals([{ ...STD, configuration: { ...STD.configuration, materialId: 'mdf_15', thickness: 15 } }]).total
-  assert.equal(Math.round(t18), 190)
-  assert.equal(Math.round(t15), 180)
+// ★ Fase 3 · R3A — el candado 5-A fijaba el precio de la ENVOLVENTE ($190 / $180) con piezas de relleno.
+//   Ahora el precio sale del despiece, así que el candado se rehace sobre el módulo REAL generado por el motor,
+//   con los ajustes RATIFICADOS 2026-12-29 (fondos a «Fondo HDF», mano de obra 8,73 USD/m²): 18 mm → $209 · 15 mm → $198.
+test('candado 5-A (RATIFICADO 2026-12-29): módulo simple 800×720×580 generado → $209 en 18mm, $198 en 15mm (al dólar)', () => {
+  const gen = (materialId, thickness) => [{ ...generateProject({ moduleType: 'standard', width: 800, height: 720, depth: 580, thickness, backThickness: 6, materialId, numShelves: 1, numDrawers: 0, hasDoors: true, numDoors: 2, hasCountertop: true }), id: 'M1' }]
+  assert.equal(Math.round(computeDesignTotals(gen('mdf_18', 18)).total), 209)
+  assert.equal(Math.round(computeDesignTotals(gen('mdf_15', 15)).total), 198)
 })
 
 test('árbol, Resumo y encabezado cuentan la misma lista de piezas', () => {

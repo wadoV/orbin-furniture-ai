@@ -1,0 +1,266 @@
+[
+  {
+    "caso": "dorado con_bancada",
+    "piezas": 25,
+    "areaM2": 4.8228,
+    "canteoMetros": 17.426,
+    "lineas": {
+      "materiales": {
+        "calculo": "3.3093 m² (MDF 18) × 15 + 1.5134 m² (fondos 6 mm, Fondo HDF) × 6",
+        "valor": 58.72
+      },
+      "tapacanto": {
+        "calculo": "17.426 m × 0.8 $/m",
+        "valor": 13.94
+      },
+      "herrajes": {
+        "calculo": "BOM: 3 pares × 8.5 + 3 manijas × 2.8 + 0 bisagras + 0 pinos",
+        "valor": 33.9
+      },
+      "bancada": {
+        "calculo": "0.46 m² × 45 $/m²",
+        "valor": 20.88
+      },
+      "manoDeObra": {
+        "calculo": "4.8228 m² × 8.73 $/m²",
+        "valor": 42.1
+      },
+      "subtotal": {
+        "valor": 169.54
+      },
+      "overhead": {
+        "calculo": "12% × (mat + canto + herrajes + bancada + mano de obra)",
+        "valor": 20.35
+      },
+      "costoBase": {
+        "valor": 189.89
+      },
+      "margen": {
+        "calculo": "precio = costo base / (1 − 0.35)",
+        "valor": 102.25
+      },
+      "PRECIO": {
+        "valor": 292.14
+      }
+    },
+    "recomputo_exacto": {
+      "precio_exacto_sin_redondeos_intermedios": 292.1384,
+      "precio_motor": 292.14
+    },
+    "quote": {
+      "materials": [
+        {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 1.51,
+          "costPerM2": 6,
+          "cost": 9.08
+        },
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 3.31,
+          "costPerM2": 15,
+          "cost": 49.64
+        }
+      ],
+      "totalMaterialM2": 4.82,
+      "materialTotal": 58.72,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 17.43,
+        "unit": "m",
+        "cost": 13.94,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "drawerSlides": {
+          "qty": 3,
+          "unit": "par",
+          "cost": 25.5
+        },
+        "handles": {
+          "qty": 3,
+          "unit": "un",
+          "cost": 8.4
+        },
+        "shelfPins": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "total": 33.9,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0.46,
+        "unit": "m²",
+        "cost": 20.88,
+        "label": "Bancada (externa)"
+      },
+      "labor": 42.1,
+      "overhead": 20.35,
+      "subtotal": 169.54,
+      "costBase": 189.89,
+      "marginRate": 0.35,
+      "marginAmount": 102.25,
+      "finalPrice": 292.14,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 4.82,
+          "materialCost": 58.72,
+          "edgeMeters": 17.43,
+          "edgeCost": 13.94,
+          "laborCost": 42.1
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  },
+  {
+    "caso": "dorado sin_bancada",
+    "piezas": 25,
+    "areaM2": 4.8228,
+    "canteoMetros": 17.426,
+    "lineas": {
+      "materiales": {
+        "calculo": "3.3093 m² (MDF 18) × 15 + 1.5134 m² (fondos 6 mm, Fondo HDF) × 6",
+        "valor": 58.72
+      },
+      "tapacanto": {
+        "calculo": "17.426 m × 0.8 $/m",
+        "valor": 13.94
+      },
+      "herrajes": {
+        "calculo": "BOM: 3 pares × 8.5 + 3 manijas × 2.8 + 0 bisagras + 0 pinos",
+        "valor": 33.9
+      },
+      "bancada": {
+        "calculo": "0 m² × 45 $/m²",
+        "valor": 0
+      },
+      "manoDeObra": {
+        "calculo": "4.8228 m² × 8.73 $/m²",
+        "valor": 42.1
+      },
+      "subtotal": {
+        "valor": 148.66
+      },
+      "overhead": {
+        "calculo": "12% × (mat + canto + herrajes + bancada + mano de obra)",
+        "valor": 17.84
+      },
+      "costoBase": {
+        "valor": 166.5
+      },
+      "margen": {
+        "calculo": "precio = costo base / (1 − 0.35)",
+        "valor": 89.65
+      },
+      "PRECIO": {
+        "valor": 256.15
+      }
+    },
+    "recomputo_exacto": {
+      "precio_exacto_sin_redondeos_intermedios": 256.1606,
+      "precio_motor": 256.15
+    },
+    "quote": {
+      "materials": [
+        {
+          "id": "fondo_hdf",
+          "name": "Fondo HDF",
+          "m2": 1.51,
+          "costPerM2": 6,
+          "cost": 9.08
+        },
+        {
+          "id": "mdf_18",
+          "name": "MDF 18mm",
+          "m2": 3.31,
+          "costPerM2": 15,
+          "cost": 49.64
+        }
+      ],
+      "totalMaterialM2": 4.82,
+      "materialTotal": 58.72,
+      "materialSource": "pieces",
+      "edgeBanding": {
+        "meters": 17.43,
+        "unit": "m",
+        "cost": 13.94,
+        "types": [
+          "thin"
+        ]
+      },
+      "hardware": {
+        "hinges": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "drawerSlides": {
+          "qty": 3,
+          "unit": "par",
+          "cost": 25.5
+        },
+        "handles": {
+          "qty": 3,
+          "unit": "un",
+          "cost": 8.4
+        },
+        "shelfPins": {
+          "qty": 0,
+          "unit": "un",
+          "cost": 0
+        },
+        "total": 33.9,
+        "source": "design"
+      },
+      "countertop": {
+        "m2": 0,
+        "unit": "m²",
+        "cost": 0,
+        "label": "Bancada (externa)"
+      },
+      "labor": 42.1,
+      "overhead": 17.84,
+      "subtotal": 148.66,
+      "costBase": 166.5,
+      "marginRate": 0.35,
+      "marginAmount": 89.65,
+      "finalPrice": 256.15,
+      "modules": [
+        {
+          "id": "M1",
+          "source": "pieces",
+          "materialId": "mdf_18",
+          "areaM2": 4.82,
+          "materialCost": 58.72,
+          "edgeMeters": 17.43,
+          "edgeCost": 13.94,
+          "laborCost": 42.1
+        }
+      ],
+      "warnings": [],
+      "complete": true,
+      "moduleCount": 1,
+      "currency": "USD",
+      "timestamp": 0
+    }
+  }
+]
