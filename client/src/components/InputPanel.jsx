@@ -10,6 +10,7 @@ import { DEFAULTS, hydrateForm, markDirty } from '../lib/formState.js'
 import { api } from '../api/client.js'
 import DisabledReason from './DisabledReason.jsx'
 import { shelfHintText, shelfLockedChange } from '../lib/shelfHint.js'
+import { tieRailPlan } from '../lib/tieRailPlan.js'
 
 // ─── FIELD ────────────────────────────────────────────────────────────────────
 // Flexible numeric input: allows clearing and re-typing without state locking.
@@ -267,6 +268,11 @@ const findEquivalentMaterial = (from, t) => {
 // ─── DEFAULTS ─────────────────────────────────────────────────────────────────
 
 // ─── InputPanel ───────────────────────────────────────────────────────────────
+
+// ★ Ronda 2A · corrección C3: el aviso dice lo que el despiece trae (cantidad y alto reales del motor).
+function tieInfoText(t, plan) {
+  return t(plan.count === 1 ? 'tie_info_1' : 'tie_info_2').replace('{h}', String(plan.height))
+}
 
 export default function InputPanel({ onGenerate, loading, currentConfig, onUpdateConfig, formSeed = null, moduleId = undefined, disabledReason = null, formState = null }) {
   const { t, unit, convert } = usePreferences()
@@ -661,7 +667,7 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                   <div className="mt-2 p-3 bg-primary/5 rounded-xl border border-primary/10 flex gap-3">
                     <Info size={16} className="text-primary shrink-0 mt-0.5" />
                     <p className="text-[10px] text-muted font-medium leading-relaxed">
-                      {t('tie_strip')}: {t('no_countertop_info')}
+                      {t('tie_strip')}: {tieInfoText(t, tieRailPlan(params))}
                     </p>
                   </div>
                 )}

@@ -34,6 +34,7 @@ import { normalizeRotation, rotationOffset, moduleWorldBox, buildDimensionPlan, 
 import { buildDimensionOverlay, buildAxesOverlay, disposeOverlay } from '../lib/dimensionOverlay.js'
 import { countertopEligibility, buildCountertopClusters } from '../lib/countertopLayout.js'
 import { pieceCardLift } from '../lib/pieceCardPlacement.js'
+import { tieRailPlan } from '../lib/tieRailPlan.js'
 
 // Ancho del visor (px) por debajo del cual el panel de posición no cabe junto al riel de zoom y a la tarjeta de pieza.
 const VIEWER_NARROW_PX = 440
@@ -1604,18 +1605,14 @@ export default function Viewer3D({
       mGroup.add(rp)
 
       // === TOP ===
-      // ★ 2026-10-15 — espejo de useTieRails del motor: base + encimera (no 'standard') o
-      //   topTieRails → 2 travesaños (70mm con encimera, 50mm sin) y NO un Techo macizo.
-      //   Antes el visor dibujaba siempre un Techo de 18mm: con gavetas pegadas al tampo se
-      //   veían tiras de MDF que el despiece no tiene.
-      const vizTieRails = (cfg.moduleType === 'base' && cfg.hasCountertop && cfg.moduleType !== 'standard')
-        || (cfg.topTieRails === true && cfg.moduleType !== 'aereo')
+      // ★ 2026-10-15 — espejo de useTieRails del motor. ★ Ronda 2A · corrección C1 (2026-12-28): desde D3 la base
+      //   cierra con travessas con o sin bancada (antes el visor las dibujaba solo con hasCountertop y pintaba un
+      //   «Techo» que el despiece ya no tiene). La regla vive en lib/tieRailPlan.js (probada contra el motor).
+      const tiePlan = tieRailPlan(cfg)
+      const vizTieRails = tiePlan.tied
       if (vizTieRails) {
-        const tieHU = (cfg.tieRailHeight > 0 ? cfg.tieRailHeight : ((cfg.moduleType === 'base' && cfg.hasCountertop) ? 70 : 50)) * SCALE
-        // Espejo de drawerTopFlush del motor: base+tampo+gavetas sin puertas → SOLO el travesaño
-        // trasero (el frontal asomaba sobre el último frente).
-        const topFlush = cfg.moduleType === 'base' && cfg.hasCountertop && (cfg.numDrawers || 0) > 0 &&
-          !cfg.hasDoors && !cfg.topShelf && cfg.drawerFrontStyle !== 'cava45' && cfg.topTieRails !== true
+        const tieHU = tiePlan.height * SCALE
+        const topFlush = !tiePlan.front
         if (!topFlush) {
           const trF = makeMesh(iW, tieHU, T, bodyColor, 'Travesaño Frontal', 'structural')
           trF.position.set(xOffset, yBase + H - tieHU / 2, D - T / 2 - 20 * SCALE)

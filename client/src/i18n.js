@@ -297,7 +297,8 @@ export const translations = {
     aereo:                 'Aéreo (Superior)',
     has_countertop:        'Leva Bancada?',
     tie_strip:             'Travessa de Amarração',
-    no_countertop_info:    'Módulo sem tampo superior. Serão adicionadas 2 travessas de 100mm para suporte de granito.',
+    tie_info_2:            'Módulo sem tampo superior de MDF: 2 travessas de {h}mm (frontal e traseira) fecham o topo e apoiam a bancada.',
+    tie_info_1:            'Módulo sem tampo superior de MDF: 1 travessa de {h}mm (traseira) fecha o topo; as gavetas chegam até a bancada.',
     countertop:            'Bancada',
 
     // ── Units ───────────────────────────────────────────────────────────────
@@ -1216,7 +1217,8 @@ export const translations = {
     aereo:              'Aéreo (Gabinete)',
     has_countertop:     '¿Lleva Cubierta?',
     tie_strip:          'Travesaño de Amarre',
-    no_countertop_info: 'Módulo sin tapa superior. Se añadirán 2 travesaños de 100mm para soporte de granito.',
+    tie_info_2: 'Módulo sin tapa superior de MDF: 2 travesaños de {h}mm (frontal y trasero) cierran el tope y apoyan la cubierta.',
+    tie_info_1: 'Módulo sin tapa superior de MDF: 1 travesaño de {h}mm (trasero) cierra el tope; las gavetas llegan hasta la cubierta.',
     countertop:         'Cubierta',
 
     // ── Units ───────────────────────────────────────────────────────────────
@@ -2135,7 +2137,8 @@ export const translations = {
     aereo:              'Upper (Cabinet)',
     has_countertop:     'Has Countertop?',
     tie_strip:          'Tie Strip',
-    no_countertop_info: 'Module without top cover. Two 100mm tie strips will be added for granite/marble support.',
+    tie_info_2: 'No MDF top panel: 2 tie rails of {h}mm (front and rear) close the top and carry the countertop.',
+    tie_info_1: 'No MDF top panel: 1 tie rail of {h}mm (rear) closes the top; the drawers run up to the countertop.',
     countertop:         'Countertop',
 
     // ── Units ───────────────────────────────────────────────────────────────
