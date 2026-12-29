@@ -7,15 +7,18 @@
  * ARQUITECTURA:
  *   modules[] → calculateQuote() → QuoteResult
  *
- * LÓGICA:
- *   1. m² totales consumidos por material (paneles estructurales)
+ * LÓGICA (Fase 3 · Ronda 3A: el precio sale del despiece):
+ *   1. m² por material = área BRUTA de cada pieza generada (`mod.pieces`) × su cantidad; tapacanto = metros
+ *      lineales de los bordes efectivamente canteados de cada pieza (engine/pieceCosting.js). Un módulo sin
+ *      despiece (proyecto viejo) cae a la envolvente y queda declarado (`materialSource`).
  *   2. Bisagras inferidas por puertas  (tipo de módulo)
  *   3. Correderas inferidas por cajones (tipo de módulo)
  *   (Bancada: línea propia, sólo si el módulo la activa — Ronda 2A · T1)
  *   4. Matriz de Costos × cantidad + margen comercial
  */
 
-import { MATERIALS_DB, HARDWARE_COSTS, getMaterialById } from '../data/materials.js'
+import { MATERIALS_DB, HARDWARE_COSTS, EDGE_BANDING_COSTS, getMaterialById } from '../data/materials.js'
+import { summarizePieces } from './pieceCosting.js'
 
 // ─── LIVE PRICES STATE & FETCHING ────────────────────────────────
 let LIVE_PRICES = null
@@ -250,6 +253,25 @@ function calcCountertopAreaM2(cfg) {
   return W * D
 }
 
+
+// ★ Fase 3 · R3A · T1 — MATERIAL DEL DISEÑO, SIN FALLBACK (camino por despiece).
+//   El precio de cada pieza es el de SU material (el del diseño: configuration.materialId). Un id ausente o que no
+//   está en el catálogo NO se sustituye en silencio por MDF 18: el módulo queda sin precio de material y la
+//   cotización lo declara en `warnings` (code MATERIAL_UNPRICED) y en `complete: false`.
+function resolveDesignMaterial(cfg) {
+  const id = cfg.materialId || cfg.material
+  if (!id) return { id: null, material: null }
+  const material = MATERIALS_DB.find(m => m.id === id) || null
+  return { id, material }
+}
+
+/** Precio por metro lineal del tapacanto del diseño (`configuration.edgeBandingType`, por defecto 'thin' como el motor). */
+function resolveEdgePricePerM(cfg) {
+  const type = cfg.edgeBandingType || 'thin'
+  const price = EDGE_BANDING_COSTS[type]
+  return price === undefined ? { type, price: null } : { type, price }
+}
+
 // ─── MOTOR PRINCIPAL ─────────────────────────────────────────────
 /**
  * Calcula la cotización completa a partir del array de módulos.
@@ -272,34 +294,69 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
   let totalShelfPins    = 0     // ★ T6: pinos (del BOM real o 4 por repisa estimada)
   let designModules = 0, estimatedModules = 0   // ★ T6: de dónde salen las cantidades de herrajes
   let totalLaborCost    = 0
+  let totalEdgeMeters   = 0     // ★ R3A · T1: metros lineales de tapacanto (de los bordes canteados de cada pieza)
+  let totalEdgeCost     = 0
+  const edgeTypes       = new Set()
+  const warnings        = []
+  const moduleTrace     = []    // ★ R3A: rastro por módulo (de dónde sale cada importe)
+  let piecesModules = 0, envelopeModules = 0
 
   modules.forEach(mod => {
     if (!mod || !mod.configuration) return
 
     const cfg        = mod.configuration
-    const materialId = cfg.material || cfg.materialId || 'mdf_18'
-    const material   = getMaterialById(materialId)
-    const costPerM2  = getMaterialCostPerM2(material)
+    const hasPieces  = Array.isArray(mod.pieces) && mod.pieces.length > 0
 
-    // 1. m² de paneles estructurales.
-    // ★ ADITIVO 2026-10-29 — base_regrueso no sigue la fórmula de carcasa:
-    //   se cotiza el área REAL del despiece (tampo 2 capas, regrueso, zócalo…).
-    const panelM2 = (cfg.moduleType === 'base_regrueso' && Array.isArray(mod.pieces) && mod.pieces.length)
-      ? calcPiecesAreaM2(mod.pieces)
-      : calcPanelAreaM2(cfg)
-    const panelCost    = panelM2 * costPerM2
+    // 1. Material, tapacanto y mano de obra.
+    let panelM2, panelCost, matKey, matName, matCostPerM2, edgeM = 0, edgeCost = 0
+    if (hasPieces) {
+      // ★ R3A · T1 — DESDE EL DESPIECE: área bruta de cada pieza × precio del material del diseño (sin fallback);
+      //   tapacanto por los bordes realmente canteados de cada pieza. Lo que se cotiza es lo que se corta.
+      piecesModules++
+      const sum = summarizePieces(mod.pieces)
+      const { id: dId, material: dMat } = resolveDesignMaterial(cfg)
+      panelM2 = sum.areaM2
+      matKey = dId || 'sin_material'
+      if (dMat) {
+        matName = dMat.fallback; matCostPerM2 = getMaterialCostPerM2(dMat); panelCost = panelM2 * matCostPerM2
+      } else {
+        matName = dId ? `${dId} (sin precio)` : 'Sin material'; matCostPerM2 = 0; panelCost = 0
+        warnings.push({ code: 'MATERIAL_UNPRICED', moduleId: mod.id || null, materialId: dId, message: dId ? `Material "${dId}" no está en el catálogo: el módulo no suma costo de material.` : 'El diseño no declara material: el módulo no suma costo de material.' })
+      }
+      const edgePrice = resolveEdgePricePerM(cfg)
+      edgeM = sum.edgeMeters
+      if (edgePrice.price === null && edgeM > 0) {
+        warnings.push({ code: 'EDGE_UNPRICED', moduleId: mod.id || null, edgeBandingType: edgePrice.type, message: `Tipo de tapacanto "${edgePrice.type}" sin precio en catálogo: el módulo no suma costo de canto.` })
+      } else {
+        edgeCost = edgeM * (edgePrice.price || 0)
+        edgeTypes.add(edgePrice.type)
+      }
+      totalEdgeMeters += edgeM
+      totalEdgeCost   += edgeCost
+    } else {
+      // Sin despiece (proyecto viejo / módulo sin motor): se conserva la envolvente y se declara.
+      envelopeModules++
+      const materialId = cfg.material || cfg.materialId || 'mdf_18'
+      const material   = getMaterialById(materialId)
+      matKey = materialId; matName = material.fallback; matCostPerM2 = getMaterialCostPerM2(material)
+      panelM2 = (cfg.moduleType === 'base_regrueso' && Array.isArray(mod.pieces) && mod.pieces.length)
+        ? calcPiecesAreaM2(mod.pieces)
+        : calcPanelAreaM2(cfg)
+      panelCost = panelM2 * matCostPerM2
+    }
 
     // Acumula por material
-    if (!materialMap[materialId]) {
-      materialMap[materialId] = {
-        name:     material.fallback,
-        costPerM2: costPerM2,
-        m2:       0,
-        cost:     0,
-      }
+    if (!materialMap[matKey]) {
+      materialMap[matKey] = { name: matName, costPerM2: matCostPerM2, m2: 0, cost: 0 }
     }
-    materialMap[materialId].m2   += panelM2
-    materialMap[materialId].cost += panelCost
+    materialMap[matKey].m2   += panelM2
+    materialMap[matKey].cost += panelCost
+
+    moduleTrace.push({
+      id: mod.id || null, source: hasPieces ? 'pieces' : 'envelope', materialId: matKey,
+      areaM2: round2(panelM2), materialCost: round2(panelCost), edgeMeters: round2(edgeM), edgeCost: round2(edgeCost),
+      laborCost: round2(panelM2 * LABOR_PER_M2),
+    })
 
     // 2. Herrajes — infiere por tipo de módulo
     const moduleType = (
@@ -368,8 +425,9 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
   const hardwareC  = round2(hardwareCost)
   const countertopC = round2(countertopCost)
   const laborC     = round2(totalLaborCost)
-  const subtotal   = round2(materialC + hardwareC + countertopC + laborC)
-  const overheadCost = round2((materialCost + hardwareCost + countertopCost + totalLaborCost) * OVERHEAD_RATE)
+  const edgeC      = round2(totalEdgeCost)   // ★ R3A · T1: tapacanto, línea propia
+  const subtotal   = round2(materialC + edgeC + hardwareC + countertopC + laborC)
+  const overheadCost = round2((materialCost + totalEdgeCost + hardwareCost + countertopCost + totalLaborCost) * OVERHEAD_RATE)
   const costBase   = round2(subtotal + overheadCost)
 
   // ─── PRECIO FINAL CON MARGEN ─────────────────────────────────
@@ -387,6 +445,11 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
     })),
     totalMaterialM2:   round2(Object.values(materialMap).reduce((s, m) => s + m.m2, 0)),
     materialTotal:     materialC,
+    // ★ R3A: de dónde sale el material/canto — 'pieces' (despiece real) · 'envelope' (módulos viejos sin despiece) · 'mixed'
+    materialSource:    envelopeModules === 0 ? 'pieces' : (piecesModules === 0 ? 'envelope' : 'mixed'),
+
+    // ── Tapacanto: línea propia (metros lineales de los bordes canteados × precio/m del tipo de cinta) ──
+    edgeBanding: { meters: round2(totalEdgeMeters), unit: 'm', cost: edgeC, types: [...edgeTypes] },
 
     // ── Herrajes ──────────────────────────────────────────────
     hardware: {
@@ -412,6 +475,9 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
     finalPrice:   finalPrice,
 
     // ── Meta ──────────────────────────────────────────────────
+    modules:  moduleTrace,
+    warnings,
+    complete: warnings.length === 0,
     moduleCount: modules.filter(m => m && m.configuration).length,
     currency:    'USD',
     timestamp:   Date.now(),
@@ -425,6 +491,11 @@ function createEmptyQuote() {
     totalMaterialM2: 0,
     hardware:        { hinges: { qty:0, cost:0 }, drawerSlides: { qty:0, cost:0 }, handles: { qty:0, cost:0 }, shelfPins: { qty:0, cost:0 }, total: 0 },
     countertop:      { m2: 0, unit: 'm²', cost: 0, label: COUNTERTOP_LINE_LABEL },
+    edgeBanding:     { meters: 0, unit: 'm', cost: 0, types: [] },
+    materialSource:  'pieces',
+    modules:         [],
+    warnings:        [],
+    complete:        true,
     labor:           0,
     overhead:        0,
     subtotal:        0,

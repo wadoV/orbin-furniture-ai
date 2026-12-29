@@ -46,10 +46,13 @@ test('BOM CSV: encabezados, líneas y total', () => {
   assert.match(csv, /Correderas telescópicas/); assert.match(csv, /TOTAL HERRAJES","\$33,90"/)
 })
 
-test('el precio del dorado no se movió: $191,43 sin bancada · $227,42 con bancada', () => {
+// ★ Fase 3 · R3A — DORADO NUEVO **PROPUESTO** (pendiente de ratificación del dueño antes del merge).
+//   El precio ya no sale de la envolvente (antes $191,43 / $227,42) sino del despiece real de 25 piezas:
+//   4,823 m² de material + 17,43 m de tapacanto. Desglose y derivación en claude/FASE3_R3A_INFORME_2026-12-29.md.
+test('dorado (PROPUESTO R3A): $356,66 sin bancada · $392,63 con bancada — precio desde el despiece', () => {
   const sin = stampPieceCodes([{ ...generateProject({ ...DORADO, hasCountertop: false }), id: 'M1' }])
-  assert.equal(calculateQuote(sin).finalPrice, 191.43)
-  assert.equal(calculateQuote(mods).finalPrice, 227.42)
+  assert.equal(calculateQuote(sin).finalPrice, 356.66)
+  assert.equal(calculateQuote(mods).finalPrice, 392.63)
 })
 
 test('T3 · folha de corte: lleva la columna CÓDIGO con los códigos únicos del dorado (comprimidos, sin truncar)', async () => {
