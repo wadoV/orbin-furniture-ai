@@ -406,11 +406,11 @@ function validateDesign(design) {
     }
   }
 
-  // 4c. Drawer Top Covering Rule
-  if (cfg.numDrawers > 0 && cfg.topShelf !== true) {
-    cfg.topShelf = true;
-    warnings.push('Repisa superior de cierre forzada (DRAWER TOP COVERING RULE) para proteger estructura.');
-  }
+  // 4c. Drawer Top Covering Rule — ★ Ronda 2B corrección (determinismo): el validador es de SÓLO LECTURA.
+  //   Antes hacía `cfg.topShelf = true` sobre design.configuration (el objeto que se guarda y se reenvía al
+  //   motor al editar): la lista pasaba de 25 a 26 piezas «sola». La estructura ya la resuelve el motor al
+  //   generar (travesaños/tapa); el validador no escribe estado derivado ni emite el aviso «forzada», que
+  //   describía un cambio que nunca se aplicó a las piezas.
 
   // 4b. Dividers — compartment width minimum
   if (cfg.numDividers > 0 && internalWidth > 0) {

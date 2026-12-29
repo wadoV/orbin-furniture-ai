@@ -10,11 +10,11 @@
  */
 
 import { formatDate } from '../lib/formatLocale.js'
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { jsPDF, AcroFormTextField } from 'jspdf'
 import {
   Download, FileType, Box, Cpu, Scissors, Loader2, Check,
-  AlertCircle, FileSpreadsheet, Lock, Crown, Ruler, Tag as TagIcon
+  AlertCircle, FileSpreadsheet, Lock, Crown, Ruler, Tag as TagIcon, Wrench
 } from 'lucide-react'
 import { exportDesign, nestPieces, downloadBlob, extractPieces } from '../engine/exportAdapters.js'
 import { drawElevation, elevationBox } from '../engine/planRenderer.js'
@@ -22,7 +22,12 @@ import { generateFactoryCutlist } from '../engine/CutlistGenerator.js'
 import { generateModulePlanSVG, generateConjuntoPlanSVG, generateCutlistSheetsSVG, CAJETIN_FIELDS, PLAN_VIEWBOX, cajetinDefaults } from '../engine/planGenerator.js'
 import { localizePieceName } from '../engine/pieceNames.js'
 import { cutListHeaders, cutListRow } from '../engine/cutListTable.js'
-import { dt, makeLabelCoder, materialLabel, scaleText as docScaleText, edgeSpec, unitDeclaration, criteriaLine, dimNum, dimWithUnit, unitName } from '../engine/shopDocs.js'
+import { dt, materialLabel, scaleText as docScaleText, edgeSpec, unitDeclaration, criteriaLine, dimNum, dimWithUnit, unitName } from '../engine/shopDocs.js'
+import { shopPlateOf } from '../engine/constants.js'
+import { stampPieceCodes } from '../engine/pieceCodes.js'
+import { buildEtiquetasDoc } from '../engine/labelsPdf.js'
+import { bomRows, bomCsv, bomPdfDoc } from '../engine/bomExport.js'
+import { loadLogo, saveLogo, fileToLogo } from '../lib/companyLogo.js'
 import { usePreferences } from '../context/PreferencesContext.jsx'
 import { useUser } from '../context/UserContext.jsx'
 import { trackEvent, EVENTS } from '../lib/analytics.js'
@@ -339,117 +344,13 @@ function drawExecutivePage(doc, mod, { L, lang, unit = 'mm', company, companySet
 }
 
 // ── ETIQUETAS TÉRMICAS 60×40mm ─────────────────────────────────────────────────
-function generateEtiquetasPDF({ modules, user, lang, t, unit = 'mm' }) {
+// Ronda 2B · T1/T3: el dibujo vive en engine/labelsPdf.js (sin QR, con logo de cuenta, código único de pieza).
+function generateEtiquetasPDF({ modules, user, lang, t, unit = 'mm', logo = null, companyName }) {
   if (!modules || modules.length === 0) return
   const pieces = extractPieces(modules)
   if (pieces.length === 0) return
-
-  const company = user?.company_name || user?.name || 'Orbin AI'
-  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:[LBL_W,LBL_H] })
-
-  const QR_X=1.5, QR_Y=5, QR_W=18, QR_H=18
-  const INFO_X=21, INFO_W=LBL_W-INFO_X-1.5
-  const nextCode = makeLabelCoder()   // F-06: código por TIPO del motor, igual en PT/ES/EN, sin colisiones
-
-  pieces.forEach((p, idx) => {
-    if (idx > 0) doc.addPage([LBL_W, LBL_H], 'landscape')
-
-    // ★ 2026-12-06 — correlativo por MÓDULO + ABREVIATURA (antes por nombre): el código
-    //   impreso se repetía entre piezas distintas con la misma abreviatura (Lateral
-    //   Izquierdo/Derecho → ambos LAT-01) y, ahora que hay una etiqueta por copia física,
-    //   también entre las dos copias de cada lateral de cajón. Debe ser único en el módulo.
-    const modId = p.moduleId || p.modId || 'MOD'
-    const labelCode = nextCode(modId, p.rawType || p.type)
-
-    // ── Outer border ──────────────────────────────────────────────────────
-    doc.setDrawColor(60,60,60); doc.setLineWidth(0.3)
-    doc.rect(0.5, 0.5, LBL_W-1, LBL_H-1)
-
-    // ── Company header bar ─────────────────────────────────────────────────
-    doc.setFillColor(20,20,20); doc.rect(0.5, 0.5, LBL_W-1, 4, 'F')
-    doc.setFontSize(5); doc.setFont('helvetica','bold'); doc.setTextColor(245,166,35)
-    doc.text(company.toUpperCase().slice(0,28), 2, 3.2)
-    doc.setTextColor(100,100,100); doc.setFontSize(4)
-    doc.text('ORBIN AI', LBL_W-2, 3.2, {align:'right'})
-
-    // ── Divider after header ───────────────────────────────────────────────
-    doc.setDrawColor(80,80,80); doc.setLineWidth(0.2)
-    doc.line(0.5, 4.5, LBL_W-0.5, 4.5)
-
-    // ── QR CODE placeholder box ────────────────────────────────────────────
-    doc.setDrawColor(40,40,40); doc.setFillColor(245,245,245)
-    doc.setLineWidth(0.3)
-    doc.rect(QR_X, QR_Y, QR_W, QR_H, 'FD')
-    // Crosshatch pattern to suggest QR
-    doc.setDrawColor(180,180,180); doc.setLineWidth(0.1)
-    for (let i=0; i<QR_W; i+=2.5) {
-      doc.line(QR_X+i, QR_Y, QR_X+i, QR_Y+QR_H)
-    }
-    for (let i=0; i<QR_H; i+=2.5) {
-      doc.line(QR_X, QR_Y+i, QR_X+QR_W, QR_Y+i)
-    }
-    // Corner squares (QR style)
-    doc.setFillColor(40,40,40); doc.setDrawColor(40,40,40);
-    [[QR_X+0.5,QR_Y+0.5],[QR_X+QR_W-4.5,QR_Y+0.5],[QR_X+0.5,QR_Y+QR_H-4.5]].forEach(([x,y])=>{
-      doc.rect(x, y, 4, 4, 'F')
-      doc.setFillColor(245,245,245); doc.rect(x+0.8, y+0.8, 2.4, 2.4, 'F')
-      doc.setFillColor(40,40,40); doc.rect(x+1.4, y+1.4, 1.2, 1.2, 'F')
-    })
-    doc.setFillColor(245,245,245);
-    // QR label below box
-    doc.setFontSize(3.5); doc.setFont('helvetica','bold'); doc.setTextColor(80,80,80)
-    doc.text(t('etiquetas_qr_placeholder')||'QR CODE', QR_X+QR_W/2, QR_Y+QR_H+2.5, {align:'center'})
-
-    // ── Vertical divider ───────────────────────────────────────────────────
-    doc.setDrawColor(180,180,180); doc.setLineWidth(0.2)
-    doc.line(20, 4.5, 20, LBL_H-0.5)
-
-    // ── Right column — piece info ──────────────────────────────────────────
-    let ty = 7
-
-    // Label code (bold, primary color)
-    doc.setFontSize(7); doc.setFont('helvetica','bold'); doc.setTextColor(245,166,35)
-    doc.text(labelCode, INFO_X, ty)
-    ty += 4.5
-
-    // Piece name
-    // ★ 2026-07-26: traducido al idioma del proyecto. Esta etiqueta se PEGA a la pieza
-    //   física: si el plano dice "Left Side Panel" y el sticker "Lateral Izquierdo", el
-    //   operario no puede emparejarlos. El código abreviado (LAT/EST/BASE) se calcula
-    //   aparte sobre el nombre CANÓNICO y por eso es igual en los tres idiomas.
-    doc.setFontSize(5.5); doc.setFont('helvetica','bold'); doc.setTextColor(30,30,30)
-    const nameLines = doc.splitTextToSize(localizePieceName(p.name, lang), INFO_W)
-    doc.text(nameLines[0], INFO_X, ty); ty += 3.5
-
-    // Dimensions
-    const dimStr = `${dimNum(p.w, unit)} × ${dimNum(p.h, unit)} × ${dimNum(p.t, unit)} ${unitName(unit)}`
-    doc.setFontSize(4.5); doc.setFont('helvetica','normal'); doc.setTextColor(60,60,60)
-    doc.text((t('etiquetas_dimensions')||'Dim') + ': ' + dimStr, INFO_X, ty); ty += 3
-
-    // Material
-    const matStr = p.material && p.material !== '—' ? `${p.material} ${dimWithUnit(p.t, unit)}` : '—'
-    doc.text((t('etiquetas_material')||'Mat') + ': ' + matStr, INFO_X, ty); ty += 3
-
-    // Edge map
-    const ebFlags = p.edgeBanding && typeof p.edgeBanding === 'object' ? p.edgeBanding
-      : { front: !!p.L1, back: !!p.L2, left: !!p.A1, right: !!p.A2 }
-    const eStr = edgeSpec(ebFlags, p.edgeT, unit, lang)
-    doc.setFontSize(4); doc.setTextColor(80,80,80)
-    doc.text((t('etiquetas_edge_map')||'Bordas') + ': ' + eStr, INFO_X, ty); ty += 3
-
-    // Criterio y unidad declarados en el papel
-    doc.setFontSize(3.2); doc.setTextColor(120,120,120)
-    doc.text(`${criteriaLine(lang)} · ${unitDeclaration(lang, unit)}`, INFO_X, LBL_H-4.6, { maxWidth: INFO_W })
-
-    // Module ID footer
-    doc.setFontSize(3.8); doc.setTextColor(120,120,120)
-    doc.text(`${t('etiquetas_module_id')||'Módulo'}: ${modId}`, INFO_X, LBL_H-2)
-
-    // Bottom label code (small, for scanning fallback)
-    doc.setFontSize(3.5); doc.setFont('helvetica','normal'); doc.setTextColor(140,140,140)
-    doc.text(labelCode, LBL_W/2, LBL_H-2, {align:'center'})
-  })
-
+  const company = companyName || user?.company_name || user?.name || 'Orbin AI'
+  const doc = buildEtiquetasDoc({ pieces, company, lang, t, unit, logo })
   const modId = modules[0]?.id || 'ORB'
   const blob = doc.output('blob')
   const a = document.createElement('a')
@@ -482,7 +383,8 @@ function LockedBtn({ label, tier = 'Pro', reason }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function ExportPanel({ modules = [], captureWireframe = null, captureIsometric = null, captureView = null }) {
+export default function ExportPanel({ modules: modulesRaw = [], captureWireframe = null, captureIsometric = null, captureView = null }) {
+  const modules = useMemo(() => stampPieceCodes(modulesRaw || []), [modulesRaw])   // T3: código único idempotente
   const { t, lang, unit } = usePreferences()
   const { canExportPDF, canExportCSV, canExportCNC, canExportBOM, isEnterprise, isPro, isFree, user, companySettings, updateCompanySettings } = useUser()
   const [exporting,      setExporting]      = useState(null)
@@ -493,6 +395,23 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
   const [genEtiquetas,   setGenEtiquetas]   = useState(false)
 
   const [showCompanyForm, setShowCompanyForm] = useState(false)
+  // Ronda 2B · T1: logo predeterminado de la cuenta (localStorage por usuario, independiente de «guardar como predeterminado»).
+  const logoUserKey = user?.id || user?.email || 'anon'
+  const [logo, setLogo] = useState(() => loadLogo(logoUserKey))
+  const [logoError, setLogoError] = useState(null)
+  const handleLogoFile = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''
+    if (!f) return
+    setLogoError(null)
+    try {
+      const l = await fileToLogo(f)
+      if (!saveLogo(logoUserKey, l)) { setLogoError(t('logo_err_save')); return }
+      setLogo(l)
+    } catch (err) {
+      setLogoError(t(err.message === 'logo_type' ? 'logo_err_type' : err.message === 'logo_size' ? 'logo_err_size' : 'logo_err_read'))
+    }
+  }
+  const handleLogoRemove = () => { saveLogo(logoUserKey, null); setLogo(null); setLogoError(null) }
   const [saveAsDefault, setSaveAsDefault] = useState(() => {
     try { return !!localStorage.getItem('orbin-company-settings') }
     catch { return false }
@@ -536,7 +455,8 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
         name: p.name, w: p.w, h: p.h, t: p.t
       }))
       if(!pieces.length){setError(t('export_err_no_pieces')); return}
-      setNestingResult(nestPieces(pieces).stats)
+      const shop = shopPlateOf((modules.find(Boolean) || {}).configuration)   // T6c: placa y kerf del taller
+      setNestingResult(nestPieces(pieces, { sheetWidth: shop.width, sheetHeight: shop.height, kerf: shop.kerf }).stats)
     }catch(e){setError(e.message)}
   }
 
@@ -648,9 +568,28 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
   const handleEtiquetas = () => {
     if(genEtiquetas) return
     setGenEtiquetas(true); setError(null)
-    try { generateEtiquetasPDF({ modules, user, lang, t, unit }) }
+    try { generateEtiquetasPDF({ modules, user, lang, t, unit, logo, companyName: companySettings?.name }) }
     catch(e) { console.error("ETIQUETAS ERROR:", e); setError(t('export_err_labels').replace('{msg}', e.message)) }
     finally { setGenEtiquetas(false) }
+  }
+
+  // Ronda 2B · T2 (A7): BOM de herrajes (misma fuente que el cobro).
+  const bomMeta = () => ({ lang, t, company: companySettings?.name || user?.company_name || user?.name || 'Orbin AI', project: modules[0]?.name || '' })
+  const handleBomCsv = () => {
+    try {
+      if (!bomRows(modules, { lang, t }).rows.length) { setError(t('bom_empty')); return }
+      const blob = new Blob([bomCsv(modules, { lang, t })], { type: 'text/csv;charset=utf-8;' })
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `herrajes-bom-orbin-${Date.now()}.csv`; a.click()
+      setSuccess('bomcsv'); setTimeout(() => setSuccess(null), 2500)
+    } catch (e) { setError(e.message) }
+  }
+  const handleBomPdf = async () => {
+    try {
+      if (!bomRows(modules, { lang, t }).rows.length) { setError(t('bom_empty')); return }
+      const doc = await bomPdfDoc(modules, bomMeta())
+      const a = document.createElement('a'); a.href = URL.createObjectURL(doc.output('blob')); a.download = `herrajes-bom-orbin-${Date.now()}.pdf`; a.click()
+      setSuccess('bompdf'); setTimeout(() => setSuccess(null), 2500)
+    } catch (e) { setError(e.message) }
   }
 
   const handleCSVCutlist = () => {
@@ -809,6 +748,19 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                 placeholder={'MDF 18 mm'}
               />
             </div>
+            <div className="space-y-1.5">
+              <label className="text-[9px] uppercase font-bold text-muted tracking-wider block">{t('logo_label')}</label>
+              <div className="flex items-center gap-3">
+                {logo && <img src={logo.dataUrl} alt={t('logo_label')} className="h-10 w-10 object-contain bg-white rounded border border-zinc-700" />}
+                <label className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-lg border border-primary/30 text-primary bg-primary/10 cursor-pointer hover:bg-primary/20 transition-all">
+                  {t('logo_upload')}
+                  <input type="file" accept="image/png,image/jpeg" onChange={handleLogoFile} className="hidden" />
+                </label>
+                {logo && <button type="button" onClick={handleLogoRemove} className="text-[10px] uppercase tracking-wider text-muted hover:text-white">{t('logo_remove')}</button>}
+              </div>
+              <p className="text-[10px] text-white/60">{t('logo_hint')}</p>
+              {logoError && <p className="text-[10px] text-red-400">{logoError}</p>}
+            </div>
             <label className="flex items-center gap-2 cursor-pointer pt-1">
               <input
                 type="checkbox"
@@ -892,11 +844,30 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                   <span className="font-semibold text-sm text-white group-hover:text-emerald-300 transition-colors">{csvLabel}</span>
                   {success==='csv' ? <Check size={14} className="text-green-400"/> : <span className="text-[9px] font-bold text-emerald-400/80 uppercase tracking-widest bg-emerald-500/10 px-1.5 py-0.5 rounded">.CSV</span>}
                 </div>
-                <p className="text-[11px] text-white/50 mt-1">{isES?'Con descuentos de tapacanto y medidas netas de fabricación':isPT?'Com descontos de borda e medidas líquidas de fabricação':'Net dimensions with edgebanding deductions'}</p>
+                <p className="text-[11px] text-white/50 mt-1">{t('exp_csv_desc')}</p>
               </div>
             </div>
           </button>
         ) : <LockedBtn label={csvLabel} tier="Pro" />}
+      </div>
+
+      {/* ── 2b. BOM DE HERRAJES (CSV + PDF) — Industrial (misma regla que etiquetas) ──────── */}
+      <div>
+        {canExportBOM ? (
+          <div className="relative overflow-hidden w-full p-3.5 rounded-xl border border-amber-500/30 bg-gradient-to-br from-amber-950/30 via-surface-3 to-surface-2">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400"><Wrench size={20} className="stroke-[2px]"/></div>
+              <div className="flex-1 min-w-0">
+                <span className="font-semibold text-sm text-white">{t('bom_export_label')}</span>
+                <p className="text-[11px] text-white/50 mt-1">{t('bom_export_desc')}</p>
+                <div className="flex gap-2 mt-2">
+                  <button onClick={handleBomCsv} className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-lg border border-emerald-500/30 text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all">{success==='bomcsv' ? '✓ ' : ''}{t('bom_btn_csv')}</button>
+                  <button onClick={handleBomPdf} className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-lg border border-primary/30 text-primary bg-primary/10 hover:bg-primary/20 transition-all">{success==='bompdf' ? '✓ ' : ''}{t('bom_btn_pdf')}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : <LockedBtn label={t('bom_export_label')} tier="Enterprise" reason={t('plan_pro_export_locked_ent')} />}
       </div>
 
       <div className="h-px bg-white/5" />
@@ -915,9 +886,9 @@ export default function ExportPanel({ modules = [], captureWireframe = null, cap
                   <span className="font-black text-sm text-white group-hover:text-blue-300 transition-colors">{etqLabel}</span>
                   <span className="text-[9px] font-bold text-blue-400/80 uppercase tracking-widest bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 rounded shrink-0 flex items-center gap-0.5"><Crown size={7}/>Ent</span>
                 </div>
-                <p className="text-[11px] text-white/50 mt-1">{isES?'PDF para impresora térmica 60×40mm — 1 etiqueta por pieza con QR':isPT?'PDF para impressora térmica 60×40mm — 1 etiqueta por peça com QR':'PDF for 60×40mm thermal printer — 1 label per piece with QR'}</p>
+                <p className="text-[11px] text-white/50 mt-1">{t('exp_labels_desc')}</p>
                 <div className="flex gap-2 mt-1.5">
-                  {['60×40mm','White-Label','QR Ready'].map(tag=>(
+                  {['60×40mm','White-Label'].map(tag=>(
                     <span key={tag} className="text-[8px] font-bold text-blue-400/60 uppercase tracking-widest bg-blue-500/6 border border-blue-500/15 px-1.5 py-0.5 rounded">{tag}</span>
                   ))}
                 </div>

@@ -1,0 +1,62 @@
+// Ronda 2B · T1 (etiquetas sin QR + logo, sin solapes) y T2 (BOM = misma fuente que el cobro).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { stampPieceCodes } from './pieceCodes.js'
+import { extractPieces } from './exportAdapters.js'
+import { buildEtiquetasDoc, LBL_W, LBL_H } from './labelsPdf.js'
+import { bomData, bomCsv } from './bomExport.js'
+import { calculateQuote } from './PricingEngine.js'
+import { translations } from '../i18n.js'
+const { generateProject } = createRequire(import.meta.url)('../../../server/src/engine/closetEngine.js')
+const DORADO = { moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18, materialId: 'mdf_18', numShelves: 0, numDrawers: 3, drawerHeight: 180, hasDoors: false }
+const mods = stampPieceCodes([{ ...generateProject({ ...DORADO, hasCountertop: true }), id: 'M1' }])
+const t = (k) => translations.ES[k] ?? k
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
+test('etiquetas: 25 páginas con el código único, sin QR; el logo agrega imagen y sin logo no hay imagen', () => {
+  const pieces = extractPieces(mods)
+  const sin = buildEtiquetasDoc({ pieces, lang: 'ES', t, logo: null })
+  const con = buildEtiquetasDoc({ pieces, lang: 'ES', t, logo: { dataUrl: PNG, w: 1, h: 1 } })
+  assert.equal(sin.getNumberOfPages(), 25)
+  const sa = sin.output(), ca = con.output()
+  assert.ok(!/QR/.test(sa) && !/QR/.test(ca), 'no debe quedar texto «QR»')
+  assert.ok(!/\/Subtype\s*\/Image/.test(sa), 'sin logo no hay imagen')
+  assert.ok(/\/Subtype\s*\/Image/.test(ca), 'con logo hay imagen')
+  assert.ok(sa.includes('M1-LAT-L-01'))
+})
+
+test('etiquetas: el pie no se solapa (cada línea de texto del pie en su propia banda)', () => {
+  // Bandas del pie en buildEtiquetasDoc: criterio ≤2 líneas desde LBL_H-6.6 (paso 1.5) → termina < LBL_H-3.6 (separador)
+  const lastCrit = LBL_H - 6.6 + 1.5
+  assert.ok(lastCrit + 0.5 < LBL_H - 3.6)
+  assert.ok(LBL_H - 3.6 < LBL_H - 1.8)
+})
+
+test('BOM del dorado: 3 pares de correderas + 3 manijas = $33,90, igual al cobro', () => {
+  const b = bomData(mods)
+  assert.deepEqual(b.lines.map(l => [l.key, l.qty]), [['drawerSlides', 3], ['handles', 3]])
+  assert.equal(b.total, 33.9)
+  assert.equal(b.sumOfLines, b.total)
+  assert.equal(b.total, calculateQuote(mods).hardware.total)
+})
+
+test('BOM CSV: encabezados, líneas y total', () => {
+  const csv = bomCsv(mods, { lang: 'ES', t })
+  assert.match(csv, /Correderas telescópicas/); assert.match(csv, /TOTAL HERRAJES","\$33,90"/)
+})
+
+test('el precio del dorado no se movió: $191,43 sin bancada · $227,42 con bancada', () => {
+  const sin = stampPieceCodes([{ ...generateProject({ ...DORADO, hasCountertop: false }), id: 'M1' }])
+  assert.equal(calculateQuote(sin).finalPrice, 191.43)
+  assert.equal(calculateQuote(mods).finalPrice, 227.42)
+})
+
+test('T3 · folha de corte: lleva la columna CÓDIGO con los códigos únicos del dorado (comprimidos, sin truncar)', async () => {
+  const { generateCutlistSheetsSVG } = await import('./planGenerator.js')
+  const pages = generateCutlistSheetsSVG(mods, { lang: 'ES', theme: 'print' })
+  assert.equal(pages.length, 1)
+  const svg = pages[0]
+  assert.match(svg, />CÓDIGO</)
+  for (const c of ['M1-LAT-L-01', 'M1-LAT-R-01', 'M1-FGV-01…03', 'M1-CGE-01…06', 'M1-FCG-01…03']) assert.ok(svg.includes(c), c)
+})

@@ -106,7 +106,8 @@ function exportPDF(cutList, t, lang, unit) {
 const makePieceKey = (moduleId, type, name) =>
   moduleId ? `${moduleId}::${type}::${name.replace(/\s+/g, '_')}` : null
 
-export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece, onDeletePiece, moduleId }) {
+export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece, onDeletePiece, moduleId, plate = null }) {
+  const plateLong = (plate && plate.width) || PLATE_LONG_MM, plateShort = (plate && plate.height) || PLATE_SHORT_MM   // T6c: placa del taller
   const { t, unit, lang } = usePreferences()
   const [filter, setFilter] = useState('')
   const [sortKey, setSortKey] = useState('type')
@@ -242,7 +243,7 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
               const w = grossOf(p).w ?? p.width
               const h = grossOf(p).h ?? p.height
               const net = netOf(p)
-              const plateIssue = plateOverflow(w, h)
+              const plateIssue = plateOverflow(w, h, plate)
               const exceedsMdfPlate = plateIssue !== null
               return (
               <tr
@@ -255,20 +256,20 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
                     ? 'bg-primary/15 border-l-2 border-primary shadow-[inset_0_0_8px_rgba(245,166,35,0.08)]'
                     : 'hover:bg-surface-2 border-l-2 border-transparent'
                 }`}
-                title={exceedsMdfPlate ? plateOverflowTitle(plateIssue) : t('cl_row_title')}
+                title={exceedsMdfPlate ? plateOverflowTitle(plateIssue, plate) : t('cl_row_title')}
               >
-                <td className={`px-3 py-2.5 font-mono text-xs ${selected ? 'text-primary font-bold' : 'text-muted'}`}>{p.id}</td>
+                <td className={`px-3 py-2.5 font-mono text-xs ${selected ? 'text-primary font-bold' : 'text-muted'}`}>{p.code ?? p.id}</td>
                 <td className={`px-3 py-2.5 font-medium ${selected ? 'text-primary' : 'text-white'}`}>
                   {localizePieceName(p.name, lang)}
                   {exceedsMdfPlate && (
                     <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
-                      {plateOverflowLabel(plateIssue)}
+                      {plateOverflowLabel(plateIssue, plate)}
                     </span>
                   )}
                 </td>
                 <td className={`px-3 py-2.5 text-xs font-mono ${TYPE_COLOR[p.type] || 'text-muted'}`}>{typeLabel(p.type)}</td>
-                <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (w > PLATE_LONG_MM || (plateIssue === 'SHORT' && w > PLATE_SHORT_MM)) ? 'text-amber-400 font-black' : ''}`}>{f(w)}</td>
-                <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (h > PLATE_LONG_MM || (plateIssue === 'SHORT' && h > PLATE_SHORT_MM)) ? 'text-amber-400 font-black' : ''}`}>{f(h)}</td>
+                <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (w > plateLong || (plateIssue === 'SHORT' && w > plateShort)) ? 'text-amber-400 font-black' : ''}`}>{f(w)}</td>
+                <td className={`px-3 py-2.5 font-mono text-right ${exceedsMdfPlate && (h > plateLong || (plateIssue === 'SHORT' && h > plateShort)) ? 'text-amber-400 font-black' : ''}`}>{f(h)}</td>
                 <td className="px-3 py-2.5 font-mono text-right text-muted text-xs" title={t('cl_net_header')}>{f(net.w)} × {f(net.h)}</td>
 
                 <td className="px-3 py-2.5 font-mono text-right text-muted">{p.thickness == null ? '—' : thickValue(p.thickness, unit, lang)}</td>

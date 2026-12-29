@@ -1,0 +1,55 @@
+== DXF  dorado.dxf
+OK    $INSUNITS = 4 (4 = milímetros)
+OK    (a) 3D armado: 25 BLOCKS nombrados por código único
+OK    (a) un INSERT por bloque, sin repetir ni faltar
+OK    (a) cada pieza 3D en su capa 3D-{código}
+   espesores 3D reales (menor dimensión): [6.0, 18.0]
+OK    (a) espesores reales 18 y 6 mm
+   centros de pieza: x 9 … 791 | z(alto) 50 … 685
+OK    (b) despiece plano: 25 capas con nombre = código
+OK    (b) las 25 piezas del dorado están en el plano plano (25)
+OK    (b) cada pieza lleva rótulo: código · medidas · canto
+   rótulo M1-CGE-01 → ['M1-CGE-01', '702 x 192 x 18 mm', 'CANTO F 0.5mm']
+   rótulo M1-CGE-02 → ['M1-CGE-02', '702 x 192 x 18 mm', 'CANTO F 0.5mm']
+   rótulo M1-CGE-03 → ['M1-CGE-03', '702 x 192 x 18 mm', 'CANTO F 0.5mm']
+OK    (b) ninguna pieza se superpone con otra (0 cruces)
+OK    (b) tamaño real BRUTO = nominal del cutList en las 25 piezas []
+   tabla (código · ancho × alto bruto):
+      M1-CGE-01    (702.0, 192.0)
+      M1-CGE-02    (702.0, 192.0)
+      M1-CGE-03    (702.0, 192.0)
+      M1-CGE-04    (702.0, 192.0)
+      M1-CGE-05    (702.0, 192.0)
+      M1-CGE-06    (702.0, 192.0)
+      M1-CGL-L-01  (500.0, 192.0)
+      M1-CGL-L-02  (500.0, 192.0)
+      M1-CGL-L-03  (500.0, 192.0)
+      M1-CGL-R-01  (500.0, 192.0)
+      M1-CGL-R-02  (500.0, 192.0)
+      M1-CGL-R-03  (500.0, 192.0)
+      M1-FCG-01    (738.0, 500.0)
+      M1-FCG-02    (738.0, 500.0)
+      M1-FCG-03    (738.0, 500.0)
+      M1-FGV-01    (760.0, 193.0)
+      M1-FGV-02    (760.0, 193.0)
+      M1-FGV-03    (760.0, 193.0)
+      M1-FND-01    (764.0, 532.0)
+      M1-LAT-L-01  (580.0, 720.0)
+      M1-LAT-R-01  (580.0, 720.0)
+      M1-PIS-01    (764.0, 580.0)
+      M1-TRB-01    (764.0, 70.0)
+      M1-ZOC-01    (764.0, 100.0)
+      M1-ZOC-02    (764.0, 100.0)
+
+== DAE  dorado.dae
+OK    unidad = {'name': 'millimeter', 'meter': '0.001'}
+OK    (a) 25 componentes (definiciones) nombrados por código
+   grupos de primer nivel: ['MODELO 3D', 'DESPIECE PLANO']
+OK    (a) modelo 3D: una instancia por componente, nombrada por su código
+OK    (b) despiece plano: 25 piezas (las 25 del dorado)
+   materiales reales: ['MDF 18 mm', 'MDF 6 mm']
+OK    materiales con el nombre real del diseño (MDF 18 mm)
+OK    (b) despiece plano DAE a tamaño real BRUTO y ESPESOR real en las 25 piezas []
+OK    (b) DAE: ninguna pieza se superpone (0 cruces)
+
+RESULTADO: TODO OK

@@ -725,6 +725,27 @@ function generateFurniture(params) {
     err.statusCode = 400; throw err
   }
 
+  // ★ Ronda 2B · T4 (D4) — MONTAJE DEL FONDO elegido en el formulario (cfg.backMount). Ausente o 'auto' = comportamiento
+  //   de siempre (lo decide el tipo de módulo / backStyle). Forzado:
+  //     'sobrepuesto'    → backStyle 'nailed'  (clavado sobre los cantos traseros; lleva canto si no hay tamponado)
+  //     'ranurado'       → backStyle 'grooved' (ranura en los laterales; sin canto)
+  //     'tamponamiento'  → sobrepuesto + tamponado en ambos laterales (el tamponado cierra el canto → sin canto)
+  //   El canto del fondo en el despiece y en todos los documentos sale de la pieza (backPanelEdgeBanding), así que responde solo.
+  const BACK_MOUNT_STYLE = { sobrepuesto: 'nailed', ranurado: 'grooved', tamponamiento: 'nailed' }
+  if (cfg.backMount && BACK_MOUNT_STYLE[cfg.backMount]) {
+    const requestedStyle = cfg.backStyle
+    cfg.backStyle = BACK_MOUNT_STYLE[cfg.backMount]
+    if (cfg.backMount === 'tamponamiento' && (!cfg.tamponado || cfg.tamponado === 'none')) {
+      cfg.tamponado = 'both'
+      specAdjustments.push({
+        code: 'BACK_MOUNT_TAMPONADO_ADDED', severity: 'info', field: 'tamponado',
+        requested: 'none', applied: 'both',
+        message: 'Fondo «con tamponamiento»: se agregó tamponado en ambos laterales (cierra el canto del fondo sobrepuesto).',
+      })
+    }
+    void requestedStyle
+  }
+
   // ★ RULES 2026-07-22 — FONDO ESTRUCTURAL EN AÉREOS (decisión explícita):
   //   un colgado transmite TODA la carga a la pared a través del fondo atornillado.
   //   Fondo ranurado de 3–6mm en aéreo = riesgo de arrancamiento. El motor fuerza
@@ -1934,6 +1955,13 @@ function resolveDesignMaterial(config) {
 function generateProject(params) {
   try {
     const cfg = { ...DEFAULTS, ...params }
+    // ★ Ronda 2B corrección — LO DECLARADO (entrada del usuario ya completada con DEFAULTS), congelado ANTES de
+    //   que el motor ajuste nada. `configuration` es lo RESUELTO (numShelves 1→0, drawerHeight 180→145,
+    //   backStyle/tamponado derivados…): sirve para mostrar, NO para reenviar. Editar/regenerar parte de
+    //   `declaredSpec`, así el estado derivado nunca se persiste como si fuera entrada.
+    const declaredSpec = JSON.parse(JSON.stringify(
+      cfg.moduleType === 'base_regrueso' ? ((params && typeof params === 'object') ? params : {}) : cfg
+    ))
     // ★ ADITIVO F2 2026-10-29 — `moduleType:'panel'` NO es una carcasa: se genera una
     //   única pieza plana. El resto del pipeline (cinta, cutList, nesting, BOM) es el
     //   mismo, así que el panel entra en la lista de corte y en la cotización sin
@@ -2064,6 +2092,7 @@ function generateProject(params) {
         internal: internalDimensions
       },
       configuration: { ...config, ...resolveDesignMaterial(config) },
+      declaredSpec,
       pieces: pieces,
       cutList: cutList,
       nesting: nesting,

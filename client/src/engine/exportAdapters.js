@@ -6,8 +6,11 @@
  */
 import { generateFactoryCutlist } from './CutlistGenerator.js'
 import { AEREO_MOUNT } from './domainConstants.js'
-import { MATERIAL } from './constants.js'
+import { MATERIAL, shopPlateOf } from './constants.js'
 import { materialInfo } from './shopDocs.js'
+import { stampPieceCodes } from './pieceCodes.js'
+import { buildDxf } from './cadDxf.js'
+import { buildDae } from './cadDae.js'
 
 // ★ AUDIT-FIX 2026-12-21: antes 2440×1830 (hoja imperial 8×4 pies, no es la placa BR).
 const SHEET_WIDTH=MATERIAL.PLATE_WIDTH, SHEET_HEIGHT=MATERIAL.PLATE_HEIGHT, SAW_KERF=MATERIAL.SAW_KERF, EDGE_MARGIN=MATERIAL.NESTING_MARGIN
@@ -33,14 +36,15 @@ function pieceToBox(p){
   const w=p.width,h=p.height,th=p.thickness,t=p.type
   const nm=(p.name||'').toLowerCase()
   const isDrawerSide=t==='drawer_box'&&nm.includes('lateral')
-  let dx,dy,dz
-  if(p.orientation==='x'){dx=th;dy=h;dz=w}
-  else if(p.orientation==='y'){dx=w;dy=th;dz=h}
-  else if(p.orientation==='z'){dx=w;dy=h;dz=th}
-  else if(VERTICAL.has(t)&&(t!=='drawer_box'||isDrawerSide)){dx=th;dy=h;dz=w}
-  else if(HORIZONTAL.has(t)){dx=w;dy=th;dz=h}
-  else{dx=w;dy=h;dz=th}
-  return {name:p.name,type:t,cx:p.x,cy:p.y,cz:p.z,dx,dy,dz,thickness:th,orientation:p.orientation}
+  let dx,dy,dz,axes
+  // `axes` = qué eje LOCAL (0=x,1=y,2=z) lleva el ancho, el alto y el espesor de la pieza: lo usa el despiece plano (DXF/DAE).
+  if(p.orientation==='x'){dx=th;dy=h;dz=w;axes={w:2,h:1,t:0}}
+  else if(p.orientation==='y'){dx=w;dy=th;dz=h;axes={w:0,h:2,t:1}}
+  else if(p.orientation==='z'){dx=w;dy=h;dz=th;axes={w:0,h:1,t:2}}
+  else if(VERTICAL.has(t)&&(t!=='drawer_box'||isDrawerSide)){dx=th;dy=h;dz=w;axes={w:2,h:1,t:0}}
+  else if(HORIZONTAL.has(t)){dx=w;dy=th;dz=h;axes={w:0,h:2,t:1}}
+  else{dx=w;dy=h;dz=th;axes={w:0,h:1,t:2}}
+  return {name:p.name,type:t,id:p.id,code:p.code,cx:p.x,cy:p.y,cz:p.z,dx,dy,dz,thickness:th,orientation:p.orientation,axes}
 }
 // Cajas-mundo de un módulo: usa pieces[] si existen; si no, deriva de configuration
 export function moduleBoxes(mod, fallbackPieces){
@@ -50,8 +54,8 @@ export function moduleBoxes(mod, fallbackPieces){
   //   Sin `instances` (diseños previos) se conserva una caja en el centro del grupo.
   if(pieces) return pieces.filter(p=>typeof p.x==='number').flatMap(p=>
     (Array.isArray(p.instances)&&p.instances.length)
-      ? p.instances.map((inst,k)=>({...pieceToBox({...p,...inst}),instance:k+1}))
-      : [pieceToBox(p)])
+      ? p.instances.map((inst,k)=>({...pieceToBox({...p,...inst}),instance:k+1,code:(Array.isArray(p.codes)&&p.codes[k])||undefined}))
+      : [{...pieceToBox(p),code:(Array.isArray(p.codes)&&p.codes[0])||p.code}])
   // fallback: piezas planas sin posición → colócalas como cortes (sin geometría de ensamble)
   return (fallbackPieces||[]).map((p,i)=>({name:p.name,type:p.type,cx:(p.w||p.width||100)/2,cy:(p.h||p.height||100)/2,cz:(p.t||p.thickness||18)/2,dx:p.w||p.width||100,dy:p.h||p.height||100,dz:p.t||p.thickness||18,thickness:p.t||18}))
 }
@@ -174,6 +178,9 @@ export function extractPieces(modules){
         pieces.push({
           moduleId:modId,
           pieceId:qty>1?`${p.id}-${k+1}`:p.id,
+          // ★ Ronda 2B · T3: el CÓDIGO ÚNICO (M{n}-TIPO[-L|R]-NN); lo pone stampPieceCodes (sin sellar: el id del motor).
+          code:(Array.isArray(p.codes)&&p.codes[k])||(qty===1&&p.code)||(qty>1?`${p.id}-${k+1}`:p.id),
+          moduleCode:mod.moduleCode,
           name:qty>1?`${baseName} (${k+1}/${qty})`:baseName,
           w:p.width||100,
           h:p.height||100,
@@ -287,31 +294,10 @@ class OBJAdapter extends ExportAdapter{
     return{blob:new Blob([obj],{type:this.mimeType}),filename:`orbin-3d-${Date.now()}.obj`,metadata:{format:'OBJ',modules:modules.length}}
   }
 }
-// ── COLLADA .dae (nodo por módulo = grupo en SketchUp) ──
+// ── COLLADA .dae: componentes por código, modelo 3D + despiece plano (cadDae.js) ──
 class DAEAdapter extends ExportAdapter{
   constructor(){super('SketchUp (COLLADA)','.dae','model/vnd.collada+xml')}
-  async export(modules,options={}){
-    const meta=exportMeta(modules,options)
-    const geos=[],nodes=[]
-    const origins=moduleOrigins(modules,(mod,i)=>moduleBoxes(mod,this.extractPieces([mod])))
-    modules.forEach((mod,i)=>{const modId=safeId(mod.id,i);const children=[];let pn=0
-      for(const b of origins[i].boxes){pn++
-        const pid=`${modId}_p${pn}_${safeId(b.name,0).slice(0,24)}`
-        const verts=[];boxVerts(b).forEach(v=>verts.push(v[0],v[1],v[2]))
-        const faces=[];for(const f of QUADS){faces.push(f[0],f[1],f[2],f[0],f[2],f[3])}
-        geos.push(`<geometry id="geo_${pid}" name="${pid}"><mesh><source id="pos_${pid}"><float_array id="posA_${pid}" count="${verts.length}">${verts.join(' ')}</float_array><technique_common><accessor source="#posA_${pid}" count="${verts.length/3}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source><vertices id="vtx_${pid}"><input semantic="POSITION" source="#pos_${pid}"/></vertices><triangles count="${faces.length/3}"><input semantic="VERTEX" source="#vtx_${pid}" offset="0"/><p>${faces.join(' ')}</p></triangles></mesh></geometry>`)
-        children.push(`<node id="${pid}" name="${(b.name||pid).replace(/[<>&\"]/g,'_')}"><instance_geometry url="#geo_${pid}"/></node>`)}
-      // <translate> a nivel de nodo: mismo criterio que glTF — el módulo se coloca
-      // en el ensamble, las piezas conservan sus coordenadas locales.
-      const o=origins[i]
-      nodes.push(`<node id="${modId}" name="${modId}"><translate sid="location">${o.x} ${o.y} ${o.z}</translate>${children.join('')}</node>`)})
-    // ★ 2026-07-26: <contributor>/<created> añadidos — SketchUp los muestra en
-    //   Model Info y sin ellos el archivo llega al cliente sin procedencia.
-    const esc=(s)=>String(s||'').replace(/[<>&"]/g,'_')
-    const assetXml=`<asset><contributor><author>${esc(meta.client)}</author><authoring_tool>${esc(meta.generator)}</authoring_tool><comments>${esc(meta.project)} · ${esc(meta.company)}</comments></contributor><created>${meta.date}</created><modified>${meta.date}</modified><up_axis>Y_UP</up_axis><unit name="millimeter" meter="0.001"/></asset>`
-    const dae=`<?xml version="1.0" encoding="utf-8"?>\n<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">${assetXml}<library_geometries>${geos.join('')}</library_geometries><library_visual_scenes><visual_scene id="Scene" name="${esc(meta.project)||'Orbin'}">${nodes.join('')}</visual_scene></library_visual_scenes><scene><instance_visual_scene url="#Scene"/></scene></COLLADA>`
-    return{blob:new Blob([dae],{type:this.mimeType}),filename:`orbin-sketchup-${Date.now()}.dae`,metadata:{format:'COLLADA 1.4.1',modules:modules.length,pieces:geos.length,...meta}}
-  }
+  async export(modules,options={}){return buildDae(modules,options,{moduleBoxes,moduleOrigins,extractPieces:(m)=>this.extractPieces(m),exportMeta,abbrOf,safeId})}
 }
 // ── GLTF real (geometría) ──
 class GLTFAdapter extends ExportAdapter{
@@ -373,84 +359,22 @@ class GLTFAdapter extends ExportAdapter{
     return{blob:new Blob([JSON.stringify(gltf)],{type:this.mimeType}),filename:`orbin-3d-${Date.now()}.gltf`,metadata:{format:'glTF 2.0',vertices:pos.length/3,meshes:meshes.length,modules:modules.length,...meta}}
   }
 }
-// ── DXF: HEADER + TABLES (1 LAYER por módulo), alzado frontal por módulo en su capa ──
+// ── DXF: modelo 3D armado (bloques por código) + despiece plano (capa por código) (cadDxf.js) ──
 class DXFAdapter extends ExportAdapter{
   constructor(){super('DXF (AutoCAD)','.dxf','application/dxf')}
-  async export(modules,options={}){
-    // Cada PIEZA visible en su propia capa: M{n}-{TIPO}-{k}. El prefijo de módulo
-    // (M1*) y de tipo (M1-LAT*) agrupan como subcapas en el Layer Manager de AutoCAD,
-    // permitiendo aislar/congelar/editar cualquier pieza por separado. Color por tipo.
-    //
-    // ★ 2026-07-26 (auditoría CAD) — CONTRATO DE 3 CAPAS LÓGICAS:
-    //   1. GEOMETRÍA  → M{n}-{TIPO}-{k}   (una capa por pieza, color por tipo)
-    //   2. COTAS      → M{n}-COTAS        (SOLO líneas y textos de dimensión)
-    //   3. CAJETÍN    → ORBIN-TITULO      (rótulo/identificación, capa única)
-    //   Antes el rótulo del módulo se escribía DENTRO de la capa de cotas: al
-    //   congelar cotas para acotar a mano desaparecía también la identificación
-    //   de la pieza. Ahora las tres familias se aíslan por separado.
-    const counters={}, pieceLayers=[], modLayers=[]
-    const meta=exportMeta(modules,options)
-    let entities='', xOff=0
-    const ext={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
-    const track=(x,y)=>{if(x<ext.minX)ext.minX=x;if(x>ext.maxX)ext.maxX=x;if(y<ext.minY)ext.minY=y;if(y>ext.maxY)ext.maxY=y}
-    modules.forEach((mod,i)=>{const cfg=mod.configuration||{}
-      const cotasLayer=`M${i+1}-COTAS`; modLayers.push({name:cotasLayer,aci:8})
-      const boxes=moduleBoxes(mod,this.extractPieces([mod])).filter(b=>!HIDDEN_ELEV.has(b.type))
-      // ★ GUARDA DE SOLAPE: el avance en X se calculaba con cfg.width (dato de UI),
-      //   pero la geometría viene de pieces[] (dato del motor). Si divergen — tampos,
-      //   tamponados o laterales que sobresalen — los módulos se pisaban en el DXF.
-      //   Ahora el ancho ocupado se mide sobre la geometría REALMENTE dibujada.
-      let mMinX=Infinity,mMaxX=-Infinity,mMinY=Infinity,mMaxY=-Infinity
-      for(const b of boxes){mMinX=Math.min(mMinX,b.cx-b.dx/2);mMaxX=Math.max(mMaxX,b.cx+b.dx/2);mMinY=Math.min(mMinY,b.cy-b.dy/2);mMaxY=Math.max(mMaxY,b.cy+b.dy/2)}
-      if(!isFinite(mMinX)){mMinX=0;mMaxX=cfg.width||600;mMinY=0;mMaxY=cfg.height||720}
-      const ox=xOff-mMinX   // normaliza el módulo al origen de su franja
-      // ── 1. GEOMETRÍA ──
-      for(const b of boxes){
-        const ln=pieceLayer(i,b,counters); pieceLayers.push({name:ln,aci:aciOf(b.type)})
-        const x0=ox+b.cx-b.dx/2,x1=ox+b.cx+b.dx/2,y0=b.cy-b.dy/2,y1=b.cy+b.dy/2
-        entities+=L(ln,x0,y0,x1,y0)+L(ln,x1,y0,x1,y1)+L(ln,x1,y1,x0,y1)+L(ln,x0,y1,x0,y0)
-        track(x0,y0);track(x1,y1)}
-      // ── 2. COTAS (líneas de cota reales, no solo etiqueta de texto) ──
-      const gx0=ox+mMinX,gx1=ox+mMaxX,W=mMaxX-mMinX,H=mMaxY-mMinY
-      const dy=mMinY-90, tick=25
-      entities+=L(cotasLayer,gx0,dy,gx1,dy)+L(cotasLayer,gx0,dy-tick,gx0,dy+tick)+L(cotasLayer,gx1,dy-tick,gx1,dy+tick)
-      entities+=TXT(cotasLayer,(gx0+gx1)/2-40,dy+12,dimMM(W),40)
-      const dxv=gx0-90
-      entities+=L(cotasLayer,dxv,mMinY,dxv,mMaxY)+L(cotasLayer,dxv-tick,mMinY,dxv+tick,mMinY)+L(cotasLayer,dxv-tick,mMaxY,dxv+tick,mMaxY)
-      entities+=TXT(cotasLayer,dxv-70,(mMinY+mMaxY)/2,dimMM(H),40)
-      track(dxv-70,dy-tick)
-      // ── 3. CAJETÍN / rótulo ──
-      entities+=TXT(TITLE_LAYER,gx0,mMaxY+60,`${safeId(mod.id,i)}  ${dimMM(W)}x${dimMM(H)}x${cfg.depth||''} mm`,50)
-      track(gx1,mMaxY+110)
-      xOff+=W+300})
-    if(!isFinite(ext.minX)){ext.minX=0;ext.minY=0;ext.maxX=0;ext.maxY=0}
-    // Bloque de cajetín del proyecto (procedencia) — capa propia, esquina inferior izq.
-    entities+=TXT(TITLE_LAYER,ext.minX,ext.minY-260,`${meta.project} · ${meta.company||meta.generator} · ${meta.date.slice(0,10)} · ${meta.units}`,45)
-    ext.minY-=300
-    const allLayers=[...modLayers,{name:TITLE_LAYER,aci:7},...pieceLayers]
-    // ★ $EXTMIN/$EXTMAX: sin ellos AutoCAD/LibreCAD abren el archivo con ZOOM
-    //   EXTENTS indefinido y el operario ve una hoja vacía hasta que hace zoom a mano.
-    let dxf='0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n4\n'
-    dxf+=`9\n$EXTMIN\n10\n${ext.minX}\n20\n${ext.minY}\n30\n0\n9\n$EXTMAX\n10\n${ext.maxX}\n20\n${ext.maxY}\n30\n0\n`
-    dxf+='9\n$LTSCALE\n40\n1\n9\n$DIMSCALE\n40\n1\n0\nENDSEC\n'
-    dxf+='0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n'+(allLayers.length+1)+'\n0\nLAYER\n2\n0\n70\n0\n62\n7\n6\nCONTINUOUS\n'
-    allLayers.forEach(l=>dxf+=`0\nLAYER\n2\n${l.name}\n70\n0\n62\n${l.aci}\n6\nCONTINUOUS\n`)
-    dxf+='0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n'+entities+'0\nENDSEC\n0\nEOF\n'
-    return{blob:new Blob([dxf],{type:this.mimeType}),filename:`orbin-cad-${Date.now()}.dxf`,metadata:{format:'DXF R12',layers:allLayers.length,pieces:pieceLayers.length,titleLayer:TITLE_LAYER,dimLayers:modLayers.length,...meta}}
-  }
+  async export(modules,options={}){return buildDxf(modules,options,{moduleBoxes,moduleOrigins,extractPieces:(m)=>this.extractPieces(m),exportMeta,abbrOf,aciOf,safeId,dimMM})}
 }
-const TITLE_LAYER='ORBIN-TITULO'   // capa única de cajetín/rótulo (ver contrato de 3 capas)
-const L=(l,x1,y1,x2,y2)=>`0\nLINE\n8\n${l}\n10\n${x1}\n20\n${y1}\n30\n0\n11\n${x2}\n21\n${y2}\n31\n0\n`
-const TXT=(l,x,y,t,h)=>`0\nTEXT\n8\n${l}\n10\n${x}\n20\n${y}\n30\n0\n40\n${h}\n1\n${t}\n`
 
 // ── CNC (preservado) ──
 class CNCAdapter extends ExportAdapter{
   constructor(){super('CNC','.cnc','text/plain')}
   async export(modules,options={}){
     const pieces=this.extractPieces(modules);const feed=options.feedRate||6000,safeZ=options.safeZ||5,cut=options.cutDepth||-20
+    // ★ T6c: placa y kerf del TALLER (exportDesign los resuelve de la configuración del diseño); sin ellos, la SSOT.
+    const SHEET_WIDTH_=options.sheetWidth||SHEET_WIDTH,SHEET_HEIGHT_=options.sheetHeight||SHEET_HEIGHT,KERF_=options.kerf??SAW_KERF
     const meta=exportMeta(modules,options)
-    let g=`; Orbin CNC\n; project: ${meta.project}\n; company: ${meta.company||meta.generator}\n; date: ${meta.date}\n; units: mm (G21) · sheet: ${SHEET_WIDTH}x${SHEET_HEIGHT} · kerf: ${SAW_KERF}\nG21\nG90\n`;let x=EDGE_MARGIN,y=EDGE_MARGIN,rowH=0,sheet=1
-    pieces.forEach((p,i)=>{const w=p.w+SAW_KERF,h=p.h+SAW_KERF;if(x+w>SHEET_WIDTH-EDGE_MARGIN){x=EDGE_MARGIN;y+=rowH+SAW_KERF;rowH=0}if(y+h>SHEET_HEIGHT-EDGE_MARGIN){sheet++;x=EDGE_MARGIN;y=EDGE_MARGIN;rowH=0;g+=`\n; SHEET ${sheet}\n`}
+    let g=`; Orbin CNC\n; project: ${meta.project}\n; company: ${meta.company||meta.generator}\n; date: ${meta.date}\n; units: mm (G21) · sheet: ${SHEET_WIDTH_}x${SHEET_HEIGHT_} · kerf: ${KERF_}\nG21\nG90\n`;let x=EDGE_MARGIN,y=EDGE_MARGIN,rowH=0,sheet=1
+    pieces.forEach((p,i)=>{const w=p.w+KERF_,h=p.h+KERF_;if(x+w>SHEET_WIDTH_-EDGE_MARGIN){x=EDGE_MARGIN;y+=rowH+KERF_;rowH=0}if(y+h>SHEET_HEIGHT_-EDGE_MARGIN){sheet++;x=EDGE_MARGIN;y=EDGE_MARGIN;rowH=0;g+=`\n; SHEET ${sheet}\n`}
       g+=`\n; ${p.name} (${p.w}x${p.h})\nG0 Z${safeZ}\nG0 X${x} Y${y}\nG1 Z${cut} F${feed/2}\nG1 X${x+p.w} Y${y} F${feed}\nG1 X${x+p.w} Y${y+p.h}\nG1 X${x} Y${y+p.h}\nG1 X${x} Y${y}\nG0 Z${safeZ}\n`;x+=w;rowH=Math.max(rowH,h)})
     g+='\nG0 Z10\nM5\nM30\n';return{blob:new Blob([g],{type:this.mimeType}),filename:`orbin-cnc-${Date.now()}.cnc`,metadata:{pieceCount:pieces.length,sheetCount:sheet,format:'G-code'}}
   }
@@ -480,7 +404,8 @@ export async function exportDesign(format,modules,options={}){
   const key=ALIAS[format]||format;const adapter=adapters[key]
   if(!adapter)throw new Error(`Unknown export format: ${format}. Available: ${Object.keys(adapters).concat(Object.keys(ALIAS)).join(', ')}`)
   const v=adapter.validate(modules);if(!v.valid)throw new Error(`Export validation failed: ${v.errors.join('; ')}`)
-  return adapter.export(modules,options)
+  const shop=shopPlateOf(((modules||[]).find(Boolean)||{}).configuration)   // T6c: placa/kerf del taller como valor por defecto
+  return adapter.export(stampPieceCodes(modules),{sheetWidth:shop.width,sheetHeight:shop.height,kerf:shop.kerf,...options})   // T3: un solo código por pieza física en todos los formatos
 }
 export function getExportFormats(){return Object.entries(adapters).map(([id,a])=>({id,name:a.name,extension:a.extension,mimeType:a.mimeType})).concat([{id:'skp',name:'SketchUp',extension:'.dae',mimeType:'model/vnd.collada+xml'}])}
 export function downloadBlob(blob,filename){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url)}

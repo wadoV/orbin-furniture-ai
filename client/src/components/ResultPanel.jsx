@@ -12,6 +12,7 @@ import { localizeAdjustment } from '../engine/adjustmentMessages.js'
 import { localizeApiError } from '../engine/apiErrors.js'
 import { countPieces } from '../lib/pieceCount.js'
 import { plateOverflow, plateOverflowLabel, plateOverflowTitle } from '../engine/plateFit.js'
+import { shopPlateOf } from '../engine/constants.js'
 // ★ 2026-10-10: guard de viabilidad extraído a módulo compartido (SSOT cliente).
 //   Lo usan ResultPanel (este botón) y el botón "Guardar en Galería" del visor 3D.
 import { evaluateViability } from '../engine/viabilityGate.js'
@@ -391,7 +392,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                     const isSelected = selectedPieceIds instanceof Set
                       ? selectedPieceIds.has(pKey)
                       : Array.isArray(selectedPieceIds) && selectedPieceIds.includes(pKey)
-                    const plateIssue = plateOverflow(p.width, p.height)
+                    const plateIssue = plateOverflow(p.width, p.height, shopPlateOf(cfg))
                     const exceedsMdf = plateIssue !== null
                     return (
                     <tr
@@ -404,7 +405,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                           ? 'bg-primary/20 border-primary/40 shadow-[0_0_12px_rgba(245,166,35,0.15)]'
                           : 'bg-surface-3/30 hover:bg-surface-3'
                       }`}
-                      title={exceedsMdf ? plateOverflowTitle(plateIssue) : 'Click para resaltar en 3D'}
+                      title={exceedsMdf ? plateOverflowTitle(plateIssue, shopPlateOf(cfg)) : 'Click para resaltar en 3D'}
                     >
                       <td className="py-3.5 pl-4 rounded-l-2xl">
                         <div className="flex items-center gap-3">
@@ -418,7 +419,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
                           <span className={`text-[11px] font-black tracking-tight uppercase transition-colors ${isSelected ? 'text-primary' : 'text-white group-hover:text-primary'}`}>{localizePieceName(p.name, lang)}</span>
                           {exceedsMdf && (
                             <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
-                              {plateOverflowLabel(plateIssue)}
+                              {plateOverflowLabel(plateIssue, shopPlateOf(cfg))}
                             </span>
                           )}
                         </div>
@@ -461,6 +462,7 @@ export default function ResultPanel({ design, designTotals = null, onSave, loadi
             onSelectPiece={onSelectPieces}
             onDeletePiece={onDeletePiece ? (pieceId) => onDeletePiece(design.id, pieceId) : null}
             moduleId={design.id}
+            plate={shopPlateOf(cfg)}
           />
           {(!cutList?.length && !pieces.length) && (
             <p className="text-muted text-sm text-center py-8">{t('cutlist_from_pieces') || 'Cut list data not available.'}</p>

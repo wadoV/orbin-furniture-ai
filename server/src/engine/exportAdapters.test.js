@@ -77,6 +77,26 @@ function dxfTexts(dxf) {
 
 const round1 = v => Math.round(v * 10) / 10
 
+/** Ronda 2B · T5: caja (dx,dy,dz) del BLOCK `code` (3DFACE) del DXF — ejes DXF: X ancho, Y profundidad, Z altura. */
+function blockBox(dxf, code) {
+  const a = dxf.indexOf(`\n0\nBLOCK\n8\n3D-${code}\n2\n${code}\n`)
+  assert.ok(a >= 0, `no existe el BLOCK ${code}`)
+  const blk = dxf.slice(a, dxf.indexOf('\n0\nENDBLK', a))
+  const nums = [...blk.matchAll(/\n(1[0-3]|2[0-3]|3[0-3])\n(-?[\d.]+)/g)].map(m => [Math.floor(+m[1] / 10), +m[2]])
+  const ax = k => nums.filter(n => n[0] === k).map(n => n[1])
+  const span = v => Math.round((Math.max(...v) - Math.min(...v)) * 10) / 10
+  return { dx: span(ax(1)), dy: span(ax(2)), dz: span(ax(3)) }
+}
+/** INSERT del DXF: {layer, code, x}. */
+function dxfInserts(dxf) {
+  const out = []
+  for (const chunk of dxf.split('\n0\nINSERT\n').slice(1)) {
+    const f = chunk.split('\n')
+    if (f[0] === '8' && f[2] === '2' && f[4] === '10') out.push({ layer: f[1], code: f[3], x: +f[5] })
+  }
+  return out
+}
+
 // ─── 1. pieceToBox: orientation manda sobre el tipo ─────────────────────────
 
 describe('exportAdapters · pieceToBox respeta orientation', () => {
@@ -159,37 +179,44 @@ describe('exportAdapters · base_regrueso (19 piezas de taller)', () => {
     assert.ok(pieces.every(p => ['x', 'y', 'z'].includes(p.orientation)))
   })
 
-  it('DXF: 18 capas de pieza (19 − Fondo oculto en alzado) con abreviaturas nuevas', async () => {
+  it('DXF: 19 BLOCKS (uno por pieza física), nombrados por su código único, con capa 3D- y capa plana', async () => {
     const mod = baseRegrueso()
     const r = await new EA.DXFAdapter().export([mod], {})
-    assert.equal(r.metadata.pieces, 18)
+    assert.equal(r.metadata.pieces, 19)
+    assert.equal(r.metadata.blocks, 19)
+    assert.equal(r.metadata.flatPieces, 19)
     const dxf = await r.blob.text()
-    for (const layer of ['M1-LAT-1', 'M1-PTA-1', 'M1-TAM-1', 'M1-REG-1', 'M1-ZOC-1', 'M1-TRA-1', 'M1-TRA-2', 'M1-TRA-3']) {
-      assert.ok(dxf.includes(`\n${layer}\n`), `falta la capa ${layer} en el DXF`)
+    // laterales: el lado va en el código aunque el id del motor («BR-001») no lo traiga
+    for (const code of ['M1-LAT-R-01', 'M1-LAT-L-01', 'M1-BNC-01', 'M1-BNC-02', 'M1-PTA-01', 'M1-REG-R-01', 'M1-ZOC-01', 'M1-TRA-01']) {
+      assert.ok(dxf.includes(`\n3D-${code}\n`), `falta la capa 3D del código ${code}`)
+      assert.ok(dxf.includes(`\n2\n${code}\n`), `falta el BLOCK ${code}`)
+      assert.ok(dxf.includes(`\n0\nLAYER\n2\n${code}\n`), `falta la capa de despiece plano ${code}`)
     }
   })
 
-  it('DXF: el tampo se dibuja como tapa de 15mm de alto, no como pared de 530', async () => {
+  it('DXF: el tampo es una tapa de 15 mm (modelo 3D) y sale plano a 1550 × 530 bruto', async () => {
     const mod = baseRegrueso()
     const r = await new EA.DXFAdapter().export([mod], {})
-    const lines = dxfLines(await r.blob.text())
-    const tam = bboxOfLayer(lines, 'M1-TAM-1')
-    assert.equal(tam.w, 1550)
-    assert.equal(tam.h, 15)
-    // y el lateral es una franja de 15mm de ancho y 770 de alto
-    const lat = bboxOfLayer(lines, 'M1-LAT-1')
-    assert.equal(lat.w, 15)
-    assert.equal(lat.h, 770)
-    // el fondo no se dibuja en el alzado (política histórica HIDDEN_ELEV)
-    assert.equal(lines.filter(l => l.layer.startsWith('M1-FND')).length, 0)
+    const dxf = await r.blob.text()
+    // modelo 3D armado: espesor real de 15 mm en Z (altura), no pared de 530
+    const tam = blockBox(dxf, 'M1-BNC-01')
+    assert.deepEqual([tam.dx, tam.dy, tam.dz], [1550, 530, 15])
+    const lat = blockBox(dxf, 'M1-LAT-R-01')
+    assert.deepEqual([lat.dx, lat.dy, lat.dz], [15, 524, 770])
+    // despiece plano: contorno a tamaño BRUTO en la capa que lleva el código
+    const lines = dxfLines(dxf)
+    const tamF = bboxOfLayer(lines, 'M1-BNC-01')
+    assert.deepEqual([tamF.w, tamF.h], [1550, 530])
+    const latF = bboxOfLayer(lines, 'M1-LAT-R-01')
+    assert.deepEqual([latF.w, latF.h], [524, 770])
   })
 
-  it('DXF: cotas nominales 1550 × 800 (el tampo suma 30 al alto), no 1551 × 801', async () => {
+  it('DXF: cotas nominales 1550 × 530 × 800 (el tampo suma 30 al alto), no 1551 × 801', async () => {
     const mod = baseRegrueso()
     const r = await new EA.DXFAdapter().export([mod], {})
     const texts = dxfTexts(await r.blob.text())
     const cotas = texts.filter(t => t.layer === 'M1-COTAS').map(t => t.text)
-    assert.deepEqual(cotas, ['1550', '800'])
+    assert.deepEqual(cotas, ['1550', '530', 'ALTURA 800'])
     const title = texts.find(t => t.layer === 'ORBIN-TITULO')
     assert.ok(title.text.includes('1550x800x530'), `cajetín inesperado: ${title.text}`)
   })
@@ -325,15 +352,13 @@ describe('exportAdapters · par espejado DERECHO + IZQUIERDO', () => {
   it('el DXF del par contiene las capas de los DOS módulos', async () => {
     const mods = pair()
     const r = await new EA.DXFAdapter().export(mods, {})
-    assert.equal(r.metadata.pieces, 36) // 18 por módulo
+    assert.equal(r.metadata.pieces, 38) // 19 por módulo
     const dxf = await r.blob.text()
-    assert.ok(dxf.includes('\nM1-LAT-1\n'))
-    assert.ok(dxf.includes('\nM2-LAT-1\n'))
-    const lines = dxfLines(dxf)
-    const b1 = lines.filter(l => l.layer.startsWith('M1-'))
-    const b2 = lines.filter(l => l.layer.startsWith('M2-'))
-    const max1 = Math.max(...b1.flatMap(l => [l.x1, l.x2]))
-    const min2 = Math.min(...b2.flatMap(l => [l.x1, l.x2]))
+    assert.ok(dxf.includes('\n3D-M1-LAT-R-01\n') || dxf.includes('\n3D-M1-LAT-L-01\n'))
+    assert.ok(dxf.includes('\n3D-M2-LAT-R-01\n') || dxf.includes('\n3D-M2-LAT-L-01\n'))
+    const ins = dxfInserts(dxf)
+    const max1 = Math.max(...ins.filter(i => i.code.startsWith('M1-')).map(i => i.x))
+    const min2 = Math.min(...ins.filter(i => i.code.startsWith('M2-')).map(i => i.x))
     assert.ok(max1 < min2, `los dos módulos se superponen en el DXF: ${max1} >= ${min2}`)
   })
 })

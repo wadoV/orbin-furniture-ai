@@ -15,6 +15,7 @@ import { pieceRectsMM, hasProjectablePieces } from './elevationModel.js'
 import { localizePieceName } from './pieceNames.js'
 import { materialLabel, criteriaLine, unitDeclaration, scaleText as realScaleText } from './shopDocs.js'
 import { localizeAdjustment } from './adjustmentMessages.js'
+import { stampPieceCodes, compressCodes } from './pieceCodes.js'
 
 const PALETTES = {
   screen: {
@@ -45,7 +46,7 @@ const PLAN_I18N = {
     top_word:'tampo {t} mm', hidden_word:'peça oculta', hidden_apron:'peça oculta (saia)',
     iso_placeholder:'captura 3D (linhas pretas · com volume)',
     cutlist:'LISTA DE CORTES', pieces:'peças',
-    col_piece:'PEÇA', col_qty:'QTD', col_dims:'COMP × ALT', col_thick:'ESP.', col_edge:'BORDA / GRÃO',
+    col_code:'CÓDIGO', col_piece:'PEÇA', col_qty:'QTD', col_dims:'COMP × ALT', col_thick:'ESP.', col_edge:'BORDA / GRÃO',
     more_pieces:'+ {n} peça(s) — lista completa na FOLHA DE CORTE',
     cut_sheet_title:'FOLHA DE CORTE', cut_sheet_of:'folha {n} de {m}', cut_sheet_total:'{n} peças · {u} cortes únicos',
     seal:'gerado com',
@@ -68,7 +69,7 @@ const PLAN_I18N = {
     top_word:'tampo {t} mm', hidden_word:'pieza oculta', hidden_apron:'pieza oculta (faldón)',
     iso_placeholder:'captura 3D (líneas negras · con volumen)',
     cutlist:'LISTA DE CORTES', pieces:'piezas',
-    col_piece:'PIEZA', col_qty:'CANT', col_dims:'LARGO × ALTO', col_thick:'ESP.', col_edge:'CANTO / VETA',
+    col_code:'CÓDIGO', col_piece:'PIEZA', col_qty:'CANT', col_dims:'LARGO × ALTO', col_thick:'ESP.', col_edge:'CANTO / VETA',
     more_pieces:'+ {n} pieza(s) — lista completa en la HOJA DE CORTE',
     cut_sheet_title:'HOJA DE CORTE', cut_sheet_of:'hoja {n} de {m}', cut_sheet_total:'{n} piezas · {u} cortes únicos',
     seal:'generado con',
@@ -91,7 +92,7 @@ const PLAN_I18N = {
     top_word:'top {t} mm', hidden_word:'hidden part', hidden_apron:'hidden part (modesty)',
     iso_placeholder:'3D capture (black lines · with volume)',
     cutlist:'CUT LIST', pieces:'pieces',
-    col_piece:'PIECE', col_qty:'QTY', col_dims:'LENGTH × HEIGHT', col_thick:'THK.', col_edge:'EDGE / GRAIN',
+    col_code:'CODE', col_piece:'PIECE', col_qty:'QTY', col_dims:'LENGTH × HEIGHT', col_thick:'THK.', col_edge:'EDGE / GRAIN',
     more_pieces:'+ {n} piece(s) — full list on the CUT SHEET',
     cut_sheet_title:'CUT SHEET', cut_sheet_of:'sheet {n} of {m}', cut_sheet_total:'{n} pieces · {u} unique cuts',
     seal:'generated with',
@@ -165,8 +166,10 @@ function groupPieces(pieces, lang) {
     const edge = (p.edgeBanding && typeof p.edgeBanding === 'object' && !Array.isArray(p.edgeBanding)) ? p.edgeBanding : null
     const key = `${base}|${largo}x${ancho}x${t}|${edge ? JSON.stringify(edge) : ''}`
     const qty = num(p.quantity, 1)
-    if (map.has(key)) map.get(key).qty += qty
-    else map.set(key, { name: localizePieceName(base, lang), nameCanonical: base, largo, ancho, t, qty, type: p.type, edge })
+    // ★ Ronda 2B · T3: los códigos únicos de las copias físicas viajan a la fila (p.codes lo estampa stampPieceCodes).
+    const codes = Array.isArray(p.codes) && p.codes.length ? p.codes : (p.code ? [p.code] : [])
+    if (map.has(key)) { const r = map.get(key); r.qty += qty; r.codes.push(...codes) }
+    else map.set(key, { name: localizePieceName(base, lang), nameCanonical: base, largo, ancho, t, qty, type: p.type, edge, codes: [...codes] })
   }
   return [...map.values()]
 }
@@ -511,7 +514,7 @@ export const PLAN_VIEWBOX = { w: 1000, h: 740 }
 export const CAJETIN_FIELDS = {
   empresa:    { x: 708, y: 28, w: 118, h: 16 },
   setor:      { x: 708, y: 60, w: 118, h: 16 },
-  desenhista: { x: 832, y: 60, w: 86,  h: 16 },
+  desenhista: { x: 832, y: 60, w: 64,  h: 16 },   // ★ Ronda 2B · T6b: 832+86=918 invadía a «data» (x 902): ahora termina en 896
   data:       { x: 902, y: 60, w: 72,  h: 16 },
 }
 
@@ -537,7 +540,7 @@ function buildCajetin(company, cfg, pieceCount, P, D, editable) {
   g += `<g transform="translate(708,26)">${editable ? fEdit(D.cj_empresa, F.empresa.w) : f(D.cj_empresa, co.empresa || co.name || D.def_empresa, 118)}</g>`
   g += `<g transform="translate(708,58)">${editable ? fEdit(D.cj_setor, F.setor.w) : f(D.cj_setor, co.setor || D.def_setor, 118)}</g>`
   g += `<g transform="translate(832,26)">${f(D.cj_material, matText, 64)}</g>`
-  g += `<g transform="translate(832,58)">${editable ? fEdit(D.cj_desenhista, F.desenhista.w) : f(D.cj_desenhista, co.desenhista || '—', 66)}</g>`
+  g += `<g transform="translate(832,58)">${editable ? fEdit(D.cj_desenhista, F.desenhista.w) : f(D.cj_desenhista, co.desenhista || '—', 64)}</g>`
   g += `<g transform="translate(902,26)">${f(D.cj_pecas, String(pieceCount), 72)}</g>`
   g += `<g transform="translate(902,58)">${editable ? fEdit(D.cj_data, F.data.w) : f(D.cj_data, co.data || new Date().toLocaleDateString(D.locale), 72)}</g>`
   return g
@@ -988,52 +991,63 @@ export function generateCutlistSheetsSVG(modules, options = {}) {
   const P = PALETTES[options.theme === 'print' ? 'print' : 'screen']
   const D = LX(options.lang)
   const lang = lx0(options.lang)
-  const mods = (modules || []).filter(Boolean)
+  const mods = stampPieceCodes((modules || []).filter(Boolean))   // T3: mismo código que pantalla/CSV/etiquetas/DXF/DAE
   const rows = groupPieces(mods.flatMap(m => (m && m.pieces) || []), lang)
   if (rows.length <= 6) return []   // cabe en el resumen del plano → sin hoja extra
 
   const totalQty = rows.reduce((a, r) => a + r.qty, 0)
   const trunc = (str, len) => (str && str.length > len) ? str.substring(0, len - 1) + '…' : str
-  // Layout de 2 columnas (x de cada columna y offsets de campo, en unidades del viewBox).
-  const COLS = [36, 512], COLW = 460
+  // ★ Ronda 2B · T3: UNA columna a todo el ancho con la columna CÓDIGO (lista comprimida de los códigos únicos de la fila;
+  //   si no cabe en una línea, sigue en la línea de abajo — nunca se trunca un código).
+  const X0 = 36, COLW = 928
+  const CX = { code: 0, name: 312, qty: 566, dims: 596, thick: 746, edge: 776 }
   const Y_HEAD = 118, Y_FIRST = 142, STEP = 14, Y_BOTTOM = 700
-  const rowsPerCol = Math.max(1, Math.floor((Y_BOTTOM - Y_FIRST) / STEP))
-  const perPage = rowsPerCol * COLS.length
-  const pageCount = Math.max(1, Math.ceil(rows.length / perPage))
+  const CODE_CHARS = 54
+  const codeLines = (r) => {
+    const parts = compressCodes(r.codes).split(', ').filter(Boolean)
+    const lines = []; let cur = ''
+    for (const part of parts) {
+      if (cur && (cur + ', ' + part).length > CODE_CHARS) { lines.push(cur + ','); cur = part } else cur = cur ? cur + ', ' + part : part
+    }
+    if (cur) lines.push(cur)
+    return lines.length ? lines : ['—']
+  }
 
-  const colHeader = (x) =>
-    `<g transform="translate(${x},${Y_HEAD})" font-size="8.5" font-weight="700" letter-spacing=".6" fill="${P.muted}">` +
-    `<text x="0" y="0">${D.col_piece}</text><text x="238" y="0" text-anchor="middle">${D.col_qty}</text>` +
-    `<text x="270" y="0">${D.col_dims}</text><text x="386" y="0" text-anchor="middle">${D.col_thick}</text>` +
-    `<text x="410" y="0">${D.col_edge}</text></g>` +
-    `<line x1="${x}" y1="${Y_HEAD + 8}" x2="${x + COLW}" y2="${Y_HEAD + 8}" stroke="${P.rule}" stroke-width="1"/>`
+  const header = () =>
+    `<g transform="translate(${X0},${Y_HEAD})" font-size="8.5" font-weight="700" letter-spacing=".6" fill="${P.muted}">` +
+    `<text x="${CX.code}" y="0">${D.col_code}</text><text x="${CX.name}" y="0">${D.col_piece}</text>` +
+    `<text x="${CX.qty}" y="0" text-anchor="middle">${D.col_qty}</text>` +
+    `<text x="${CX.dims}" y="0">${D.col_dims}</text><text x="${CX.thick}" y="0" text-anchor="middle">${D.col_thick}</text>` +
+    `<text x="${CX.edge}" y="0">${D.col_edge}</text></g>` +
+    `<line x1="${X0}" y1="${Y_HEAD + 8}" x2="${X0 + COLW}" y2="${Y_HEAD + 8}" stroke="${P.rule}" stroke-width="1"/>`
 
-  const rowSvg = (r, x, y) =>
-    `<g transform="translate(${x},${y})" font-size="9.5" fill="${P.text}">` +
-    `<text x="0" y="0">${esc(trunc(r.name, 30))}</text><text x="238" y="0" text-anchor="middle">${r.qty}</text>` +
-    `<text x="270" y="0">${r.largo} × ${r.ancho}</text><text x="386" y="0" text-anchor="middle">${r.t}</text>` +
-    `<text x="410" y="0" fill="${P.muted}">${esc(trunc(grainLabel(r.type, D, r.edge), 22))}</text></g>`
+  const rowSvg = (r, lines, y) =>
+    `<g transform="translate(${X0},${y})" font-size="9.5" fill="${P.text}">` +
+    lines.map((ln, i) => `<text x="${CX.code}" y="${i * STEP}" font-weight="700" font-size="9">${esc(ln)}</text>`).join('') +
+    `<text x="${CX.name}" y="0">${esc(trunc(r.name, 30))}</text><text x="${CX.qty}" y="0" text-anchor="middle">${r.qty}</text>` +
+    `<text x="${CX.dims}" y="0">${r.largo} × ${r.ancho}</text><text x="${CX.thick}" y="0" text-anchor="middle">${r.t}</text>` +
+    `<text x="${CX.edge}" y="0" fill="${P.muted}">${esc(trunc(grainLabel(r.type, D, r.edge), 30))}</text></g>`
+
+  // Paginación por altura real de cada fila (1 línea de código = STEP; más líneas = más alto).
+  const paged = [[]]; let yy = Y_FIRST
+  for (const r of rows) {
+    const lines = codeLines(r), h = lines.length * STEP
+    if (yy + h - STEP > Y_BOTTOM && paged[paged.length - 1].length) { paged.push([]); yy = Y_FIRST }
+    paged[paged.length - 1].push({ r, lines, y: yy }); yy += h
+  }
+  const pageCount = paged.length
 
   const pages = []
   for (let pg = 0; pg < pageCount; pg++) {
-    const pageRows = rows.slice(pg * perPage, (pg + 1) * perPage)
     const subtitle = D.cut_sheet_total.replace('{n}', totalQty).replace('{u}', rows.length) +
       (pageCount > 1 ? ` · ${D.cut_sheet_of.replace('{n}', pg + 1).replace('{m}', pageCount)}` : '')
     let s = `<svg viewBox="0 0 1000 740" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif">`
     s += sheetHeader(D.cut_sheet_title, subtitle, P, docNote(lx0(options.lang)))
-    s += colHeader(COLS[0])
-    if (pageRows.length > rowsPerCol) s += colHeader(COLS[1])
-    pageRows.forEach((r, i) => {
-      const col = Math.floor(i / rowsPerCol)   // columna-mayor: llena col1 y luego col2
-      const idx = i % rowsPerCol
-      const x = COLS[col], y = Y_FIRST + idx * STEP
-      s += rowSvg(r, x, y)
-      // regla fina de separación: bajo cada fila que NO sea la última de su columna.
-      const hasNextInCol = idx < rowsPerCol - 1 && (i + 1) < pageRows.length && Math.floor((i + 1) / rowsPerCol) === col
-      if (hasNextInCol) s += `<line x1="${x}" y1="${y + 5}" x2="${x + COLW}" y2="${y + 5}" stroke="${P.rule}" stroke-width="0.4" opacity="0.5"/>`
+    s += header()
+    paged[pg].forEach(({ r, lines, y }, i) => {
+      s += rowSvg(r, lines, y)
+      if (i < paged[pg].length - 1) s += `<line x1="${X0}" y1="${y + (lines.length - 1) * STEP + 5}" x2="${X0 + COLW}" y2="${y + (lines.length - 1) * STEP + 5}" stroke="${P.rule}" stroke-width="0.4" opacity="0.5"/>`
     })
-    // separador vertical entre columnas (solo si la 2ª tiene filas)
-    if (pageRows.length > rowsPerCol) s += `<line x1="494" y1="${Y_HEAD - 4}" x2="494" y2="${Y_BOTTOM}" stroke="${P.thin}" stroke-width="0.6" opacity="0.6"/>`
     s += orbinSeal(P, D)
     s += `</svg>`
     pages.push(s)

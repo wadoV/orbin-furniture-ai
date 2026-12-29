@@ -29,7 +29,7 @@ const ENGINE_PARAM_KEYS = [
   'hasDoors', 'doorType', 'doorStyle', 'doorFinish',
   'drawerHeight', 'drawerLayout', 'drawerColumns',
   'baseboard', 'baseboardHeight', 'baseType', 'legHeight',
-  'hasCountertop', 'countertopMaterial', 'topStyle', 'backStyle', 'alturaTraviesaCava', 'slidingDoorSheets', 'puxadorCava45',
+  'hasCountertop', 'countertopMaterial', 'topStyle', 'backStyle', 'backMount', 'alturaTraviesaCava', 'slidingDoorSheets', 'puxadorCava45',
   'hasHangingRod', 'hasLed', 'nicheHeight', 'tamponado', 'tamponadoThickness', 'frontMolding', 'panelVista', 'fijacion', 'grooveDepth',  'pedestalWidth', 'hasPedestal', 'puxadorCava45', 'pedestalSide', 'drawerPrivacyPanel', 'drawerRailHeight',
   'handleType', 'edgeBandingType', 'materialBody', 'materialFront',
   'mountHeight', 'type',
@@ -124,6 +124,7 @@ const ENUMS = {
   handleType: ['standard', 'gola', 'push'],
   edgeBandingType: ['thin', 'thick'],
   baseType: ['recessed', 'legs', 'none'],
+  backMount: ['auto', 'sobrepuesto', 'ranurado', 'tamponamiento'],   // ★ Ronda 2B · T4 (D4)
   stackingMode: ['direct', 'suspended'],
   // ★ ADITIVO 2026-10-13 — Sistema maestro de gavetas
   drawerDistributionMode: ['equal', 'custom', 'kitchen_standard', 'closet_bottom'],
