@@ -14,9 +14,14 @@
  *   2. checklist de lo que falta medir (`missing`)
  *   3. casos de auditoría para el futuro árbitro de planta (Hermes): `auditWorkshopTemplate`
  *
- * Unidades: mm. Placa estándar: 2750 × 1840 (engine/plateFit.js).
+ * Unidades: mm. PLACA: la del TALLER (Ronda 3B · T3). Igual que ResultPanel, ExportPanel, ChatPanel y
+ * designAnalyzer (2B·T6c), todo lo que aquí depende de la placa se resuelve con `shopPlateOf(cfg)` de
+ * engine/constants.js, donde `cfg` es la configuración de diseño que lleva `platePreset / plateWidth /
+ * plateHeight`. Sin configuración de taller la placa es el default de la SSOT (2750 × 1840): el
+ * comportamiento por defecto no cambia. La GEOMETRÍA de las plantillas (cotas del despiece) tampoco.
  */
-import { plateOverflow, PLATE_LONG_MM, PLATE_SHORT_MM } from '../engine/plateFit.js'
+import { plateOverflow } from '../engine/plateFit.js'
+import { shopPlateOf } from '../engine/constants.js'
 
 export const WORKSHOP_TEMPLATES_VERSION = '2026-10-10'
 
@@ -197,7 +202,7 @@ export const WORKSHOP_TEMPLATES = Object.freeze([
       { key: 'largo-3005', name: 'Travesaño / larguero 3005', length: 3005, width: null },
     ],
     rules: [
-      { code: 'PLATE_SPLICE_STEPPED', text: `Piezas > ${PLATE_LONG_MM} mm se fabrican en 2 tramos con empalme escalonado (juntas desfasadas entre capas).` },
+      { code: 'PLATE_SPLICE_STEPPED', text: 'Piezas > {plateLong} mm se fabrican en 2 tramos con empalme escalonado (juntas desfasadas entre capas).' },
     ],
     missing: ['anchoPieza', 'espesor', 'profundidadPortico', 'alturaPortico', 'solapeEmpalmeMm', 'desfaseEntreJuntasMm', 'numeroCapas'],
   },
@@ -244,7 +249,7 @@ export const WORKSHOP_TEMPLATES = Object.freeze([
       { key: 'tampo-continuo', name: 'Tampo continuo 30 mm', length: null, width: null, thickness: 30 },
     ],
     rules: [
-      { code: 'TOP_CONTINUOUS', text: 'Tampo de 30 mm continuo sobre todos los módulos; si su largo supera 2750 mm requiere empalme.' },
+      { code: 'TOP_CONTINUOUS', text: 'Tampo de 30 mm continuo sobre todos los módulos; si su largo supera {plateLong} mm requiere empalme.' },
       { code: 'PLINTH_120', text: 'Zócalo de 120 mm.' },
     ],
     missing: ['numeroModulos', 'anchoModulo', 'profundidad', 'vueloTampo', 'largoTotalTampo', 'espesorCarcasa'],
@@ -390,39 +395,57 @@ export const WORKSHOP_TEMPLATES = Object.freeze([
 
 ])
 
-/** Nº mínimo de tramos para que una pieza de `length` mm entre en la placa. */
-export function minSegmentsForLength(length) {
+/**
+ * ★ R3B·T3 — placa efectiva del taller para esta consulta. `cfg` = configuración de diseño con la placa
+ * del taller (`platePreset / plateWidth / plateHeight`); sin ella, el default de la SSOT.
+ */
+const plateFor = (cfg) => shopPlateOf(cfg)
+
+/** Notas de plantilla con el largo/ancho de placa del taller resuelto (`{plateLong}` / `{plateShort}`). */
+export function workshopTemplateRules(tpl, cfg) {
+  const pl = plateFor(cfg)
+  return (tpl?.rules || []).map(r => ({
+    ...r,
+    text: String(r.text).replaceAll('{plateLong}', String(pl.width)).replaceAll('{plateShort}', String(pl.height)),
+  }))
+}
+
+/** Nº mínimo de tramos para que una pieza de `length` mm entre en la placa del taller. */
+export function minSegmentsForLength(length, cfg) {
   const L = Number(length)
   if (!Number.isFinite(L) || L <= 0) return null
-  return Math.ceil(L / PLATE_LONG_MM)
+  return Math.ceil(L / plateFor(cfg).width)
 }
 
 /**
  * Auditoría determinista de una plantilla (precursor del árbitro de planta).
  * Nunca rellena huecos: lo que falta queda reportado como bloqueante de producción.
+ * La ley de chapa se evalúa contra la placa del TALLER (`cfg`, ver `plateFor`).
  * @returns {{ id, releasable: boolean, findings: Array<{level:'error'|'warn'|'info', code, text}> }}
  */
-export function auditWorkshopTemplate(tpl) {
+export function auditWorkshopTemplate(tpl, cfg) {
   const findings = []
+  const plate = plateFor(cfg)
+  const PL = plate.width, PS = plate.height
   for (const p of tpl.pieces || []) {
     if (p.length == null) {
       findings.push({ level: 'warn', code: 'PIECE_LENGTH_UNKNOWN', text: `${p.name}: largo no confirmado.` })
       continue
     }
-    if (p.length > PLATE_LONG_MM) {
+    if (p.length > PL) {
       findings.push({
         level: 'error',
         code: 'PIECE_EXCEEDS_PLATE',
-        text: `${p.name}: ${p.length} mm > ${PLATE_LONG_MM} mm → mínimo ${minSegmentsForLength(p.length)} tramos con empalme.`,
+        text: `${p.name}: ${p.length} mm > ${PL} mm → mínimo ${minSegmentsForLength(p.length, cfg)} tramos con empalme.`,
       })
-    } else if (p.width != null && plateOverflow(p.length, p.width)) {
-      findings.push({ level: 'error', code: 'PIECE_EXCEEDS_PLATE', text: `${p.name}: no entra en placa ${PLATE_LONG_MM} × ${PLATE_SHORT_MM}.` })
+    } else if (p.width != null && plateOverflow(p.length, p.width, plate)) {
+      findings.push({ level: 'error', code: 'PIECE_EXCEEDS_PLATE', text: `${p.name}: no entra en placa ${PL} × ${PS}.` })
     }
   }
   // Despiece literal del taller (p. ej. Gosa 02): ley de chapa por pieza + aritmética interna
   for (const p of tpl.cutList || []) {
-    const reason = plateOverflow(p.a, p.b)
-    if (reason) findings.push({ level: 'error', code: 'PIECE_EXCEEDS_PLATE', text: `${p.ref} ${p.name}: ${p.a} × ${p.b} no entra en placa ${PLATE_LONG_MM} × ${PLATE_SHORT_MM}.` })
+    const reason = plateOverflow(p.a, p.b, plate)
+    if (reason) findings.push({ level: 'error', code: 'PIECE_EXCEEDS_PLATE', text: `${p.ref} ${p.name}: ${p.a} × ${p.b} no entra en placa ${PL} × ${PS}.` })
   }
   if (tpl.id === 'wt-ilha-solo-gosa-02') findings.push(...checkGosa02Consistency(tpl))
   if (tpl.missing?.length) {

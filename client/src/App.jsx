@@ -1,6 +1,8 @@
 // Orbin AI - Main App
 import { declaredOf, mergeEdit } from './lib/declaredSpec.js'
 import { DEFAULTS as FORM_DEFAULTS } from './lib/formState.js'
+import UnsavedDesignModal from './components/UnsavedDesignModal.jsx'
+import { requestNewProject, resolveNewProject } from './lib/newProjectFlow.js'
 import { useState, useEffect, Suspense, Component, lazy, useRef, useCallback, useMemo } from 'react'
 import Header from './components/Header.jsx'
 import InputPanel from './components/InputPanel.jsx'
@@ -152,7 +154,7 @@ function sanitizeModulesPositions(mods) {
 }
 
 export default function App() {
-  const { t, lang, clipboardModule, fmtDateTime, fmtDate } = usePreferences()
+  const { t, tn, lang, clipboardModule, fmtDateTime, fmtDate } = usePreferences()
   const { isFree, canAddModule, canUseChat, planConfig, refreshPlan, user } = useUser()
   const [planAlert, setPlanAlert] = useState(null)   // { message, description }
   // RECOVERY [2026-06-26]: feedback post-checkout (Stripe/Mercado Pago redirige a
@@ -946,40 +948,32 @@ export default function App() {
       .map(({ _demoSnapshot, ...m }) => m),   // flags internos de UI fuera del archivo
   })
   const handleSaveProject = async () => {
-    if (savingProject) return
+    if (savingProject) return { ok: false, error: null }
     const project = buildProjectPayload()
-    if (!project.modules.length) return
+    if (!project.modules.length) return { ok: false, error: null }
     if (project.modules.some(m => m?._cutListStale)) {
       flashPaste('error', t('app_cutlist_recalc_save'))
-      return
+      return { ok: false, error: t('app_cutlist_recalc_save') }
     }
     setSavingProject(true)
     try {
-      const label = t('project_label_modules').replace('{n}', project.modules.length).replace('{date}', fmtDateTime(new Date()))
+      const label = tn('project_label_modules', project.modules.length, { date: fmtDateTime(new Date()) })
       const r = await api.saveProject(project, label, lang)
       setHasUnsavedChanges(false)
       flashPaste('ok', r?.local?.file
         ? t('app_saved_local').replace('{file}', r.local.file)
         : t('app_saved_storage').replace('{storage}', r?.storage || t('app_storage_server')))
+      return { ok: true }
     } catch (err) {
       flashPaste('error', err?.message || t('app_save_failed'))
+      return { ok: false, error: err?.message || t('app_save_failed') }
     } finally {
       setSavingProject(false)
     }
   }
 
   // ★ [2026-10-11] ADITIVO: Nuevo Proyecto + limpieza de estado
-  const handleNewProject = () => {
-    if (modules.length > 0) {
-      const confirmed = window.confirm(
-        lang === 'PT'
-          ? 'Descartar todas as mudanças e iniciar um novo projeto em branco? (Não pode ser desfeito.)'
-          : lang === 'EN'
-          ? 'Discard all changes and start a blank project? (Cannot be undone.)'
-          : '¿Descartar todos los cambios e iniciar un nuevo proyecto en blanco? (No se puede deshacer.)'
-      )
-      if (!confirmed) return
-    }
+  const resetProject = () => {
     setModules([])
     modulesRef.current = []
     setHistory([])
@@ -991,6 +985,18 @@ export default function App() {
     localStorage.removeItem('orbin-autosave-ts')
     localStorage.removeItem('orbin-project-id')
     flashPaste('ok', lang === 'PT' ? 'Novo projeto em branco iniciado' : lang === 'EN' ? 'New blank project started' : 'Nuevo proyecto en blanco iniciado')
+  }
+  // T5a: sin window.confirm. Con módulos en el lienzo se abre UnsavedDesignModal (guardar / descartar / cancelar).
+  const [newProjectAsk, setNewProjectAsk] = useState({ open: false, saving: false, error: null })
+  const handleNewProject = () => {
+    if (requestNewProject({ moduleCount: modules.length }) === 'reset') { resetProject(); return }
+    setNewProjectAsk({ open: true, saving: false, error: null })
+  }
+  const handleNewProjectChoice = async (choice) => {
+    if (newProjectAsk.saving) return
+    if (choice === 'save') setNewProjectAsk(a => ({ ...a, saving: true, error: null }))
+    const r = await resolveNewProject(choice, { save: handleSaveProject, reset: resetProject })
+    setNewProjectAsk(r.close ? { open: false, saving: false, error: null } : { open: true, saving: false, error: r.error === 'save_failed' ? t('app_save_failed') : r.error })
   }
   // Descarga el JSON completo (módulos + despiece + nesting + herrajes) con un clic.
   const handleDownloadProjectJson = () => {
@@ -1014,7 +1020,7 @@ export default function App() {
     setSelectedModuleId(mods[Math.floor(mods.length / 2)].id)
     setGalleryOpen(false)
     const n = mods.reduce((acc, m) => acc + (m.pieces || []).reduce((k, p) => k + (p.quantity || 0), 0), 0)
-    flashPaste('ok', t('app_workshop_template_loaded').replace('{m}', mods.length).replace('{n}', n))
+    flashPaste('ok', t('app_workshop_template_loaded').replace('{modules}', tn('gal_card_modules', mods.length)).replace('{pieces}', tn('gal_card_pieces', n)))
   }
 
   const flashPaste = (type, msg) => {
@@ -1231,6 +1237,16 @@ export default function App() {
             }}
           />
         )}
+        <UnsavedDesignModal
+          open={newProjectAsk.open}
+          moduleCount={modules.length}
+          saving={newProjectAsk.saving}
+          error={newProjectAsk.error}
+          onSave={() => handleNewProjectChoice('save')}
+          onDiscard={() => handleNewProjectChoice('discard')}
+          onCancel={() => handleNewProjectChoice('cancel')}
+        />
+
         {/* ★ 2026-10-11: Modal de Recuperación de Sesión (Charcoal) */}
         {pendingRecovery && (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm">
@@ -1313,6 +1329,7 @@ export default function App() {
               handleUseTemplateParams(params)
             }}
             onLoadWorkshopTemplate={handleLoadWorkshopTemplate}
+            shopCfg={formParams}
           />
         )}
         {/* ★ LAYOUT 2026-10-10 — split-screen restaurado desde `lg` (1024 px).

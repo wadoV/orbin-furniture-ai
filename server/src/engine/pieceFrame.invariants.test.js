@@ -153,6 +153,9 @@ function collectViolations() {
 // y plano frontal legacy) →15. Lo que queda son DECISIONES de taller: docs/ETAPA0 §8.
 const KNOWN_VIOLATIONS = new Set([
   '10|I2|BR-003|BR-006', // DECISIÓN taller R2: esquina regrueso lateral × regrueso de base (sin descuento de capa)
+  '10|I2|BR-004|BR-005', // DECISIÓN taller R3 (reabierta en R3B·T1): el falso regrueso (y 35→75) pisa 15×15mm el canto de la base (50→65). La lista de corte del taller (base 524 + 2 capas de 30mm al frente) suma 554 > 530: hay que decidir cómo se resuelve en obra (rebaje de la base o base de 494).
+  '10|I2|BR-004|BR-006', // DECISIÓN taller R3 (R3B·T1): idem, segunda capa
+  '10|I2|BR-005|BR-007', // DECISIÓN taller R4 (R3B·T1): la banda cubre los 15mm superiores del zócalo frontal (por eso el rodapié visible es 35). Zócalo de 50 en la lista de corte.
   '10|I2|BR-005|BR-014', // DECISIÓN taller R5: puerta arranca en 68 (base+3) y el regrueso de base llega a 75 → 7mm
   '10|I2|BR-005|BR-015', // DECISIÓN taller R5
   '10|I2|BR-005|BR-016', // DECISIÓN taller R5
