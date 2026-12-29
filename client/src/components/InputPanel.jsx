@@ -9,6 +9,7 @@ import { getDimensionWarnings, WARNING_CODES } from '../engine/dimensionWarnings
 import { DEFAULTS, hydrateForm, markDirty } from '../lib/formState.js'
 import { api } from '../api/client.js'
 import DisabledReason from './DisabledReason.jsx'
+import { localizeAdjustment } from '../engine/adjustmentMessages.js'
 import { shelfHintText, shelfLockedChange } from '../lib/shelfHint.js'
 import { tieRailPlan } from '../lib/tieRailPlan.js'
 
@@ -274,8 +275,8 @@ function tieInfoText(t, plan) {
   return t(plan.count === 1 ? 'tie_info_1' : 'tie_info_2').replace('{h}', String(plan.height))
 }
 
-export default function InputPanel({ onGenerate, loading, currentConfig, onUpdateConfig, formSeed = null, moduleId = undefined, disabledReason = null, formState = null }) {
-  const { t, unit, convert } = usePreferences()
+export default function InputPanel({ onGenerate, loading, currentConfig, onUpdateConfig, formSeed = null, moduleId = undefined, disabledReason = null, formState = null, currentAdjustments = null }) {
+  const { t, unit, convert, lang } = usePreferences()
   const { isFree, allowedThicknesses } = useUser()
   const [mode,   setMode]   = useState('manual')
   const [nlText, setNlText] = useState('')
@@ -798,6 +799,14 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 ]}
               />
             )}
+            {/* ★ Ronda 2B corrección: el aviso del tamponado agregado se ve JUNTO al control (antes sólo era dato). */}
+            {!isRegrueso && params.backMount === 'tamponamiento' && Array.isArray(currentAdjustments) &&
+              currentAdjustments.filter(a => a && a.code === 'BACK_MOUNT_TAMPONADO_ADDED').map((a, i) => (
+                <p key={i} data-testid="back-mount-notice" role="status" className="text-[11px] text-amber-300 leading-snug">
+                  {localizeAdjustment(a, lang)}
+                </p>
+              ))
+            }
             {!isRegrueso && params.baseType === 'legs' && !isAereo && (
               <FIELD label={t('leg_height') || 'Altura de patas (mm)'} name="legHeight" value={params.legHeight || 100} onChange={setParam} min={50} max={300} step={5} suffix="mm" />
             )}

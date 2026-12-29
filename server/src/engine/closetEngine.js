@@ -1955,6 +1955,13 @@ function resolveDesignMaterial(config) {
 function generateProject(params) {
   try {
     const cfg = { ...DEFAULTS, ...params }
+    // ★ Ronda 2B corrección — LO DECLARADO (entrada del usuario ya completada con DEFAULTS), congelado ANTES de
+    //   que el motor ajuste nada. `configuration` es lo RESUELTO (numShelves 1→0, drawerHeight 180→145,
+    //   backStyle/tamponado derivados…): sirve para mostrar, NO para reenviar. Editar/regenerar parte de
+    //   `declaredSpec`, así el estado derivado nunca se persiste como si fuera entrada.
+    const declaredSpec = JSON.parse(JSON.stringify(
+      cfg.moduleType === 'base_regrueso' ? ((params && typeof params === 'object') ? params : {}) : cfg
+    ))
     // ★ ADITIVO F2 2026-10-29 — `moduleType:'panel'` NO es una carcasa: se genera una
     //   única pieza plana. El resto del pipeline (cinta, cutList, nesting, BOM) es el
     //   mismo, así que el panel entra en la lista de corte y en la cotización sin
@@ -2085,6 +2092,7 @@ function generateProject(params) {
         internal: internalDimensions
       },
       configuration: { ...config, ...resolveDesignMaterial(config) },
+      declaredSpec,
       pieces: pieces,
       cutList: cutList,
       nesting: nesting,

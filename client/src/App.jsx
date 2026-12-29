@@ -1,4 +1,5 @@
 // Orbin AI - Main App
+import { declaredOf, mergeEdit } from './lib/declaredSpec.js'
 import { DEFAULTS as FORM_DEFAULTS } from './lib/formState.js'
 import { useState, useEffect, Suspense, Component, lazy, useRef, useCallback, useMemo } from 'react'
 import Header from './components/Header.jsx'
@@ -479,7 +480,7 @@ export default function App() {
         // ★ FIX [form-sync]: refleja en el formulario la config REAL del módulo recién
         //   creado (el server es la fuente de verdad, ya aplicó defaults y clamps).
         if (newModule.configuration) {
-          setFormSeed({ config: newModule.configuration, token: newModule.id + ':' + Date.now(), fromForm: !!opts.fromForm })
+          setFormSeed({ config: declaredOf(newModule), token: newModule.id + ':' + Date.now(), fromForm: !!opts.fromForm })
         }
         try {
           const mem = loadMemory()
@@ -804,8 +805,8 @@ export default function App() {
         const data = await api.generateDesign({ params: { ...cfg } })
         const fresh = data?.design
         if (!fresh?.pieces || regenTokensRef.current[id] !== token) return
-        setModules(cur => cur.map(m => (m.id === id && JSON.stringify(m.configuration) === cfgKey)
-          ? { ...m, ...fresh, id: m.id, position: m.position, _cutListStale: false, _demoSnapshot: false }
+        setModules(cur => cur.map(m => (m.id === id && JSON.stringify(declaredOf(m)) === cfgKey)
+          ? { ...m, ...fresh, declaredSpec: fresh.declaredSpec, id: m.id, position: m.position, _cutListStale: false, _demoSnapshot: false }
           : m))
         setServerOnline(true)
       } catch (err) {
@@ -836,7 +837,8 @@ export default function App() {
     if (!id) return
     const target = modulesRef.current.find(m => m.id === id) || modules.find(m => m.id === id)
     if (!target) return
-    const merged = { ...target.configuration, ...newConfig }
+    // ★ Ronda 2B corrección: se edita sobre lo DECLARADO, nunca sobre lo resuelto por el motor.
+    const merged = mergeEdit(target, newConfig)
     // ★ 2026-10-10 — REFLUJO EN X: si cambia el ancho de un módulo sin girar, los módulos
     //   a su derecha en la misma fila se corren el mismo delta (siguen contiguos y la cota
     //   corrida se mantiene). Solo datos: el visor los recoloca desde `position`.
@@ -850,7 +852,7 @@ export default function App() {
       const sameRow = Math.abs((p.z || 0) - (tp.z || 0)) < (Number(target.configuration?.depth) || 600)
       return (sameRow && p.x >= tp.x + oldW - 5) ? { ...m, position: { ...p, x: p.x + dW } } : m
     }
-    saveHistory(modules.map(m => m.id === id ? { ...m, configuration: merged, _cutListStale: true } : reflow(m)))
+    saveHistory(modules.map(m => m.id === id ? { ...m, configuration: merged, declaredSpec: merged, _cutListStale: true } : reflow(m)))
     scheduleRegen(id, merged)
   }
 
@@ -859,7 +861,7 @@ export default function App() {
   useEffect(() => {
     if (!serverOnline) return
     modules.forEach(m => {
-      if (m?._cutListStale && m.configuration && !regenTimersRef.current[m.id]) scheduleRegen(m.id, m.configuration)
+      if (m?._cutListStale && m.configuration && !regenTimersRef.current[m.id]) scheduleRegen(m.id, declaredOf(m))
     })
   }, [modules, serverOnline, healthTick, scheduleRegen])
 
@@ -1163,7 +1165,8 @@ export default function App() {
                       formState={formState}
                       loading={loading}
                       disabledReason={serverOnline ? null : t('conn_generate_blocked', 'Generar deshabilitado: API sin conexión')}
-                      currentConfig={currentResult && currentResult.configuration}
+                      currentConfig={currentResult && (currentResult.declaredSpec || currentResult.configuration)}
+                      currentAdjustments={currentResult && currentResult.specAdjustments}
                       formSeed={formSeed}
                       moduleId={selectedModuleId ?? null}
                       onUpdateConfig={(newConfig) => handleUpdateModule(selectedModuleId, newConfig)}
@@ -1204,7 +1207,7 @@ export default function App() {
                       //   toma los valores del proyecto (último módulo con configuración).
                       const loadedMods = data.modules || (data.design ? [data.design] : [])
                       const lastCfg = [...loadedMods].reverse().find(m => m && m.configuration)
-                      if (lastCfg) setFormSeed({ config: lastCfg.configuration, token: 'load:' + (lastCfg.id || '') + ':' + Date.now(), explicit: true })
+                      if (lastCfg) setFormSeed({ config: declaredOf(lastCfg), token: 'load:' + (lastCfg.id || '') + ':' + Date.now(), explicit: true })
                     }}
                   />
                 )}
@@ -1480,7 +1483,7 @@ export default function App() {
                       //   después un preset (replace:true) y el módulo anterior se perdía.
                       //   Aditivo: genera un módulo nuevo partiendo de la config actual y
                       //   lo APILA (handleGenerate sin replace). Reversible con Ctrl+Z.
-                      const base = (currentResult && currentResult.configuration) || {}
+                      const base = (currentResult && (currentResult.declaredSpec || currentResult.configuration)) || {}
                       handleGenerate({ params: { ...base } })
                       setActiveTab('params')
                       setTimeout(() => {
