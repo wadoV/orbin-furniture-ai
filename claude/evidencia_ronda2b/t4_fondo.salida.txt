@@ -1,0 +1,4 @@
+auto           piezas 25 · fondo 764x532x6 · canto {} · backStyle (auto) · tamponado none
+sobrepuesto    piezas 25 · fondo 798x532x6 · canto {"all":true} · backStyle nailed · tamponado none
+ranurado       piezas 25 · fondo 776x544x6 · canto {} · backStyle grooved · tamponado none
+tamponamiento  piezas 27 · fondo 762x532x6 · canto {} · backStyle nailed · tamponado both
