@@ -1364,9 +1364,11 @@ function generateFurniture(params) {
     shelfCompartments.push({ center: W / 2, span: internalWidth - PV })
   }
 
+  let shelfLevelsBuilt = 0   // ★ R3B·T2 — niveles de repisa realmente generados (pedido vs construido)
   for (let i = 0; i < shelvesToBuild; i++) {
     const yPos = shelfYStart + (i + 1) * shelfSpacing
     if (yPos > shelfYStart && yPos < shelfZoneTop) {
+      shelfLevelsBuilt++
       const technicalDepth = (hasDoors ? (internalDepth - 20) : internalDepth) - 2*MOLD
       for (let c = 0; c < shelfCompartments.length; c++) {
         const comp = shelfCompartments[c]
@@ -1379,6 +1381,22 @@ function generateFurniture(params) {
         ))
       }
     }
+  }
+
+  // ★ Ronda 3B · T2 (la repisa no puede desaparecer en silencio): si quedó SIN vano (el separador no cupo y
+  //   la zona de estantes mide < 1 espacio útil, p. ej. `standard` de 500 mm de alto con 3 cajones) los
+  //   estantes pedidos se descartaban solo con `SEPARATOR_OMITTED`, que habla del separador, no de la repisa.
+  //   Se declara con el MISMO código que la rama `drawersFillFront` (mismos textos PT/ES/EN, mismo preflight,
+  //   misma conciliación de la IA). SOLO comunicación y registro: la geometría no cambia. `cfg.numShelves`
+  //   pasa a lo realmente construido para que la configuración resuelta no prometa una repisa que no existe.
+  if (!drawersFillFront && numShelves > 0 && shelfLevelsBuilt < numShelves && numDrawers > 0) {
+    const omitted = numShelves - shelfLevelsBuilt
+    cfg.numShelves = shelfLevelsBuilt
+    cfg.specAdjustments = [...(cfg.specAdjustments || []), {
+      code: 'SHELF_DROPPED_DRAWERS_FULL', severity: 'warning', field: 'numShelves',
+      requested: omitted, applied: shelfLevelsBuilt, params: { requested: omitted, drawers: numDrawers },
+      message: `Sin repisa: ${numDrawers === 1 ? 'el cajón ocupa' : 'los ' + numDrawers + ' cajones ocupan'} toda la altura. Se omitieron ${omitted} repisa(s) y el separador (no hay vano).`
+    }]
   }
 
   // ★ PROTECTED: Central Dividers — stop at drawer zone, not full height
