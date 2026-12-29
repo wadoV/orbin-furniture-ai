@@ -85,8 +85,13 @@ test('DXF — geometría, cotas y cajetín viven en capas DISTINTAS', async () =
 
   assert.ok(layers.includes('ORBIN-TITULO'), 'falta la capa de cajetín ORBIN-TITULO')
   assert.ok(layers.includes('M1-COTAS') && layers.includes('M2-COTAS'), 'falta capa de cotas por módulo')
-  const geom = layers.filter(l => /^M\d+-(LAT|EST|TAM|BASE|PTA|FFR|ZOC|TMP|DIV|FND|PZA)-\d+$/.test(l))
-  assert.ok(geom.length >= 8, `capas de geometría por pieza insuficientes: ${geom.length}`)
+  // Ronda 2B · T5: DOS familias de capas por pieza, ambas con el CÓDIGO ÚNICO: `3D-{código}` (modelo armado, un BLOCK por
+  // pieza) y `{código}` (despiece plano). El código es M{n}-TIPO[-L|R]-NN.
+  const CODE = '(M\\d+-[A-Z]{3}(?:-[LR])?-\\d{2})'
+  const geom = layers.filter(l => new RegExp(`^3D-${CODE}$`).test(l))
+  const flat = layers.filter(l => new RegExp(`^${CODE}$`).test(l))
+  assert.ok(geom.length >= 8, `capas 3D por pieza insuficientes: ${geom.length}`)
+  assert.equal(flat.length, geom.length, 'cada pieza del modelo 3D debe tener su capa de despiece plano (mismo código)')
 
   // Toda entidad declara una capa que existe en la tabla LAYER
   for (const e of entities) {
@@ -104,9 +109,12 @@ test('DXF — geometría, cotas y cajetín viven en capas DISTINTAS', async () =
   const cotaL = entities.filter(e => layerOf(e) === 'M1-COTAS' && e.type === 'LINE')
   assert.ok(cotaL.length >= 6, `M1-COTAS sin líneas de cota (${cotaL.length}): es capa de etiqueta, no de acotado`)
 
-  // Ninguna capa de geometría puede contener texto (anotación filtrada en la capa equivocada)
+  // La capa 3D de una pieza sólo lleva el INSERT de su bloque; la capa plana, su contorno (LINE) y su rótulo (TEXT).
   for (const e of entities.filter(e => geom.includes(layerOf(e)))) {
-    assert.equal(e.type, 'LINE', `anotación ${e.type} contaminando capa de geometría ${layerOf(e)}`)
+    assert.equal(e.type, 'INSERT', `${e.type} contaminando la capa 3D ${layerOf(e)}`)
+  }
+  for (const e of entities.filter(e => flat.includes(layerOf(e)))) {
+    assert.ok(e.type === 'LINE' || e.type === 'TEXT', `${e.type} en la capa de despiece plano ${layerOf(e)}`)
   }
 })
 
@@ -122,19 +130,18 @@ test('DXF — cabecera con extents (el archivo abre encuadrado)', async () => {
 })
 
 test('DXF — módulos NO se solapan en X', async () => {
-  // Con pieces[] reales el ancho ocupado lo marca la geometría, no cfg.width:
-  // es el caso que hacía pisarse los módulos cuando ambos divergían.
+  // Con pieces[] reales el ancho ocupado lo marca la geometría, no cfg.width. Se mide sobre los INSERT del modelo 3D
+  // (código M{n}-… → módulo n): el ensamble del módulo 2 empieza donde termina el 1.
   const txt = await (await exportDesign('dxf', POSITIONED, OPTS)).blob.text()
   const { entities, layerOf } = parseDXF(txt)
   const xs = {}
   for (const e of entities) {
-    if (e.type !== 'LINE') continue
-    const m = /^M(\d+)-(?:LAT|EST|TAM|BASE|PTA|FFR|ZOC|TMP|DIV|FND|PZA)-\d+$/.exec(layerOf(e) || '')
+    if (e.type !== 'INSERT') continue
+    const m = /^3D-M(\d+)-/.exec(layerOf(e) || '')
     if (!m) continue
-    const a = +e.codes['10'][0], b = +e.codes['11'][0]
-    const k = m[1]
-    xs[k] = xs[k] || { min: Infinity, max: -Infinity }
-    xs[k].min = Math.min(xs[k].min, a, b); xs[k].max = Math.max(xs[k].max, a, b)
+    const x = +e.codes['10'][0]
+    xs[m[1]] = xs[m[1]] || { min: Infinity, max: -Infinity }
+    xs[m[1]].min = Math.min(xs[m[1]].min, x); xs[m[1]].max = Math.max(xs[m[1]].max, x)
   }
   assert.ok(xs['1'] && xs['2'], 'no se detectó geometría de ambos módulos')
   assert.ok(xs['2'].min > xs['1'].max, `módulos solapados: M1 termina en ${xs['1'].max}, M2 empieza en ${xs['2'].min}`)
@@ -199,7 +206,7 @@ test('3D — los módulos NO se superponen en el ensamble', async () => {
   assert.ok(Math.abs(t2 - t1) >= 600, `separación insuficiente entre módulos (${Math.abs(t2 - t1)}mm < ancho de MOD-01)`)
 
   const dae = await (await exportDesign('dae', POSITIONED, OPTS)).blob.text()
-  const tr = [...dae.matchAll(/<translate sid="location">([^<]+)<\/translate>/g)].map(m => m[1])
+  const tr = [...dae.matchAll(/<node id="MOD-0\d" name="MOD-0\d"><translate sid="location">([^<]+)<\/translate>/g)].map(m => m[1])
   assert.equal(tr.length, 2, 'DAE sin translate por módulo')
   assert.notEqual(tr[0], tr[1], 'DAE: módulos en el mismo origen')
 

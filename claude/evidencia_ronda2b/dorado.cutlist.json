@@ -1,0 +1,410 @@
+[
+ {
+  "id": "LAT-L-001",
+  "name": "Lateral Izquierdo",
+  "type": "lateral",
+  "nominalWidth": 580,
+  "nominalHeight": 720,
+  "cutWidth": 579.5,
+  "cutHeight": 720,
+  "thickness": 18,
+  "grainDirection": "vertical",
+  "orientation": "x",
+  "edgeBanding": {
+   "front": true
+  },
+  "code": "M1-LAT-L-01"
+ },
+ {
+  "id": "LAT-R-002",
+  "name": "Lateral Derecho",
+  "type": "lateral",
+  "nominalWidth": 580,
+  "nominalHeight": 720,
+  "cutWidth": 579.5,
+  "cutHeight": 720,
+  "thickness": 18,
+  "grainDirection": "vertical",
+  "orientation": "x",
+  "edgeBanding": {
+   "front": true
+  },
+  "code": "M1-LAT-R-01"
+ },
+ {
+  "id": "TRAV-B-003",
+  "name": "Travesaño Trasero",
+  "type": "tie_strip",
+  "nominalWidth": 764,
+  "nominalHeight": 70,
+  "cutWidth": 764,
+  "cutHeight": 69.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "z",
+  "edgeBanding": {
+   "front": true
+  },
+  "notes": "Refuerzo Estructural",
+  "code": "M1-TRB-01"
+ },
+ {
+  "id": "BASE-004",
+  "name": "Base Inferior",
+  "type": "piso",
+  "nominalWidth": 764,
+  "nominalHeight": 580,
+  "cutWidth": 764,
+  "cutHeight": 579.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "y",
+  "edgeBanding": {
+   "front": true
+  },
+  "code": "M1-PIS-01"
+ },
+ {
+  "id": "FUNDO-005",
+  "name": "Fondo",
+  "type": "fondo",
+  "nominalWidth": 764,
+  "nominalHeight": 532,
+  "cutWidth": 764,
+  "cutHeight": 532,
+  "thickness": 6,
+  "grainDirection": "none",
+  "orientation": "z",
+  "edgeBanding": {},
+  "notes": "Fondo embutido/ranurado — sin tapacanto",
+  "code": "M1-FND-01"
+ },
+ {
+  "id": "RODAPIE-FRONTAL-006",
+  "name": "Zócalo Frontal",
+  "type": "baseboard",
+  "nominalWidth": 764,
+  "nominalHeight": 100,
+  "cutWidth": 764,
+  "cutHeight": 99.5,
+  "thickness": 18,
+  "grainDirection": "vertical",
+  "orientation": "z",
+  "edgeBanding": {
+   "front": true
+  },
+  "notes": "Recuo 100mm (estándar marcenaria BR)",
+  "code": "M1-ZOC-01"
+ },
+ {
+  "id": "RODAPIE-TRASERO-007",
+  "name": "Zócalo Trasero",
+  "type": "baseboard",
+  "nominalWidth": 764,
+  "nominalHeight": 100,
+  "cutWidth": 764,
+  "cutHeight": 99.5,
+  "thickness": 18,
+  "grainDirection": "vertical",
+  "orientation": "z",
+  "edgeBanding": {
+   "front": true
+  },
+  "notes": "Recuo 100mm (estándar marcenaria BR)",
+  "code": "M1-ZOC-02"
+ },
+ {
+  "id": "GAV-FF-008",
+  "name": "Frente Gaveta 1",
+  "type": "drawer_front",
+  "nominalWidth": 760,
+  "nominalHeight": 193,
+  "cutWidth": 759,
+  "cutHeight": 192,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "z",
+  "edgeBanding": {
+   "all": true
+  },
+  "notes": "Holgura 2mm/lado",
+  "code": "M1-FGV-01"
+ },
+ {
+  "id": "GAV-LAT-009-1",
+  "name": "Lateral Cajón 1 (1/2)",
+  "type": "drawer_box",
+  "nominalWidth": 500,
+  "nominalHeight": 192,
+  "cutWidth": 500,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "x",
+  "edgeBanding": {
+   "top": true
+  },
+  "code": "M1-CGL-L-01"
+ },
+ {
+  "id": "GAV-LAT-009-2",
+  "name": "Lateral Cajón 1 (2/2)",
+  "type": "drawer_box",
+  "nominalWidth": 500,
+  "nominalHeight": 192,
+  "cutWidth": 500,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "x",
+  "edgeBanding": {
+   "top": true
+  },
+  "code": "M1-CGL-R-01"
+ },
+ {
+  "id": "GAV-EST-010-1",
+  "name": "Frente/Trasera Cajón 1 (1/2)",
+  "type": "drawer_box",
+  "nominalWidth": 702,
+  "nominalHeight": 192,
+  "cutWidth": 702,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "z",
+  "edgeBanding": {
+   "front": true
+  },
+  "code": "M1-CGE-01"
+ },
+ {
+  "id": "GAV-EST-010-2",
+  "name": "Frente/Trasera Cajón 1 (2/2)",
+  "type": "drawer_box",
+  "nominalWidth": 702,
+  "nominalHeight": 192,
+  "cutWidth": 702,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "z",
+  "edgeBanding": {
+   "front": true
+  },
+  "code": "M1-CGE-02"
+ },
+ {
+  "id": "GAV-FUNDO-011",
+  "name": "Fondo Cajón 1",
+  "type": "drawer_bottom",
+  "nominalWidth": 738,
+  "nominalHeight": 500,
+  "cutWidth": 738,
+  "cutHeight": 500,
+  "thickness": 6,
+  "grainDirection": "horizontal",
+  "orientation": "y",
+  "edgeBanding": {
+   "none": true
+  },
+  "notes": "Fondo ranurado 6mm (estándar)",
+  "code": "M1-FCG-01"
+ },
+ {
+  "id": "GAV-FF-012",
+  "name": "Frente Gaveta 2",
+  "type": "drawer_front",
+  "nominalWidth": 760,
+  "nominalHeight": 193,
+  "cutWidth": 759,
+  "cutHeight": 192,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "z",
+  "edgeBanding": {
+   "all": true
+  },
+  "notes": "Holgura 2mm/lado",
+  "code": "M1-FGV-02"
+ },
+ {
+  "id": "GAV-LAT-013-1",
+  "name": "Lateral Cajón 2 (1/2)",
+  "type": "drawer_box",
+  "nominalWidth": 500,
+  "nominalHeight": 192,
+  "cutWidth": 500,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "x",
+  "edgeBanding": {
+   "top": true
+  },
+  "code": "M1-CGL-L-02"
+ },
+ {
+  "id": "GAV-LAT-013-2",
+  "name": "Lateral Cajón 2 (2/2)",
+  "type": "drawer_box",
+  "nominalWidth": 500,
+  "nominalHeight": 192,
+  "cutWidth": 500,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "x",
+  "edgeBanding": {
+   "top": true
+  },
+  "code": "M1-CGL-R-02"
+ },
+ {
+  "id": "GAV-EST-014-1",
+  "name": "Frente/Trasera Cajón 2 (1/2)",
+  "type": "drawer_box",
+  "nominalWidth": 702,
+  "nominalHeight": 192,
+  "cutWidth": 702,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "z",
+  "edgeBanding": {
+   "front": true
+  },
+  "code": "M1-CGE-03"
+ },
+ {
+  "id": "GAV-EST-014-2",
+  "name": "Frente/Trasera Cajón 2 (2/2)",
+  "type": "drawer_box",
+  "nominalWidth": 702,
+  "nominalHeight": 192,
+  "cutWidth": 702,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "z",
+  "edgeBanding": {
+   "front": true
+  },
+  "code": "M1-CGE-04"
+ },
+ {
+  "id": "GAV-FUNDO-015",
+  "name": "Fondo Cajón 2",
+  "type": "drawer_bottom",
+  "nominalWidth": 738,
+  "nominalHeight": 500,
+  "cutWidth": 738,
+  "cutHeight": 500,
+  "thickness": 6,
+  "grainDirection": "horizontal",
+  "orientation": "y",
+  "edgeBanding": {
+   "none": true
+  },
+  "notes": "Fondo ranurado 6mm (estándar)",
+  "code": "M1-FCG-02"
+ },
+ {
+  "id": "GAV-FF-016",
+  "name": "Frente Gaveta 3",
+  "type": "drawer_front",
+  "nominalWidth": 760,
+  "nominalHeight": 193,
+  "cutWidth": 759,
+  "cutHeight": 192,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "z",
+  "edgeBanding": {
+   "all": true
+  },
+  "notes": "Holgura 2mm/lado",
+  "code": "M1-FGV-03"
+ },
+ {
+  "id": "GAV-LAT-017-1",
+  "name": "Lateral Cajón 3 (1/2)",
+  "type": "drawer_box",
+  "nominalWidth": 500,
+  "nominalHeight": 192,
+  "cutWidth": 500,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "x",
+  "edgeBanding": {
+   "top": true
+  },
+  "code": "M1-CGL-L-03"
+ },
+ {
+  "id": "GAV-LAT-017-2",
+  "name": "Lateral Cajón 3 (2/2)",
+  "type": "drawer_box",
+  "nominalWidth": 500,
+  "nominalHeight": 192,
+  "cutWidth": 500,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "x",
+  "edgeBanding": {
+   "top": true
+  },
+  "code": "M1-CGL-R-03"
+ },
+ {
+  "id": "GAV-EST-018-1",
+  "name": "Frente/Trasera Cajón 3 (1/2)",
+  "type": "drawer_box",
+  "nominalWidth": 702,
+  "nominalHeight": 192,
+  "cutWidth": 702,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "z",
+  "edgeBanding": {
+   "front": true
+  },
+  "code": "M1-CGE-05"
+ },
+ {
+  "id": "GAV-EST-018-2",
+  "name": "Frente/Trasera Cajón 3 (2/2)",
+  "type": "drawer_box",
+  "nominalWidth": 702,
+  "nominalHeight": 192,
+  "cutWidth": 702,
+  "cutHeight": 191.5,
+  "thickness": 18,
+  "grainDirection": "horizontal",
+  "orientation": "z",
+  "edgeBanding": {
+   "front": true
+  },
+  "code": "M1-CGE-06"
+ },
+ {
+  "id": "GAV-FUNDO-019",
+  "name": "Fondo Cajón 3",
+  "type": "drawer_bottom",
+  "nominalWidth": 738,
+  "nominalHeight": 500,
+  "cutWidth": 738,
+  "cutHeight": 500,
+  "thickness": 6,
+  "grainDirection": "horizontal",
+  "orientation": "y",
+  "edgeBanding": {
+   "none": true
+  },
+  "notes": "Fondo ranurado 6mm (estándar)",
+  "code": "M1-FCG-03"
+ }
+]

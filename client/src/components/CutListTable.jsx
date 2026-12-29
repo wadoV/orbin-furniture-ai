@@ -257,7 +257,7 @@ export default function CutListTable({ cutList, selectedPieceIds, onSelectPiece,
                 }`}
                 title={exceedsMdfPlate ? plateOverflowTitle(plateIssue) : t('cl_row_title')}
               >
-                <td className={`px-3 py-2.5 font-mono text-xs ${selected ? 'text-primary font-bold' : 'text-muted'}`}>{p.id}</td>
+                <td className={`px-3 py-2.5 font-mono text-xs ${selected ? 'text-primary font-bold' : 'text-muted'}`}>{p.code ?? p.id}</td>
                 <td className={`px-3 py-2.5 font-medium ${selected ? 'text-primary' : 'text-white'}`}>
                   {localizePieceName(p.name, lang)}
                   {exceedsMdfPlate && (

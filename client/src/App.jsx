@@ -40,6 +40,7 @@ import DEMO_BASE_MODULE from './data/demoBaseModule.js'
 import { nextRotation, normalizeRotation } from './lib/dimensionLayout.js'
 import { getConfirmedView, isUnconfirmedProposal, applyConfirmedProposal, proposalReplacesDesign } from './lib/proposalView.js'
 import { computeDesignTotals } from './lib/designTotals.js'
+import { stampPieceCodes, stampModuleAt } from './engine/pieceCodes.js'
 import { arePricesSettled } from './engine/PricingEngine.js'
 import { buildWorkshopModules } from './data/workshopTemplates.js'
 
@@ -1123,7 +1124,15 @@ export default function App() {
   // ★ 2026-12-27 (Tarea 3): REVERTIDO el criterio de arriba. La propuesta pendiente de la IA NO es parte
   //   del diseño: el despiece/totales salen sólo de lo CONFIRMADO (módulos). La propuesta se ve únicamente
   //   como fantasma aparte en el visor, rotulado «propuesta no confirmada» (ver lib/proposalView.js).
-  const { shownResult } = getConfirmedView({ modules, selectedModuleId })
+  const { shownResult: shownRaw } = getConfirmedView({ modules, selectedModuleId })
+  // ★ Ronda 2B · T3: código único de pieza (M{n}-TIPO[-L|R]-NN), el MISMO que usan CSV, etiquetas, folha, DXF y DAE.
+  //   Se sella acá porque el índice del módulo en el proyecto sólo se conoce desde `modules`.
+  const codedModules = useMemo(() => stampPieceCodes(modules), [modules])
+  const shownResult = useMemo(() => {
+    if (!shownRaw) return shownRaw
+    const idx = (modules || []).findIndex(m => m.id === shownRaw.id)
+    return stampModuleAt(shownRaw, idx >= 0 ? idx : (modules || []).length)
+  }, [shownRaw, modules])
   // ★ 2026-12-27 (Tarea 6 · B): UN total del diseño, calculado UNA vez desde la cotización sobre lo
   //   confirmado; encabezado y Resumo leen este mismo objeto (antes cada vista recalculaba/animaba).
   const designTotals = useMemo(
@@ -1394,7 +1403,7 @@ export default function App() {
               {currentResult && <CarpentryAdvisor design={currentResult} />}
               {modules.length > 0 && showExports && (
                 <ExportPanel
-                  modules={modules}
+                  modules={codedModules}
                   captureWireframe={() => captureWireframeRef.current?.()}
                   captureIsometric={() => captureIsometricRef.current?.()}
                   captureView={(kind) => cadCaptureRef.current?.(kind)}

@@ -48,7 +48,7 @@ export function cutListHeaders(lang, unit) {
 export function cutListRow(p, { lang, unit }) {
   const g = grossOf(p), n = netOf(p)
   return [
-    p.id,
+    p.code ?? p.id,   // T3 (R2B): código único de pieza física; el id del motor sólo si la fila no fue sellada
     localizePieceName(p.name, lang),
     pieceTypeLabel(p.type, lang),
     dimNum(g.w, unit),
