@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-import { calculateQuote } from './PricingEngine.js'
-import { summarizePieces, edgeLengthMm, pieceAreaM2 } from './pieceCosting.js'
+import { calculateQuote, HARDWARE_MATRIX, LABOR_PER_M2, LABOR_PER_M2_ENVELOPE } from './PricingEngine.js'
+import { summarizePieces, edgeLengthMm, pieceAreaM2, isBackPanelPiece } from './pieceCosting.js'
 import { computeDesignTotals, breakdownAddsUp } from '../lib/designTotals.js'
 import { MATERIALS_DB, EDGE_BANDING_COSTS } from '../data/materials.js'
 const { generateProject } = createRequire(import.meta.url)('../../../server/src/engine/closetEngine.js')
@@ -25,22 +25,64 @@ test('geometría del canto = la del motor (generateCutList): left/right → alto
   assert.equal(edgeLengthMm({ width: 764, height: 532, edgeBanding: {} }), 0)   // fondo embutido: sin canto
 })
 
-test('dorado: cada línea de material y canto se deriva de las piezas (área bruta × precio · metros de canto × precio/m)', () => {
+test('dorado: cada línea de material y canto se deriva de las piezas (cuerpo × MDF · fondos 6 mm × Fondo HDF · canto × precio/m)', () => {
   const m = mod(DORADO)
   const q = calculateQuote([m])
   const s = summarizePieces(m.pieces)
   assert.equal(s.pieceCount, 25)
   const area = m.pieces.reduce((a, p) => a + p.width * p.height * p.quantity, 0) / 1e6
+  const back = m.pieces.filter(isBackPanelPiece).reduce((a, p) => a + p.width * p.height * p.quantity, 0) / 1e6
   assert.ok(Math.abs(s.areaM2 - area) < 1e-9)
-  assert.equal(q.materials.length, 1)
-  assert.equal(q.materials[0].cost, c(area * PRICE))
-  assert.equal(q.materialTotal, c(area * PRICE))
+  assert.ok(Math.abs(back - 1.5134) < 1e-4, 'fondo del módulo + 3 fondos de gaveta = 1,5134 m²')
+  const body = q.materials.find(r => r.id === 'mdf_18'), fondo = q.materials.find(r => r.id === 'fondo_hdf')
+  assert.equal(body.cost, c((area - back) * PRICE))
+  assert.equal(fondo.cost, c(back * HARDWARE_MATRIX.back_panel.unitCost))
+  assert.equal(fondo.costPerM2, 6)
+  assert.equal(q.materialTotal, c(c((area - back) * PRICE) + c(back * 6)))
   const meters = m.pieces.reduce((a, p) => a + edgeLengthMm(p) * p.quantity, 0) / 1000
   assert.equal(q.edgeBanding.meters, c(meters))
   assert.equal(q.edgeBanding.cost, c(meters * EDGE_BANDING_COSTS.thin))
-  assert.equal(q.labor, c(area * 18))
+  assert.equal(LABOR_PER_M2, 8.73)
+  assert.equal(q.labor, c(area * 8.73))
   assert.equal(q.materialSource, 'pieces')
   assert.equal(q.complete, true)
+})
+
+test('dorado RATIFICADO: materiales 58,72 · canto 13,94 · herrajes 33,90 · mano de obra 42,10 → 256,15 sin bancada / 292,14 con bancada', () => {
+  const con = calculateQuote([mod(DORADO)]), sin = calculateQuote([mod({ ...DORADO, hasCountertop: false })])
+  for (const q of [con, sin]) { assert.equal(q.materialTotal, 58.72); assert.equal(q.edgeBanding.cost, 13.94); assert.equal(q.hardware.total, 33.9); assert.equal(q.labor, 42.1) }
+  assert.equal(sin.finalPrice, 256.15)
+  assert.equal(con.finalPrice, 292.14)
+})
+
+test('piezas de fondo: solo fondo/fondo de gaveta de ≤ 6 mm; un fondo estructural de 15 mm (aéreo) se cobra con el material del diseño', () => {
+  const aereo = mod({ moduleType: 'aereo', width: 800, height: 700, depth: 350, thickness: 18, backThickness: 6, materialId: 'mdf_18', numShelves: 1, hasDoors: true, numDoors: 2 })
+  const f = aereo.pieces.find(p => p.type === 'fondo')
+  assert.equal(f.thickness, 15)
+  assert.equal(isBackPanelPiece(f), false)
+  assert.equal(calculateQuote([aereo]).materials.some(r => r.id === 'fondo_hdf'), false)
+  assert.equal(isBackPanelPiece({ type: 'fondo', thickness: 6 }), true)
+  assert.equal(isBackPanelPiece({ type: 'drawer_bottom', thickness: 6 }), true)
+  assert.equal(isBackPanelPiece({ type: 'lateral', thickness: 6 }), false)
+})
+
+test('si el material de fondo no tiene precio en el catálogo: MATERIAL_UNPRICED y cotización incompleta (sin fallback al MDF)', () => {
+  const saved = HARDWARE_MATRIX.back_panel
+  try {
+    delete HARDWARE_MATRIX.back_panel
+    const q = calculateQuote([mod(DORADO)])
+    assert.equal(q.complete, false)
+    assert.ok(q.warnings.some(w => w.code === 'MATERIAL_UNPRICED' && w.materialId === 'fondo'))
+    assert.equal(q.materials.find(r => r.id === 'fondo_hdf').cost, 0)
+    assert.equal(q.materialTotal, c((summarizePieces(mod(DORADO).pieces).bodyAreaM2) * PRICE))
+  } finally { HARDWARE_MATRIX.back_panel = saved }
+})
+
+test('mano de obra: 8,73 USD/m² sobre el despiece; los módulos sin despiece conservan la tarifa de envolvente (18)', () => {
+  assert.equal(LABOR_PER_M2_ENVELOPE, 18)
+  const old = { id: 'OLD', configuration: { moduleType: 'standard', materialId: 'mdf_18', width: 800, height: 720, depth: 580, hasDoors: true, numDoors: 2 }, pieces: [] }
+  const q = calculateQuote([old])
+  assert.ok(Math.abs(q.labor - q.totalMaterialM2 * 18) < 0.2, `${q.labor} vs ${q.totalMaterialM2 * 18}`)   // totalMaterialM2 va redondeado a 2 decimales
 })
 
 test('total = suma de líneas, al centavo, en casos con y sin puertas, aéreo, closet y proyecto mixto', () => {
@@ -72,7 +114,8 @@ test('el precio se mueve SI Y SOLO SI cambia el despiece real (área o canto), e
 test('material desconocido o ausente en un diseño con despiece: NO se sustituye por MDF 18, se declara', () => {
   const m = mod(DORADO)
   const q = calculateQuote([{ ...m, configuration: { ...m.configuration, materialId: 'inexistente_99' } }])
-  assert.equal(q.materialTotal, 0)
+  assert.equal(q.materials.find(r => r.id === 'inexistente_99').cost, 0)   // el cuerpo no se cobra como MDF 18 (los fondos de 6 mm sí llevan su precio de fondo)
+  assert.equal(q.materialTotal, q.materials.find(r => r.id === 'fondo_hdf').cost)
   assert.equal(q.complete, false)
   assert.equal(q.warnings[0].code, 'MATERIAL_UNPRICED')
   const q2 = calculateQuote([{ ...m, configuration: { ...m.configuration, materialId: undefined, material: undefined } }])

@@ -6,7 +6,7 @@
  * y los precios usan la tabla estática (el fetch a /api/prices falla en silencio, como offline).
  *
  * Qué fija:
- *  · El caso dorado en mm es IDÉNTICO en los tres idiomas: 25 piezas y $345,94 (PROPUESTO R3A: precio desde el despiece; antes $180,71 de envolvente; el número no depende
+ *  · El caso dorado en mm es IDÉNTICO en los tres idiomas: 25 piezas y $245,43 (RATIFICADO 2026-12-29: precio desde el despiece con fondos a «Fondo HDF» y mano de obra 8,73 USD/m²; antes $180,71 de envolvente; el número no depende
  *    del idioma ni de la unidad de visualización; solo cambia cómo se ESCRIBE).
  *  · Etiquetas del desglose de costos siguen al idioma (nada de «Materiales» en modo PT).
  *  · El aviso de repisa conserva VERBATIM los textos aprobados por Jess.
@@ -103,9 +103,9 @@ describe('ACEPTACIÓN POR IDIOMA — caso dorado con render', () => {
     globalThis.__mod = mod
   })
 
-  it('caso dorado en mm: 25 piezas y $345,94 (PROPUESTO R3A) — independiente del idioma', () => {
+  it('caso dorado en mm: 25 piezas y $245,43 (RATIFICADO 2026-12-29) — independiente del idioma', () => {
     assert.equal(totals.pieceCount, 25)
-    assert.equal(totals.total.toFixed(2), '345.94')
+    assert.equal(totals.total.toFixed(2), '245.43')
   })
 
   for (const lang of ['PT', 'ES', 'EN']) {
@@ -115,7 +115,7 @@ describe('ACEPTACIÓN POR IDIOMA — caso dorado con render', () => {
       const html = nbsp(strip(H.renderPricing([globalThis.__mod], totals)))
       const T = H.translations[lang]
       // total según locale del idioma elegido
-      const expectedTotal = { PT: '$ 345,94', ES: '$345,94', EN: '$345.94' }[lang]
+      const expectedTotal = { PT: '$ 245,43', ES: '$245,43', EN: '$245.43' }[lang]
       assert.ok(html.includes(expectedTotal), `${lang}: falta el total «${expectedTotal}» en: ${html.slice(0, 400)}`)
       // contador de piezas con la etiqueta del idioma
       assert.ok(html.includes(`25 ${T.pd_pieces_short}`), `${lang}: contador «25 ${T.pd_pieces_short}»`)
@@ -158,7 +158,7 @@ describe('ACEPTACIÓN POR IDIOMA — caso dorado con render', () => {
     for (const unit of ['mm', 'cm', 'in']) {
       store.orbin_lang = 'PT'; store.orbin_unit = unit
       const html = nbsp(strip(H.renderPricing([globalThis.__mod], totals)))
-      assert.ok(html.includes('$ 345,94'), `unidad ${unit}: el total cambió`)
+      assert.ok(html.includes('$ 245,43'), `unidad ${unit}: el total cambió`)
     }
   })
 

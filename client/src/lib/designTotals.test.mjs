@@ -37,12 +37,12 @@ test('herrajes: sin puertas no hay bisagras; sin puertas ni gavetas no hay manij
 })
 
 // ★ Fase 3 · R3A — el candado 5-A fijaba el precio de la ENVOLVENTE ($190 / $180) con piezas de relleno.
-//   Ahora el precio sale del despiece, así que el candado se rehace sobre el módulo REAL generado por el motor.
-//   Valores **PROPUESTOS** (pendientes de ratificación del dueño): 18 mm → $267 · 15 mm → $255.
-test('candado 5-A (PROPUESTO R3A): módulo simple 800×720×580 generado → $267 en 18mm, $255 en 15mm (al dólar)', () => {
+//   Ahora el precio sale del despiece, así que el candado se rehace sobre el módulo REAL generado por el motor,
+//   con los ajustes RATIFICADOS 2026-12-29 (fondos a «Fondo HDF», mano de obra 8,73 USD/m²): 18 mm → $209 · 15 mm → $198.
+test('candado 5-A (RATIFICADO 2026-12-29): módulo simple 800×720×580 generado → $209 en 18mm, $198 en 15mm (al dólar)', () => {
   const gen = (materialId, thickness) => [{ ...generateProject({ moduleType: 'standard', width: 800, height: 720, depth: 580, thickness, backThickness: 6, materialId, numShelves: 1, numDrawers: 0, hasDoors: true, numDoors: 2, hasCountertop: true }), id: 'M1' }]
-  assert.equal(Math.round(computeDesignTotals(gen('mdf_18', 18)).total), 267)
-  assert.equal(Math.round(computeDesignTotals(gen('mdf_15', 15)).total), 255)
+  assert.equal(Math.round(computeDesignTotals(gen('mdf_18', 18)).total), 209)
+  assert.equal(Math.round(computeDesignTotals(gen('mdf_15', 15)).total), 198)
 })
 
 test('árbol, Resumo y encabezado cuentan la misma lista de piezas', () => {
