@@ -302,17 +302,22 @@ function generateBaseRegrueso(params = {}) {
     'Base 1520 × 524 × 15. Apoyada sobre el zócalo de 50mm.')
 
   // ── 5. Regrueso de borde de la base (2 capas de 15mm = 30mm) ────────────────
-  // ★ FIX R3/R4/R5: Regrueso Base arranca en y = BH+T (sobre la base), no en PLINTH_REVEAL.
-  //   Antes: y_centro = PLINTH_REVEAL + height/2 = 35+20=55, rango [35,75] → colisionaba con
-  //   Base [50,65] (R3), Zócalo [0,50] (R4) y Puertas que arrancan en 68 (R5).
-  //   Ahora: y_centro = BH+T + height/2 → rango empieza en BH+T=65, puertas en BH+T+gap=68 ✓
+  // ★ R3B·T1 — DATUM del taller: el falso regrueso arranca en y = BH − 15 = PLINTH_REVEAL (35),
+  //   NO sobre la base (65). Es la medida que pidió el taller: rodapié visible de 3,5cm; la banda de
+  //   40mm (y 35→75) cubre los 15mm superiores del zócalo frontal, el canto de la base (50→65) y 10mm
+  //   por encima. El FIX R3/R4/R5 de 2026-10 la había subido a y=65 para silenciar tres solapes del
+  //   trinquete (base, zócalo frontal, puertas) y con eso el rodapié visible pasaba de 35 a 65.
+  //   Los solapes con base/zócalo frontal son la propia banda encolada sobre el canto: se declaran en
+  //   pieceFrame.invariants.test.js (DECLARED_JOINTS). El de las puertas (68→75 = 7mm) es la DECISIÓN
+  //   de taller R5 ya registrada en KNOWN_VIOLATIONS.
+  const regruesoBaseY = BASE_REGRUESO_PLINTH_REVEAL + baseRegruesoHeight / 2
   add('Regrueso Base 1', 'regrueso', baseW, baseRegruesoHeight, T, 1,
-    W / 2, BH + T + baseRegruesoHeight / 2, T / 2, 'horizontal', { front: true },
-    `Efecto regrueso de borde al frente: 40mm de alto, primera capa de 15mm. ` +
-    `Arranca sobre la base (y=${BH + T}mm).`)
+    W / 2, regruesoBaseY, T / 2, 'horizontal', { front: true },
+    `Efecto regrueso de borde al frente: ${baseRegruesoHeight}mm de alto, primera capa de 15mm. ` +
+    `Arranca en y=${BASE_REGRUESO_PLINTH_REVEAL}mm: deja ${BASE_REGRUESO_PLINTH_REVEAL}mm de rodapié visible.`)
   add('Regrueso Base 2', 'regrueso', baseW, baseRegruesoHeight, T, 1,
-    W / 2, BH + T + baseRegruesoHeight / 2, 1.5 * T, 'horizontal', { front: true },
-    'Efecto regrueso de borde al frente: 40mm de alto, segunda capa de 15mm (30mm total). ★ FIX R3/R4/R5')
+    W / 2, regruesoBaseY, 1.5 * T, 'horizontal', { front: true },
+    'Efecto regrueso de borde al frente: segunda capa de 15mm (30mm total), a ras de la primera.')
 
   // ── 6. Zócalo: bloque de 460mm de profundidad + frente de MDF ───────────────
   add('Zócalo Frontal', 'baseboard', baseW, BH, T, 1,
