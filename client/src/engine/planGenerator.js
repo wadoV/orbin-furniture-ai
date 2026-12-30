@@ -969,22 +969,29 @@ export function generateConjuntoPlanSVG(modules, options = {}) {
   return s
 }
 
-// TASK 3: FUTURE-PROOF DYNAMIC QR HOOKS (60x40mm thermal sticker)
+// Etiqueta térmica 60x40 mm (vía SVG). ★ Fase 5 · T6 (decisión A6 del dueño): SIN QR — igual que labelsPdf.js.
+//   En el lugar del antiguo placeholder va el LOGO de la empresa; sin logo no se dibuja nada (ni QR ni recuadro) y el
+//   texto usa todo el ancho. `projectId` se conserva en la firma por compatibilidad (ya no se imprime: era la URL del QR).
 // ★ 2026-07-26 — `lang` es OPCIONAL (llamadas existentes siguen funcionando), pero
 //   DEBE pasarse el mismo idioma que el plano. Esta etiqueta se pega a la pieza física:
 //   si el plano dice "Left Side Panel" y el sticker dice "Lateral Izquierdo", el
 //   operario no puede emparejarlos. Es la superficie donde la incoherencia duele.
-export function generatePieceStickerSVG(piece, projectId, lang) {
-  const url = `https://orbin.app/track/piece?id=${piece.id}&proj=${projectId || 'mvp'}`;
-  // 60x40mm sticker roughly maps to 226x151 pixels at 96 DPI
+export function generatePieceStickerSVG(piece, projectId, lang, logo = null) {
+  const hasLogo = !!(logo && logo.dataUrl)
+  const tx = hasLogo ? 100 : 10
+  // logo: caja de 80×80 (donde estaba el QR), proporción conservada
+  const lw = Math.max(1, num(logo && logo.w, 1)), lh = Math.max(1, num(logo && logo.h, 1))
+  const k = Math.min(80 / lw, 80 / lh)
+  const iw = lw * k, ih = lh * k
+  const img = hasLogo
+    ? `<image href="${esc(logo.dataUrl)}" x="${10 + (80 - iw) / 2}" y="${10 + (80 - ih) / 2}" width="${iw}" height="${ih}"/>`
+    : ''
+  const code = (piece && (piece.code || piece.id)) || ''
   return `<svg viewBox="0 0 226 151" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif">
     <rect width="100%" height="100%" fill="white" />
-    <!-- Placeholder for Barcode/QR Code Hook -->
-    <rect x="10" y="10" width="80" height="80" fill="none" stroke="black" stroke-dasharray="2 2"/>
-    <text x="50" y="55" font-size="10" text-anchor="middle" fill="black">QR_HOOK</text>
-    
-    <text x="100" y="25" font-size="12" font-weight="bold" fill="black">${esc(localizePieceName(piece.name, lang) || 'PIEZA')}</text>
-    <text x="10" y="110" font-size="9" fill="black">${url}</text>
+    ${img}
+    <text x="${tx}" y="25" font-size="12" font-weight="bold" fill="black">${esc(localizePieceName(piece.name, lang) || 'PIEZA')}</text>
+    <text x="${tx}" y="110" font-size="9" fill="black">${esc(code)}</text>
   </svg>`;
 }
 
