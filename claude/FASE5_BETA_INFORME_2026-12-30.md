@@ -76,3 +76,21 @@ El dorado (0 puertas, 25 piezas) no genera ninguna pieza de puerta ni 798×253 e
 2. Subir `claude/evidencia_fase5/` al chat para Céu.
 3. `claude/evidencia_fase1/_harness/door798.response.json` sigue modificado y fuera de todos los commits.
 4. Decisión abierta: RLS de `beta_feedback` (insert anónimo sin límite) → revisión semanal del lab.
+
+## Merge a main (2026-12-30)
+
+- Respaldo de main antes del merge: `backup/main-pre-merge-fase5-2026-12-30` → `b2e37c1`
+- Merge: `c344b3b` (`git merge --no-ff fase5-beta-rotulo`, rama @ `0961bd5`)
+- HEAD resultante: `c344b3b`
+- Push: no realizado (lo hace Eduardo).
+
+Gates sobre main tras el merge:
+
+- Servidor: 968/968 (engine 748, ai 61, health 6, routes 153).
+- Cliente: 310/310.
+- verify-integrity: BLINDAJE OK.
+- Build (`vite build`): OK. El `client/dist/index.html` que regenera el build se restauró a HEAD para no dejar cambios sueltos.
+- Dorado $ 256,15 / $ 292,14: cubierto por las aserciones de cliente (`betaStamp`, `fase5T7BancadaReferencia`, `labelsBom`, `precioDesdeDespiece`), todas en verde. No se regeneró `_gen/gen_dorado.mjs` para no sobrescribir la evidencia.
+- Candados: no identifiqué un script separado de candados; la cobertura es la de los tests de servidor y cliente anteriores.
+
+Incidente en el merge: el primer intento se interrumpió a medias (index.lock y archivos que git no pudo reemplazar en la carpeta conectada). Se restauró el árbol a main, se eliminaron solo los archivos sin seguimiento que el merge fallido había creado (todos presentes en el árbol de fase5) y se reintentó el merge sin pérdida. El cambio local de `claude/evidencia_fase1/_harness/door798.response.json` (suelto, previo al merge) se conservó sin tocar.
