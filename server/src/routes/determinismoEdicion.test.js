@@ -92,9 +92,10 @@ describe('S2 · backMount es reversible (Automático recalcula siempre)', () => 
       assert.equal(back.cutList.length, 25)
     })
   }
-  it('el aviso BACK_MOUNT_TAMPONADO_ADDED viaja con el diseño que muestra el control', async () => {
+  it('el aviso BACK_MOUNT_TAMPONAMIENTO_SIN_TAMPONADO viaja con el diseño que muestra el control (y no agrega paneles)', async () => {
     const mid = await edit(await gen(), { backMount: 'tamponamiento' })
-    assert.ok((mid.specAdjustments || []).some(a => a.code === 'BACK_MOUNT_TAMPONADO_ADDED'))
+    assert.ok((mid.specAdjustments || []).some(a => a.code === 'BACK_MOUNT_TAMPONAMIENTO_SIN_TAMPONADO'))
+    assert.equal(mid.cutList.length, 25)
   })
 })
 

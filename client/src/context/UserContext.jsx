@@ -24,6 +24,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef } f
 import { supabase, signInWithGoogle } from '../lib/supabase.js'
 import { api } from '../api/client.js'
 import { DEMO_MODE, DEMO_TALLER_USER } from '../config/demoMode.js'
+import { PLANS } from '../config/planCapabilities.js'
 
 // Código promocional ingresado ANTES de tener una sesión real (ej. durante el
 // formulario de registro, previo a confirmar el email). Solo guarda el texto
@@ -31,26 +32,8 @@ import { DEMO_MODE, DEMO_TALLER_USER } from '../config/demoMode.js'
 // existe una sesión autenticada (ver redeemPendingPromo más abajo).
 const PENDING_PROMO_KEY = 'orbin-pending-promo'
 
-export const PLANS = {
-  free: {
-    id: 'free', name: { ES: 'Gratuito', PT: 'Gratuito', EN: 'Free' },
-    price: { BRL: 0, USD: 0 }, maxModules: 3, aiChat: false,
-    thicknesses: [18], exportPDF: false, exportCSV: false,
-    exportCNC: false, exportBOM: false, unlimitedAI: false, priority: 0,
-  },
-  pro: {
-    id: 'pro', name: { ES: 'Marceneiro Pro', PT: 'Marceneiro Pro', EN: 'Pro' },
-    price: { BRL: 99, USD: 19 }, maxModules: Infinity, aiChat: true,
-    thicknesses: [15, 18, 25], exportPDF: true, exportCSV: true,
-    exportCNC: false, exportBOM: false, unlimitedAI: true, priority: 1,
-  },
-  enterprise: {
-    id: 'enterprise', name: { ES: 'Industrial / Empresa', PT: 'Industrial / Empresa', EN: 'Enterprise' },
-    price: { BRL: 249, USD: 49 }, maxModules: Infinity, aiChat: true,
-    thicknesses: [15, 18, 25], exportPDF: true, exportCSV: true,
-    exportCNC: true, exportBOM: true, unlimitedAI: true, priority: 2,
-  },
-}
+// PLANS vive en config/planCapabilities.js (fuente única, módulo puro). Se re-exporta para no romper importadores.
+export { PLANS }
 
 // ★ DEMO BYPASS CONDICIONAL [2026-10-09] — piloto industrial.
 // Antes (mismo día) el perfil demo estaba CABLEADO: defaultUser era siempre el demo
@@ -392,6 +375,8 @@ export function UserProvider({ children }) {
   const canExportCSV      = planConfig.exportCSV
   const canExportCNC      = planConfig.exportCNC
   const canExportBOM      = planConfig.exportBOM
+  const canExportDXF      = planConfig.exportDXF === true   // T4 «Verdad de planes»: Pro o superior
+  const canExportDAE      = planConfig.exportDAE === true
   const canUseChat        = planConfig.aiChat
   const allowedThicknesses = planConfig.thicknesses
 
@@ -399,7 +384,7 @@ export function UserProvider({ children }) {
     <UserContext.Provider value={{
       user, plan: user.plan, planConfig, isFree, isPro, isEnterprise,
       isLoading: user.loading, login, register, loginWithGoogle, logout, upgradePlan, applyPromoCode,
-      canAddModule, canExportPDF, canExportCSV, canExportCNC, canExportBOM,
+      canAddModule, canExportPDF, canExportCSV, canExportCNC, canExportBOM, canExportDXF, canExportDAE,
       canUseChat, allowedThicknesses, PLANS, companySettings, updateCompanySettings, verifyCode,
       resendCode, refreshPlan,
     }}>

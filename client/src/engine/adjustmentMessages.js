@@ -131,10 +131,10 @@ const ADJUSTMENT_TEMPLATES = {
     'Fundo do aéreo elevado de {requested}mm para {applied}mm (estrutural aparafusado): o fundo transmite a carga ao trilho de parede.',
     'Wall cabinet back panel upgraded from {requested}mm to {applied}mm (screwed structural): back panel transfers weight to wall rail.'
   ],
-  BACK_MOUNT_TAMPONADO_ADDED: [
-    'Fondo «con tamponamiento»: se agregó tamponado en ambos laterales (cierra el canto del fondo sobrepuesto).',
-    'Fundo «com tamponamento»: foi adicionado tamponamento nos dois laterais (fecha a borda do fundo sobreposto).',
-    'Back panel «with tamponamento»: closing panels were added on both sides (they cover the edge of the overlay back panel).'
+  BACK_MOUNT_TAMPONAMIENTO_SIN_TAMPONADO: [
+    'Fondo «con tamponamiento»: esta opción solo define el montaje del fondo (sobrepuesto) y no agrega paneles. Como el mueble no lleva tamponado, el fondo lleva tapacanto; para cerrar su canto elegí «Tamponado» en los laterales.',
+    'Fundo «com tamponamento»: esta opção só define a montagem do fundo (sobreposto) e não adiciona painéis. Como o móvel não leva tamponamento, o fundo leva fita de borda; para fechar a borda escolha «Tamponado» nos laterais.',
+    'Back panel «with tamponamento»: this option only sets how the back panel is mounted (overlay) and adds no panels. Since the cabinet has no closing panels, the back panel gets edge banding; to cover its edge choose «Tamponado» on the sides.'
   ],
   NICHE_HEIGHT_ADJUSTED: [
     'Nicho de {requested}mm no deja altura mínima de puerta (150mm): ajustado a {applied}mm.',

@@ -2,8 +2,10 @@
  * Orbin AI - ExportPanel v2.1
  * STRICT PLAN ENFORCEMENT:
  *   free       → ALL exports blocked
- *   pro        → CSV lista de corte + Plano Ejecutivo 2D
- *   enterprise → ALL: Plano + Etiquetas Térmicas 60x40mm + CNC + BOM + CSV
+ *   pro        → CSV lista de corte + Plano Ejecutivo 2D + DXF (AutoCAD) + SketchUp/DAE   (T4 «Verdad de planes»)
+ *   enterprise → ALL: Plano + Etiquetas Térmicas 60x40mm + CNC + BOM + CSV + DXF + SketchUp
+ * Fuente única de las capacidades: config/planCapabilities.js (PLANS). DXF/DAE se generan en el navegador: la compuerta
+ * es de cliente (botón bloqueado + assertExportAllowed dentro de exportDesign); el servidor no sirve exportaciones.
  *
  * SECURITY: captureWireframe() READ-ONLY. No mutation of modules or renderer state.
  * PROTECTED: Does not touch Viewer3D.jsx or closetEngine.js.
@@ -386,7 +388,7 @@ function LockedBtn({ label, tier = 'Pro', reason }) {
 export default function ExportPanel({ modules: modulesRaw = [], captureWireframe = null, captureIsometric = null, captureView = null }) {
   const modules = useMemo(() => stampPieceCodes(modulesRaw || []), [modulesRaw])   // T3: código único idempotente
   const { t, lang, unit } = usePreferences()
-  const { canExportPDF, canExportCSV, canExportCNC, canExportBOM, isEnterprise, isPro, isFree, user, companySettings, updateCompanySettings } = useUser()
+  const { canExportPDF, canExportCSV, canExportCNC, canExportBOM, canExportDXF, canExportDAE, plan, isEnterprise, isPro, isFree, user, companySettings, updateCompanySettings } = useUser()
   const [exporting,      setExporting]      = useState(null)
   const [success,        setSuccess]        = useState(null)
   const [error,          setError]          = useState(null)
@@ -438,7 +440,7 @@ export default function ExportPanel({ modules: modulesRaw = [], captureWireframe
   const handleExport = async (fmtId) => {
     setExporting(fmtId); setError(null); setSuccess(null)
     try {
-      const r = await exportDesign(fmtId, modules)
+      const r = await exportDesign(fmtId, modules, { plan })   // la compuerta de plan corre dentro de exportDesign
       downloadBlob(r.blob, r.filename)
       trackEvent(EVENTS.FILE_EXPORTED, { format: fmtId })
       setSuccess(fmtId); setTimeout(()=>setSuccess(null), 2500)
@@ -902,6 +904,7 @@ export default function ExportPanel({ modules: modulesRaw = [], captureWireframe
 
       {/* ── 4. DXF + GLTF ─────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-3">
+        {canExportDXF ? (
         <button onClick={()=>handleExport('dxf')} disabled={!!exporting}
           className="relative overflow-hidden group w-full text-left p-3.5 rounded-xl border border-blue-500/30 bg-gradient-to-br from-blue-950/40 via-surface-3 to-surface-2 hover:border-blue-400 transition-all active:scale-[0.99] disabled:opacity-50">
           <div className="flex items-start gap-3">
@@ -917,6 +920,8 @@ export default function ExportPanel({ modules: modulesRaw = [], captureWireframe
             </div>
           </div>
         </button>
+        ) : <LockedBtn label={t('export_dxf')} tier="Pro" reason={t('plan_free_export_banner')} />}
+        {canExportDAE ? (
         <button onClick={()=>handleExport('dae')} disabled={!!exporting}
           className="relative overflow-hidden group w-full text-left p-3.5 rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/40 via-surface-3 to-surface-2 hover:border-emerald-400 transition-all active:scale-[0.99] disabled:opacity-50">
           <div className="flex items-start gap-3">
@@ -932,6 +937,7 @@ export default function ExportPanel({ modules: modulesRaw = [], captureWireframe
             </div>
           </div>
         </button>
+        ) : <LockedBtn label={isPT?'SketchUp (grupos editáveis)':isES?'SketchUp (grupos editables)':'SketchUp (editable groups)'} tier="Pro" reason={t('plan_free_export_banner')} />}
       </div>
 
       {/* ── 5. CNC + NESTING — Enterprise ─────────────────────────────────── */}

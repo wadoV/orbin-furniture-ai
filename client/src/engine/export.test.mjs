@@ -21,7 +21,7 @@ const mockModules = [
 ];
 
 test('Export DXF format', async () => {
-  const result = await exportDesign('dxf', mockModules);
+  const result = await exportDesign('dxf', mockModules, { plan: 'pro' });
   assert.ok(result.blob, 'dxf blob is not defined');
   const text = await result.blob.text();
   assert.ok(text.includes('TABLES'), 'dxf missing TABLES section');
@@ -30,7 +30,7 @@ test('Export DXF format', async () => {
 });
 
 test('Export DAE/SKP format', async () => {
-  const result = await exportDesign('dae', mockModules);
+  const result = await exportDesign('dae', mockModules, { plan: 'pro' });
   assert.ok(result.blob, 'dae blob is not defined');
   const text = await result.blob.text();
   assert.ok(text.includes('<node'), 'dae missing <node tag');

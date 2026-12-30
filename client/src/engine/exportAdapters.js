@@ -5,6 +5,7 @@
  * Formatos: DXF (AutoCAD), DAE/COLLADA + OBJ + GLTF (SketchUp/Blender/3D), CNC (G-code), CSV.
  */
 import { generateFactoryCutlist } from './CutlistGenerator.js'
+import { assertExportAllowed } from '../config/planCapabilities.js'
 import { AEREO_MOUNT } from './domainConstants.js'
 import { MATERIAL, shopPlateOf } from './constants.js'
 import { materialInfo } from './shopDocs.js'
@@ -401,6 +402,8 @@ const adapters={dxf:new DXFAdapter(),dae:new DAEAdapter(),obj:new OBJAdapter(),g
 const ALIAS={skp:'dae'} // SketchUp → COLLADA
 
 export async function exportDesign(format,modules,options={}){
+  // ★ T4 «Verdad de planes»: compuerta de plan (config/planCapabilities.js, fuente única). Sin `options.plan` = free (fail-closed).
+  assertExportAllowed(format,options.plan)
   const key=ALIAS[format]||format;const adapter=adapters[key]
   if(!adapter)throw new Error(`Unknown export format: ${format}. Available: ${Object.keys(adapters).concat(Object.keys(ALIAS)).join(', ')}`)
   const v=adapter.validate(modules);if(!v.valid)throw new Error(`Export validation failed: ${v.errors.join('; ')}`)
