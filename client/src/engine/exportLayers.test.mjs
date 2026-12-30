@@ -21,7 +21,7 @@ const TWO_MODULES = [
   { id: 'MOD-01', configuration: cfg(600, 720), pieces: [] },
   { id: 'MOD-02', configuration: cfg(900, 2100), pieces: [] }
 ]
-const OPTS = { projectName: 'QA-Audit', companyName: 'Orbin', clientName: 'Taller Test' }
+const OPTS = { projectName: 'QA-Audit', companyName: 'Orbin', clientName: 'Taller Test', plan: 'pro' }   // T4: DXF/DAE exigen plan Pro
 
 // Módulos con pieces[] POSICIONADAS: es el camino real de producción (el motor
 // entrega coordenadas). El mock sin posiciones cae al fallback plano y no prueba
