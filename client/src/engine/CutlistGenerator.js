@@ -11,6 +11,7 @@
  */
 import { dt, dimNum, unitName, pieceTypeLabel, edgeLetters, edgeSpec, materialInfo, criteriaLine } from './shopDocs.js'
 import { localizePieceName } from './pieceNames.js'
+import { betaStamp } from './betaStamp.js'
 
 /**
  * Canto declarado por el MOTOR (`edgeBanding`) → bordes que llevan cinta.
@@ -162,7 +163,8 @@ export function generateFactoryCutlist(rawPieces, options = {}) {
     dt(lang, 'doc_edges_col'),
   ]
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const lines = [[criteriaLine(lang)], headers].map(r => r.map(q).join(','))
+  // Fase 5 · T2: 1.ª fila = estampa de versión de prueba; 2.ª = criterio de medida; 3.ª = cabeceras.
+  const lines = [[betaStamp(lang)], [criteriaLine(lang)], headers].map(r => r.map(q).join(','))
 
   Object.values(grouped).forEach(g => {
     const row = [

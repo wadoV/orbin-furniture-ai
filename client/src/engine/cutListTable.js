@@ -12,6 +12,7 @@
  */
 import { dt, dimNum, unitName, pieceTypeLabel, grainText, edgeLetters, criteriaLine } from './shopDocs.js'
 import { localizePieceName } from './pieceNames.js'
+import { betaStamp } from './betaStamp.js'
 
 /** Medida bruta de una fila del cutList (compat: cutLists viejos sin `nominal*` caen al corte). */
 export const grossOf = (p) => ({
@@ -69,8 +70,8 @@ export function cutListMatrix(cutList, { lang, unit }) {
 }
 
 const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-/** CSV de la lista: 1.ª fila = criterio declarado, 2.ª = cabeceras, luego una fila por pieza. */
+/** CSV de la lista: 1.ª fila = estampa de versión de prueba (Fase 5 · T2), 2.ª = criterio declarado, 3.ª = cabeceras, luego una fila por pieza. */
 export function cutListCSV(cutList, { lang, unit }) {
   const m = cutListMatrix(cutList, { lang, unit })
-  return [[m.criteria], m.headers, ...m.rows].map(r => r.map(esc).join(',')).join('\n')
+  return [[betaStamp(lang)], [m.criteria], m.headers, ...m.rows].map(r => r.map(esc).join(',')).join('\n')
 }

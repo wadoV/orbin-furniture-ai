@@ -14,6 +14,7 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { calculateQuote, HARDWARE_MATRIX } from './PricingEngine.js'
 import { formatMoney, formatDate } from '../lib/formatLocale.js'
+import { betaStamp, STAMP_RGB } from './betaStamp.js'
 
 const LINES = [
   { key: 'hinges',       matrix: 'hinge',        name: 'bom_item_hinge',  unit: 'bom_unit_un' },
@@ -84,7 +85,8 @@ export function bomRows(modules, { lang = 'ES', t = (k) => k } = {}) {
 export function bomCsv(modules, opts = {}) {
   const b = bomRows(modules, opts)
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const out = [[b.title], [b.note], b.headers, ...b.rows, ['', '', '', b.totalLabel, b.totalText]]
+  // Fase 5 · T2: 1.ª fila = estampa de versión de prueba.
+  const out = [[betaStamp(opts.lang)], [b.title], [b.note], b.headers, ...b.rows, ['', '', '', b.totalLabel, b.totalText]]
   return '\uFEFF' + out.map(r => r.map(esc).join(',')).join('\n')
 }
 
@@ -109,6 +111,13 @@ export async function bomPdfDoc(modules, { lang = 'ES', t = (k) => k, company = 
     showFoot: 'lastPage',
     margin: { left: M, right: M },
   })
+  // Fase 5 · T2: estampa de versión de prueba en CADA página.
+  for (let i = 1; i <= doc.getNumberOfPages(); i++) {
+    doc.setPage(i)
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...STAMP_RGB)
+    doc.text(betaStamp(lang), W / 2, 8, { align: 'center' })
+  }
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(7); doc.setTextColor(100, 100, 100)
   doc.text('Orbin AI', W - M, doc.internal.pageSize.getHeight() - 8, { align: 'right' })
   return doc

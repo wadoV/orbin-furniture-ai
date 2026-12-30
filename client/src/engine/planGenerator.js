@@ -16,6 +16,7 @@ import { localizePieceName } from './pieceNames.js'
 import { materialLabel, criteriaLine, unitDeclaration, scaleText as realScaleText } from './shopDocs.js'
 import { localizeAdjustment } from './adjustmentMessages.js'
 import { stampPieceCodes, compressCodes } from './pieceCodes.js'
+import { betaStamp, STAMP_HEX } from './betaStamp.js'
 
 const PALETTES = {
   screen: {
@@ -662,6 +663,12 @@ function buildCutlist(rows, P, y0, D) {
   return g
 }
 
+// Fase 5 · T2: estampa de versión de prueba en toda hoja (plano de módulo, conjunto y hojas de corte). Va en el pie de la hoja,
+// dentro del marco (y 721, bajo el último texto de la hoja que llega a y 708) y a la izquierda del sello Orbin; no toca ninguna medida ni columna.
+function betaStampSvg(lang) {
+  return `<text x="36" y="721" font-size="10" font-weight="800" letter-spacing=".5" fill="${STAMP_HEX}" data-beta-stamp="1">${esc(betaStamp(lang))}</text>`
+}
+
 // F-02/F-05: el criterio de medida (bruto) y la unidad viajan EN la hoja.
 const docNote = (lang) => `${criteriaLine(lang)} · ${unitDeclaration(lang, 'mm')}`
 function sheetHeader(title, subtitle, P, note) {
@@ -850,6 +857,7 @@ export function generateModulePlanSVG(module, options = {}) {
   // ★ Lista de cortes del módulo, en el plano (el cliente no necesita el CSV).
   s += buildCutlistCompact(rows, P, D, lang, RX, avY + 12, RW, 700).svg
 
+  s += betaStampSvg(lang)
   s += orbinSeal(P, D)
   s += `</svg>`
   return s
@@ -955,6 +963,7 @@ export function generateConjuntoPlanSVG(modules, options = {}) {
     s += `<text x="${(x0 + x1) / 2}" y="${dimY - 5}" text-anchor="middle" font-size="10.5" font-weight="800" letter-spacing=".4" fill="${P.text}">${breakdown}</text>`
   }
   s += buildCutlist(allRows, P, 540, D)
+  s += betaStampSvg(lx0(options.lang))
   s += orbinSeal(P, D)
   s += `</svg>`
   return s
@@ -1048,6 +1057,7 @@ export function generateCutlistSheetsSVG(modules, options = {}) {
       s += rowSvg(r, lines, y)
       if (i < paged[pg].length - 1) s += `<line x1="${X0}" y1="${y + (lines.length - 1) * STEP + 5}" x2="${X0 + COLW}" y2="${y + (lines.length - 1) * STEP + 5}" stroke="${P.rule}" stroke-width="0.4" opacity="0.5"/>`
     })
+    s += betaStampSvg(lang)
     s += orbinSeal(P, D)
     s += `</svg>`
     pages.push(s)

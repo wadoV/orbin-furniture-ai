@@ -9,6 +9,7 @@ import { pieceTypeLabel, grainText, edgeLetters, criteriaLine, unitDeclaration }
 import { formatDateTime } from '../lib/formatLocale.js'
 import { plateOverflow, plateOverflowLabel, plateOverflowTitle, PLATE_LONG_MM, PLATE_SHORT_MM } from '../engine/plateFit.js'
 import { APP_VERSION } from '../config/version.js'
+import { betaStamp, STAMP_RGB } from '../engine/betaStamp.js'
 
 // Fase 1 · R1 (F-04): letras de canto y veta localizadas desde shopDocs (misma fuente que los exports).
 const EDGE_LABEL = (eb, lang) => edgeLetters(eb, lang)
@@ -95,6 +96,10 @@ function exportPDF(cutList, t, lang, unit) {
   const pageCount = doc.getNumberOfPages()
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i)
+    // Fase 5 · T2: estampa de versión de prueba en CADA página (arriba, sobre el margen de la tabla).
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...STAMP_RGB)
+    doc.text(betaStamp(lang), pageW / 2, 8, { align: 'center' })
+    doc.setFont('helvetica', 'normal')
     doc.setFontSize(7)
     doc.setTextColor(100, 100, 100)
     doc.text(`Orbin AI v${APP_VERSION} — ${t('cl_page')} ${i}/${pageCount}`, pageW - margin, pageH - 8, { align: 'right' })

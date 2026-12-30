@@ -55,5 +55,5 @@ test('UI y contexto leen la MISMA capa: UserContext deriva canExportDXF/DAE de P
   const ep = readFileSync(new URL('../components/ExportPanel.jsx', import.meta.url), 'utf8')
   assert.match(ep, /canExportDXF \? \(/)
   assert.match(ep, /canExportDAE \? \(/)
-  assert.match(ep, /exportDesign\(fmtId, modules, \{ plan \}\)/)
+  assert.match(ep, /exportDesign\(fmtId, modules, \{ plan, docLang: lang \}\)/)
 })
