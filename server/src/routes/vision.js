@@ -2,10 +2,19 @@ const express = require('express')
 const router = express.Router()
 const { analyzeSpaceImage } = require('../ai/geminiClient')
 const { requireAuth } = require('../middleware/auth')
+const { checkPlanLimit } = require('../middleware/planLimits')
+
+// ★ Ronda «Verdad de planes» · T5 — la visión también cuenta: pasa por el MISMO contador y la MISMA cuota de plan que el
+//   resto de la IA (checkPlanLimit, mismo store, mismo límite free). Matiz honesto: hoy la ruta responde 503 («en desarrollo
+//   para la V2.0») sin llamar a ningún proveedor, y cobrarle cuota a un 503 sería vender humo (misma regla que design.js
+//   /parse). Por eso el gate sólo descuenta cuando la ruta está ACTIVA. Al reactivar la V2.0 hay que encender este flag
+//   (setVisionEnabled(true)) junto con el handler; el candado visionQuota.test.js ata ambos.
+let visionEnabled = false
+const visionConsumesAI = () => visionEnabled
 
 // ─── POST /api/vision/analyze-space ──────────────────────────────────────────
 
-router.post('/analyze-space', requireAuth, async (req, res) => {
+router.post('/analyze-space', requireAuth, checkPlanLimit('vision.analyze-space', { when: visionConsumesAI }), async (req, res) => {
   // Funcionalidad deshabilitada para la V1.0
   return res.status(503).json({ message: 'Funcionalidad en desarrollo para la V2.0', status: 'disabled' });
 
@@ -66,5 +75,8 @@ router.post('/analyze-space', requireAuth, async (req, res) => {
   }
   */
 })
+
+router.visionConsumesAI = visionConsumesAI
+router.setVisionEnabled = (v) => { visionEnabled = !!v }
 
 module.exports = router
