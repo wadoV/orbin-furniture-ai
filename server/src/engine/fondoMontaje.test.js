@@ -29,18 +29,38 @@ test('ranurado: sin canto y el fondo crece por la ranura', () => {
   assert.ok(fondo(d).width !== fondo(a).width || fondo(d).height !== fondo(a).height)
 })
 
-test('con tamponamiento: sobrepuesto + tamponado en ambos laterales ⇒ sin canto, y lo informa', () => {
+test('con tamponamiento: gobierna SOLO el fondo (sobrepuesto) — NO agrega paneles de tamponamiento y lo informa', () => {
   const d = gen({ backMount: 'tamponamiento' })
-  assert.deepEqual(fondo(d).edgeBanding, {})
-  assert.equal(d.configuration.tamponado, 'both')
-  assert.ok(d.configuration.specAdjustments.some(a => a.code === 'BACK_MOUNT_TAMPONADO_ADDED'))
-  assert.ok(d.cutList.length > 25)   // el tamponado suma piezas: solo ocurre si el usuario lo pide
+  assert.equal(d.configuration.tamponado, 'none', 'ya no fuerza tamponado en ambos laterales')
+  assert.equal(d.cutList.length, 25)
+  assert.ok(!d.pieces.some(p => p.type === 'tamponado'))
+  assert.equal(d.configuration.backStyle, 'nailed')
+  // sin tamponado elegido, el canto del fondo queda a la vista → lleva tapacanto (regla de siempre)
+  assert.deepEqual(fondo(d).edgeBanding, { all: true })
+  assert.ok(d.configuration.specAdjustments.some(a => a.code === 'BACK_MOUNT_TAMPONAMIENTO_SIN_TAMPONADO'))
+  assert.ok(!d.configuration.specAdjustments.some(a => a.code === 'BACK_MOUNT_TAMPONADO_ADDED'))
 })
 
-test('con tamponamiento respeta un tamponado ya elegido (no lo pisa)', () => {
+test('con tamponamiento respeta el tamponado que el usuario SÍ eligió: el canto del fondo queda cerrado y no hay aviso', () => {
   const d = gen({ backMount: 'tamponamiento', tamponado: 'left' })
   assert.equal(d.configuration.tamponado, 'left')
-  assert.ok(!d.configuration.specAdjustments.some(a => a.code === 'BACK_MOUNT_TAMPONADO_ADDED'))
+  assert.deepEqual(fondo(d).edgeBanding, {})
+  assert.ok(!d.configuration.specAdjustments.some(a => a.code === 'BACK_MOUNT_TAMPONAMIENTO_SIN_TAMPONADO'))
+})
+
+test('las 4 opciones de montaje sobre el MISMO diseño: el conteo de piezas por tipo no cambia (sólo el fondo se redefine)', () => {
+  const byType = (d) => d.pieces.reduce((m, p) => { m[p.type] = (m[p.type] || 0) + (p.quantity || 1); return m }, {})
+  const base = byType(gen({}))
+  for (const backMount of ['auto', 'sobrepuesto', 'ranurado', 'tamponamiento']) {
+    const d = gen({ backMount })
+    assert.deepEqual(byType(d), base, `backMount=${backMount} no debe cambiar el conteo de piezas`)
+    assert.equal(d.cutList.length, 25, backMount)
+    assert.ok(!d.pieces.some(p => p.type === 'tamponado'), `${backMount}: sin paneles de tamponamiento`)
+  }
+  // y la parte del despiece que NO es el fondo es idéntica entre auto, sobrepuesto y tamponamiento (ranurado cambia el despeje de correderas por su ranura)
+  const rest = (d) => d.cutList.filter(r => !String(r.id).startsWith('FUNDO')).map(r => [r.id, r.nominalWidth, r.nominalHeight])
+  assert.deepEqual(rest(gen({ backMount: 'sobrepuesto' })), rest(gen({})))
+  assert.deepEqual(rest(gen({ backMount: 'tamponamiento' })), rest(gen({})))
 })
 
 test('el CSV/documentos leen el dato de la pieza: el renglón del cutList del fondo cambia con el montaje', () => {

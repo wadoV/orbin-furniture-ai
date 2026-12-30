@@ -729,21 +729,22 @@ function generateFurniture(params) {
   //   de siempre (lo decide el tipo de módulo / backStyle). Forzado:
   //     'sobrepuesto'    → backStyle 'nailed'  (clavado sobre los cantos traseros; lleva canto si no hay tamponado)
   //     'ranurado'       → backStyle 'grooved' (ranura en los laterales; sin canto)
-  //     'tamponamiento'  → sobrepuesto + tamponado en ambos laterales (el tamponado cierra el canto → sin canto)
+  //     'tamponamiento'  → backStyle 'nailed'  (sobrepuesto; su canto lo cierra el tamponado que el usuario ELIJA en «tamponado»)
+  //   ★ Ronda «Verdad de planes» · T3 (D3) — el control gobierna SOLO el montaje del fondo. Antes 'tamponamiento' además
+  //   FORZABA tamponado:'both' (dos paneles laterales nuevos): un control del fondo cambiaba el despiece del mueble. Ya no:
+  //   no agrega piezas. Si el usuario no pidió tamponado, el canto del fondo queda a la vista y lleva tapacanto (la misma
+  //   regla de siempre, backPanelEdgeBanding) y se le avisa cómo cerrarlo.
   //   El canto del fondo en el despiece y en todos los documentos sale de la pieza (backPanelEdgeBanding), así que responde solo.
   const BACK_MOUNT_STYLE = { sobrepuesto: 'nailed', ranurado: 'grooved', tamponamiento: 'nailed' }
   if (cfg.backMount && BACK_MOUNT_STYLE[cfg.backMount]) {
-    const requestedStyle = cfg.backStyle
     cfg.backStyle = BACK_MOUNT_STYLE[cfg.backMount]
     if (cfg.backMount === 'tamponamiento' && (!cfg.tamponado || cfg.tamponado === 'none')) {
-      cfg.tamponado = 'both'
       specAdjustments.push({
-        code: 'BACK_MOUNT_TAMPONADO_ADDED', severity: 'info', field: 'tamponado',
-        requested: 'none', applied: 'both',
-        message: 'Fondo «con tamponamiento»: se agregó tamponado en ambos laterales (cierra el canto del fondo sobrepuesto).',
+        code: 'BACK_MOUNT_TAMPONAMIENTO_SIN_TAMPONADO', severity: 'info', field: 'backMount',
+        requested: 'tamponamiento', applied: 'sobrepuesto',
+        message: 'Fondo «con tamponamiento»: esta opción sólo define el montaje del fondo (sobrepuesto) y no agrega paneles. Como el mueble no lleva tamponado, el fondo lleva tapacanto; para cerrar su canto elegí «Tamponado» en los laterales.',
       })
     }
-    void requestedStyle
   }
 
   // ★ RULES 2026-07-22 — FONDO ESTRUCTURAL EN AÉREOS (decisión explícita):

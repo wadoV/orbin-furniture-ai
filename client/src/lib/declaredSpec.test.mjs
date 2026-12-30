@@ -21,6 +21,7 @@ test('App y formulario usan lo declarado (no configuration) para editar, regener
 })
 test('el aviso de tamponamiento se muestra junto al control backMount', () => {
   const ip = readFileSync(new URL('../components/InputPanel.jsx', import.meta.url), 'utf8')
-  assert.match(ip, /BACK_MOUNT_TAMPONADO_ADDED/)
+  assert.match(ip, /BACK_MOUNT_TAMPONAMIENTO_SIN_TAMPONADO/)
+  assert.doesNotMatch(ip, /BACK_MOUNT_TAMPONADO_ADDED/)
   assert.match(ip, /data-testid="back-mount-notice"/)
 })

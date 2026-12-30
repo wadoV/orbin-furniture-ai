@@ -799,9 +799,9 @@ export default function InputPanel({ onGenerate, loading, currentConfig, onUpdat
                 ]}
               />
             )}
-            {/* ★ Ronda 2B corrección: el aviso del tamponado agregado se ve JUNTO al control (antes sólo era dato). */}
+            {/* ★ Ronda 2B corrección / «Verdad de planes» T3: el aviso de lo que la opción hace (sólo el montaje del fondo) se ve JUNTO al control. */}
             {!isRegrueso && params.backMount === 'tamponamiento' && Array.isArray(currentAdjustments) &&
-              currentAdjustments.filter(a => a && a.code === 'BACK_MOUNT_TAMPONADO_ADDED').map((a, i) => (
+              currentAdjustments.filter(a => a && a.code === 'BACK_MOUNT_TAMPONAMIENTO_SIN_TAMPONADO').map((a, i) => (
                 <p key={i} data-testid="back-mount-notice" role="status" className="text-[11px] text-amber-300 leading-snug">
                   {localizeAdjustment(a, lang)}
                 </p>
