@@ -17,6 +17,7 @@ import { Layers, Maximize, Download, Loader2, Move, Plus, FilePlus, Trash2, Box,
 // ★ 2026-10-10: "Guardar en Galería" desde el visor — guard de viabilidad compartido
 //   (mismo que ResultPanel) + store resiliente + categorías de la galería.
 import { evaluateViability } from '../engine/viabilityGate.js'
+import { betaStamp, STAMP_HEX_DARK } from '../engine/betaStamp.js'
 import { saveViable, ViabilityError } from '../api/viableStore.js'
 import { localizeApiError } from '../engine/apiErrors.js'
 import { GALLERY_CATEGORIES, suggestCategory } from '../data/galleryCategories.js'
@@ -2505,6 +2506,11 @@ export default function Viewer3D({
       g.fillStyle = '#BDBDBD'; g.font = font(500, 34); g.textAlign = 'right'
       g.fillText(`${projectId ? projectId + ' · ' : ''}${fmtDateTime(new Date())}`, W - 60, HEAD / 2)
       g.textAlign = 'left'
+      // Fase 5 · T2: estampa de versión de prueba (cabecera y pie de la ficha; la ficha se imprime para el taller).
+      g.textAlign = 'center'; g.fillStyle = STAMP_HEX_DARK; g.font = font(800, 34)
+      g.fillText(betaStamp(lang), W / 2, 26)
+      g.fillText(betaStamp(lang), W / 2, H - 46)
+      g.textAlign = 'left'
       const panel = (img, x, title) => {
         g.strokeStyle = '#2A2A2A'; g.lineWidth = 3; g.strokeRect(x, HEAD, PW, PH + 70)
         g.fillStyle = '#E5E5E5'; g.font = font(800, 32); g.fillText(title, x + 24, HEAD + 36)
@@ -2560,7 +2566,7 @@ export default function Viewer3D({
       setIsExportingSheet(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modules, hiddenModules, isExportingSheet, fmtDateTime, t])
+  }, [modules, hiddenModules, isExportingSheet, fmtDateTime, t, lang])
 
   // ─── ★ 2026-10-10 — OVERLAYS: cotas CAD + ejes ─────────────────────────────
   //   Corre DESPUÉS del armado de geometría (mismo ciclo, efecto declarado después).
@@ -2638,6 +2644,13 @@ export default function Viewer3D({
       const ctx = out.getContext('2d')
       ctx.fillStyle = '#0D0D0D'; ctx.fillRect(0, 0, out.width, out.height)
       ctx.drawImage(src, 0, 0)
+      // Fase 5 · T2: estampa de versión de prueba sobre la captura (franja superior translúcida).
+      const stampH = Math.round(footer * 0.8)
+      ctx.fillStyle = 'rgba(13,13,13,0.78)'; ctx.fillRect(0, 0, out.width, stampH)
+      ctx.fillStyle = STAMP_HEX_DARK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.font = `800 ${Math.round(stampH * 0.5)}px Inter, system-ui, sans-serif`
+      ctx.fillText(betaStamp(lang), out.width / 2, stampH / 2, out.width * 0.96)
+      ctx.textAlign = 'left'
       const mods = (Array.isArray(modules) ? modules : []).filter(m => m?.configuration)
       const dims = mods.slice(0, 4).map(m => `${m.configuration.width}×${m.configuration.height}×${m.configuration.depth}`).join(' · ')
       ctx.fillStyle = '#F5A623'

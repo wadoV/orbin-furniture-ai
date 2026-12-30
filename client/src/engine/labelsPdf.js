@@ -9,6 +9,7 @@
 import { jsPDF } from 'jspdf'
 import { localizePieceName } from './pieceNames.js'
 import { edgeSpec, unitDeclaration, criteriaLine, dimNum, dimWithUnit, unitName } from './shopDocs.js'
+import { betaStamp, STAMP_RGB } from './betaStamp.js'
 
 export const LBL_W = 60, LBL_H = 40
 export const LOGO_BOX = { x: 1.5, y: 6, w: 18, h: 18 }
@@ -61,6 +62,10 @@ export function buildEtiquetasDoc({ pieces, company = 'Orbin AI', lang = 'ES', t
       : { front: !!p.L1, back: !!p.L2, left: !!p.A1, right: !!p.A2 }
     doc.setFontSize(4); doc.setTextColor(80, 80, 80)
     doc.text(doc.splitTextToSize((t('etiquetas_edge_map') || 'Bordas') + ': ' + edgeSpec(ebFlags, p.edgeT, unit, lang), INFO_W)[0], INFO_X, ty)
+
+    // Fase 5 · T2: estampa de versión de prueba en CADA etiqueta (entre los datos y el pie; no pisa ninguno).
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(3.4); doc.setTextColor(...STAMP_RGB)
+    doc.splitTextToSize(betaStamp(lang), LBL_W - 5).slice(0, 2).forEach((ln, i) => doc.text(ln, LBL_W / 2, 27.4 + i * 1.5, { align: 'center' }))
 
     // Pie: criterio + unidad (≤2 líneas, ancho completo) y debajo la fila módulo | código. Sin solapes.
     doc.setFontSize(3.2); doc.setFont('helvetica', 'normal'); doc.setTextColor(120, 120, 120)

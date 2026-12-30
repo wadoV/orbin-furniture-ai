@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { betaStamp } from './betaStamp.js'
 import { pieceTypeLabel, makeLabelCoder, LABEL_PREFIX, labelPrefixOf, materialLabel, scaleText, dimNum, unitName, unitDeclaration, criteriaLine, edgeSpec } from './shopDocs.js'
 import { cutListHeaders, cutListRow, cutListCSV } from './cutListTable.js'
 const { generateProject } = createRequire(import.meta.url)('../../../server/src/engine/closetEngine.js')
@@ -41,7 +42,7 @@ test('F-05: unidad elegida en tabla/CSV y declarada', () => {
   assert.match(unitDeclaration('ES', 'mm'), /mm/)
   const d = generateProject(GOLDEN)
   const csv = cutListCSV(d.cutList, { lang: 'ES', unit: 'in' })
-  assert.match(csv.split('\n')[1], /\(in\)/)
+  assert.match(csv.split('\n')[2], /\(in\)/)   // Fase 5 · T2: fila 0 = estampa, 1 = criterio, 2 = cabeceras
 })
 
 test('A1/F-02: la tabla principal es el BRUTO y el neto va aparte; la 1.ª fila declara el criterio', () => {
@@ -51,7 +52,9 @@ test('A1/F-02: la tabla principal es el BRUTO y el neto va aparte; la 1.ª fila 
   assert.equal(row[3], lat.nominalWidth); assert.equal(row[4], lat.nominalHeight)
   assert.match(row[5], new RegExp(`${lat.cutWidth} × ${lat.cutHeight}`))
   assert.equal(cutListHeaders('ES', 'mm').length, row.length)
-  assert.equal(cutListCSV(d.cutList, { lang: 'ES', unit: 'mm' }).split('\n')[0], `"${criteriaLine('ES')}"`)
+  const csvRows = cutListCSV(d.cutList, { lang: 'ES', unit: 'mm' }).split('\n')
+  assert.equal(csvRows[0], `"${betaStamp('ES')}"`)          // Fase 5 · T2: 1.ª fila = estampa de versión de prueba
+  assert.equal(csvRows[1], `"${criteriaLine('ES')}"`)         // el criterio declarado pasa a la 2.ª fila
   assert.equal(d.cutList.length, 25)
 })
 

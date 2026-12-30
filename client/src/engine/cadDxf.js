@@ -85,10 +85,14 @@ export async function buildDxf(modules,options,H){
     const tx=isFinite(ext.minX)?ext.minX:0, ty=isFinite(ext.minY)?ext.minY-200:0
     entities+=text(TITLE_LAYER,tx,ty,0,`${meta.project} - ${meta.company||meta.generator} - ${meta.date.slice(0,10)} - ${meta.units}`,45)
     track(tx,ty-60,0)
+    // ★ Fase 5 · T2: estampa de versión de prueba, TEXTO VISIBLE bajo el cajetín (capa ORBIN-TITULO). R12 es ASCII: sin acentos.
+    entities+=text(TITLE_LAYER,tx,ty-90,0,meta.stampAscii,45)
+    track(tx,ty-150,0)
     if(!isFinite(ext.minX)){ext.minX=ext.minY=ext.minZ=0;ext.maxX=ext.maxY=ext.maxZ=0}
     const allLayers=[{name:TITLE_LAYER,aci:7},...[...layers].map(([name,aci])=>({name,aci}))]
     // ── HEADER · TABLES · BLOCKS · ENTITIES ──
-    let dxf='0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n'
+    // Comentario 999 al inicio del archivo (válido en DXF ASCII): también lo ve quien abre el archivo como texto.
+    let dxf=`999\n${meta.stampAscii}\n`+'0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n'
     dxf+=`9\n$EXTMIN\n10\n${r3(ext.minX)}\n20\n${r3(ext.minY)}\n30\n${r3(ext.minZ)}\n9\n$EXTMAX\n10\n${r3(ext.maxX)}\n20\n${r3(ext.maxY)}\n30\n${r3(ext.maxZ)}\n`
     dxf+='9\n$LTSCALE\n40\n1\n9\n$DIMSCALE\n40\n1\n0\nENDSEC\n'
     dxf+='0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLTYPE\n70\n1\n0\nLTYPE\n2\nCONTINUOUS\n70\n0\n3\nSolid line\n72\n65\n73\n0\n40\n0\n0\nENDTAB\n'

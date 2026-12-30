@@ -27,6 +27,7 @@ import { cutListHeaders, cutListRow } from '../engine/cutListTable.js'
 import { dt, materialLabel, scaleText as docScaleText, edgeSpec, unitDeclaration, criteriaLine, dimNum, dimWithUnit, unitName } from '../engine/shopDocs.js'
 import { shopPlateOf } from '../engine/constants.js'
 import { stampPieceCodes } from '../engine/pieceCodes.js'
+import { betaStamp, STAMP_RGB } from '../engine/betaStamp.js'
 import { buildEtiquetasDoc } from '../engine/labelsPdf.js'
 import { bomRows, bomCsv, bomPdfDoc } from '../engine/bomExport.js'
 import { loadLogo, saveLogo, fileToLogo } from '../lib/companyLogo.js'
@@ -118,6 +119,11 @@ function drawExecutivePage(doc, mod, { L, lang, unit = 'mm', company, companySet
   doc.setDrawColor(30, 30, 30)
   doc.setLineWidth(0.35)
   doc.rect(MARGIN, MARGIN, A4_W - 2 * MARGIN, A4_H - 2 * MARGIN)
+
+  // Fase 5 · T2: estampa de versión de prueba, sobre el marco (fuera del dibujo y del cuadro de rotulación).
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...STAMP_RGB)
+  doc.text(betaStamp(L), A4_W / 2, MARGIN - 3, { align: 'center' })
+  doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'normal')
 
   // Separator vertical line for Cuadro de Rotulación (Carátula)
   doc.line(ROT_X, MARGIN, ROT_X, A4_H - MARGIN)
@@ -440,7 +446,7 @@ export default function ExportPanel({ modules: modulesRaw = [], captureWireframe
   const handleExport = async (fmtId) => {
     setExporting(fmtId); setError(null); setSuccess(null)
     try {
-      const r = await exportDesign(fmtId, modules, { plan })   // la compuerta de plan corre dentro de exportDesign
+      const r = await exportDesign(fmtId, modules, { plan, docLang: lang })   // la compuerta de plan corre dentro de exportDesign
       downloadBlob(r.blob, r.filename)
       trackEvent(EVENTS.FILE_EXPORTED, { format: fmtId })
       setSuccess(fmtId); setTimeout(()=>setSuccess(null), 2500)
@@ -622,7 +628,7 @@ export default function ExportPanel({ modules: modulesRaw = [], captureWireframe
 
       const headers = [isES ? 'Módulo' : isPT ? 'Módulo' : 'Module', ...cutListHeaders(lang, unit)]
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-      const csv = [[criteriaLine(lang)], headers, ...rows].map(r => r.map(esc).join(',')).join('\n')
+      const csv = [[betaStamp(lang)], [criteriaLine(lang)], headers, ...rows].map(r => r.map(esc).join(',')).join('\n')
       const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')

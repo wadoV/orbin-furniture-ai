@@ -10,6 +10,7 @@ import { AEREO_MOUNT } from './domainConstants.js'
 import { MATERIAL, shopPlateOf } from './constants.js'
 import { materialInfo } from './shopDocs.js'
 import { stampPieceCodes } from './pieceCodes.js'
+import { betaStamp, betaStampAscii, stampLangOf } from './betaStamp.js'
 import { buildDxf } from './cadDxf.js'
 import { buildDae } from './cadDae.js'
 
@@ -75,7 +76,10 @@ function exportMeta(modules,options={}){
     company: options.companyName||options.company||'',
     date: new Date().toISOString(),
     units:'mm',
-    modules: modules?modules.length:0
+    modules: modules?modules.length:0,
+    // ★ Fase 5 · T2: estampa de versión de prueba, en el idioma del documento (`options.docLang`/`lang`). Todos los formatos la leen de acá.
+    stamp: betaStamp(stampLangOf(options)),
+    stampAscii: betaStampAscii(stampLangOf(options))
   }
 }
 
@@ -280,7 +284,7 @@ class OBJAdapter extends ExportAdapter{
   constructor(){super('OBJ (3D)','.obj','text/plain')}
   async export(modules,options={}){
     const meta=exportMeta(modules,options)
-    let obj='# Orbin AI — OBJ (un objeto por PIEZA, editable por separado)\n'
+    let obj=`# ${meta.stampAscii}\n# Orbin AI — OBJ (un objeto por PIEZA, editable por separado)\n`
     obj+=`# project: ${meta.project}\n# company: ${meta.company||meta.generator}\n# client: ${meta.client}\n# date: ${meta.date}\n# units: ${meta.units} (1 unit = 1 mm)\n# modules: ${meta.modules}\n`
     let vb=0
     const origins=moduleOrigins(modules,(mod,i)=>moduleBoxes(mod,this.extractPieces([mod])))
@@ -374,7 +378,7 @@ class CNCAdapter extends ExportAdapter{
     // ★ T6c: placa y kerf del TALLER (exportDesign los resuelve de la configuración del diseño); sin ellos, la SSOT.
     const SHEET_WIDTH_=options.sheetWidth||SHEET_WIDTH,SHEET_HEIGHT_=options.sheetHeight||SHEET_HEIGHT,KERF_=options.kerf??SAW_KERF
     const meta=exportMeta(modules,options)
-    let g=`; Orbin CNC\n; project: ${meta.project}\n; company: ${meta.company||meta.generator}\n; date: ${meta.date}\n; units: mm (G21) · sheet: ${SHEET_WIDTH_}x${SHEET_HEIGHT_} · kerf: ${KERF_}\nG21\nG90\n`;let x=EDGE_MARGIN,y=EDGE_MARGIN,rowH=0,sheet=1
+    let g=`; ${meta.stampAscii}\n; Orbin CNC\n; project: ${meta.project}\n; company: ${meta.company||meta.generator}\n; date: ${meta.date}\n; units: mm (G21) · sheet: ${SHEET_WIDTH_}x${SHEET_HEIGHT_} · kerf: ${KERF_}\nG21\nG90\n`;let x=EDGE_MARGIN,y=EDGE_MARGIN,rowH=0,sheet=1
     pieces.forEach((p,i)=>{const w=p.w+KERF_,h=p.h+KERF_;if(x+w>SHEET_WIDTH_-EDGE_MARGIN){x=EDGE_MARGIN;y+=rowH+KERF_;rowH=0}if(y+h>SHEET_HEIGHT_-EDGE_MARGIN){sheet++;x=EDGE_MARGIN;y=EDGE_MARGIN;rowH=0;g+=`\n; SHEET ${sheet}\n`}
       g+=`\n; ${p.name} (${p.w}x${p.h})\nG0 Z${safeZ}\nG0 X${x} Y${y}\nG1 Z${cut} F${feed/2}\nG1 X${x+p.w} Y${y} F${feed}\nG1 X${x+p.w} Y${y+p.h}\nG1 X${x} Y${y+p.h}\nG1 X${x} Y${y}\nG0 Z${safeZ}\n`;x+=w;rowH=Math.max(rowH,h)})
     g+='\nG0 Z10\nM5\nM30\n';return{blob:new Blob([g],{type:this.mimeType}),filename:`orbin-cnc-${Date.now()}.cnc`,metadata:{pieceCount:pieces.length,sheetCount:sheet,format:'G-code'}}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Zap, Layers, Ruler } from 'lucide-react'
 import OrbinLogo from './OrbinLogo.jsx'
+import { APP_VERSION } from '../config/version.js'
 
 export default function WelcomeScreen({ onStart }) {
   const [animate, setAnimate] = useState(false)
@@ -70,7 +71,7 @@ export default function WelcomeScreen({ onStart }) {
         </div>
 
         <p className={`text-[9px] text-muted uppercase tracking-[0.25em] font-bold transition-all duration-700 delay-[600ms] ${animate ? 'opacity-100' : 'opacity-0'}`}>
-          Orbin AI v2.2 · © 2026 Orbin Technologies
+          Orbin AI v{APP_VERSION} · © 2026 Orbin Technologies
         </p>
       </div>
     </div>

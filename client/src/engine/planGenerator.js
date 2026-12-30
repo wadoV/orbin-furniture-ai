@@ -16,6 +16,7 @@ import { localizePieceName } from './pieceNames.js'
 import { materialLabel, criteriaLine, unitDeclaration, scaleText as realScaleText } from './shopDocs.js'
 import { localizeAdjustment } from './adjustmentMessages.js'
 import { stampPieceCodes, compressCodes } from './pieceCodes.js'
+import { betaStamp, STAMP_HEX } from './betaStamp.js'
 
 const PALETTES = {
   screen: {
@@ -44,6 +45,7 @@ const PLAN_I18N = {
     internal:'interno', depth_abbr:'prof.', back_word:'fundo {bt} mm',
     mount_word:'inst. {h} mm do piso', floor_word:'PISO',
     top_word:'tampo {t} mm', hidden_word:'peça oculta', hidden_apron:'peça oculta (saia)',
+    countertop_ref:'bancada (externa)',
     iso_placeholder:'captura 3D (linhas pretas · com volume)',
     cutlist:'LISTA DE CORTES', pieces:'peças',
     col_code:'CÓDIGO', col_piece:'PEÇA', col_qty:'QTD', col_dims:'COMP × ALT', col_thick:'ESP.', col_edge:'BORDA / GRÃO',
@@ -67,6 +69,7 @@ const PLAN_I18N = {
     internal:'interno', depth_abbr:'prof.', back_word:'fondo {bt} mm',
     mount_word:'inst. {h} mm del piso', floor_word:'PISO',
     top_word:'tampo {t} mm', hidden_word:'pieza oculta', hidden_apron:'pieza oculta (faldón)',
+    countertop_ref:'bancada (externa)',
     iso_placeholder:'captura 3D (líneas negras · con volumen)',
     cutlist:'LISTA DE CORTES', pieces:'piezas',
     col_code:'CÓDIGO', col_piece:'PIEZA', col_qty:'CANT', col_dims:'LARGO × ALTO', col_thick:'ESP.', col_edge:'CANTO / VETA',
@@ -90,6 +93,7 @@ const PLAN_I18N = {
     internal:'internal', depth_abbr:'depth', back_word:'back {bt} mm',
     mount_word:'mtd. {h} mm from floor', floor_word:'FLOOR',
     top_word:'top {t} mm', hidden_word:'hidden part', hidden_apron:'hidden part (modesty)',
+    countertop_ref:'countertop (external)',
     iso_placeholder:'3D capture (black lines · with volume)',
     cutlist:'CUT LIST', pieces:'pieces',
     col_code:'CODE', col_piece:'PIECE', col_qty:'QTY', col_dims:'LENGTH × HEIGHT', col_thick:'THK.', col_edge:'EDGE / GRAIN',
@@ -231,6 +235,23 @@ function plantaFromCapture(cfg, box, P, cap, D) {
 // ★ 2026-07-23: proyecta las PIEZAS REALES (elevationModel, SSOT) a SVG. Misma
 //   geometría que el Plano Ejecutivo (jsPDF) → los dos planos ya no divergen y
 //   cualquier topología (incluido el escritorio) queda cubierta sin plantilla.
+// ── Fase 5 · T7 — BANCADA COMO REFERENCIA (no es pieza) ───────────────────────────────────────────────
+// Un módulo `base` cierra arriba con travesaños (Travessa Frontal/Traseira, sin techo): la bancada es una pieza
+// EXTERNA que no se cobra por defecto (decisión A3). Sin dibujo, el alzado se lee «sin tampo» — como si faltara una
+// pieza. Se dibuja una línea PUNTEADA de referencia sobre el módulo, rotulada «bancada (externa)». Es solo dibujo:
+// no entra al despiece, a la lista de corte ni al precio. Si el módulo ya trae una pieza real de bancada/techo, no
+// se dibuja nada (ya se ve).
+const COUNTERTOP_REF_MM = 25          // espesor de referencia (el mismo de la bancada MDF del motor)
+const COUNTERTOP_REF_HEAD = 22        // px reservados sobre el alzado de módulo para línea + rótulo
+const COUNTERTOP_PIECE_TYPES = new Set(['techo', 'bancada', 'countertop', 'tampo', 'cubierta'])
+function needsCountertopRef(module) {
+  const c = (module && module.configuration) || {}
+  if (c.moduleType !== 'base') return false
+  const ps = (module && module.pieces) || []
+  return !ps.some(p => COUNTERTOP_PIECE_TYPES.has(String((p && p.type) || '').toLowerCase()))
+}
+const refLabelFits = (txt, widthPx) => widthPx >= String(txt).length * 4.8 + 8
+
 function buildAlzadoFromPieces(module, box, P, D, opts = {}) {
   const cfg = cfgOf(module)
   const W = cfg.width, H = cfg.height
@@ -279,6 +300,15 @@ function buildAlzadoFromPieces(module, box, P, D, opts = {}) {
   //   alto se dibuja en ax−18, pero el GAP entre módulos es 14 → invadía el mueble VECINO.
   //   Con dims:false el conjunto acota por su cuenta y con espacio propio. El plano de
   //   módulo (una hoja por mueble) sigue llamando sin opts → conserva sus cotas.
+  // T7: bancada externa como referencia punteada sobre el módulo (solo dibujo).
+  if (needsCountertopRef(module)) {
+    const refH = Math.max(3, COUNTERTOP_REF_MM * sc), top = Y(H) - refH
+    const dash = Math.min(6, Math.max(2.5, 5 * (0.27 / Math.max(sc, 0.06))))
+    g += `<rect data-ref="countertop" x="${ax}" y="${top}" width="${dw}" height="${refH}" fill="none" stroke="${P.muted}" stroke-width="0.9" stroke-dasharray="${dash.toFixed(1)} ${(dash * 0.6).toFixed(1)}"/>`
+    if (refLabelFits(D.countertop_ref, dw)) {
+      g += `<text data-ref="countertop-label" x="${ax + dw / 2}" y="${top - 3}" text-anchor="middle" font-size="8.5" font-style="italic" fill="${P.muted}">${esc(D.countertop_ref)}</text>`
+    }
+  }
   if (opts.dims === false) return g
   // cota ancho (abajo) + alto (izquierda)
   const ty = ay + dh + 16
@@ -498,6 +528,13 @@ function buildPlanta(cfg, box, P, cap, D) {
     ? D.top_word.replace('{t}', cfg.thickness)
     : D.back_word.replace('{bt}', cfg.backThickness)
   g += `<text x="${ax + dw / 2}" y="${ay + dd / 2 + 4}" text-anchor="middle" font-size="10" fill="${P.muted}">${plantaLabel}</text>`
+  // T7: la bancada (externa) cubre la planta: contorno punteado de referencia, sin entrar al despiece.
+  if (cfg.__countertopRef) {
+    g += `<rect data-ref="countertop-plan" x="${ax - 3}" y="${ay - 3}" width="${dw + 6}" height="${dd + 6}" fill="none" stroke="${P.muted}" stroke-width="0.9" stroke-dasharray="5 3"/>`
+    if (dd >= 50 && refLabelFits(D.countertop_ref, dw)) {
+      g += `<text data-ref="countertop-plan-label" x="${ax + dw / 2}" y="${ay + dd - 7}" text-anchor="middle" font-size="8.5" font-style="italic" fill="${P.muted}">${esc(D.countertop_ref)}</text>`
+    }
+  }
   const hx = ax - 18
   g += `<line x1="${hx}" y1="${ay}" x2="${hx}" y2="${ay + dd}" stroke="${P.dim}" stroke-width="0.8"/>`
   g += `<line x1="${hx - 4}" y1="${ay}" x2="${hx + 4}" y2="${ay}" stroke="${P.dim}" stroke-width="0.8"/>`
@@ -660,6 +697,12 @@ function buildCutlist(rows, P, y0, D) {
   })
   if (trunc_rows) g += `<text x="${tx}" y="${rowTop + (maxRows - 1) * rowStep}" font-size="10" fill="${P.muted}">${D.more_pieces.replace('{n}', rows.length - (maxRows - 1))}</text>`
   return g
+}
+
+// Fase 5 · T2: estampa de versión de prueba en toda hoja (plano de módulo, conjunto y hojas de corte). Va en el pie de la hoja,
+// dentro del marco (y 721, bajo el último texto de la hoja que llega a y 708) y a la izquierda del sello Orbin; no toca ninguna medida ni columna.
+function betaStampSvg(lang) {
+  return `<text x="36" y="721" font-size="10" font-weight="800" letter-spacing=".5" fill="${STAMP_HEX}" data-beta-stamp="1">${esc(betaStamp(lang))}</text>`
 }
 
 // F-02/F-05: el criterio de medida (bruto) y la unidad viajan EN la hoja.
@@ -826,11 +869,13 @@ export function generateModulePlanSVG(module, options = {}) {
   s += `<text x="${COLX - 20}" y="146" text-anchor="end" font-size="9" fill="${P.muted}" letter-spacing=".6">esc. ${scaleLabel(alzScale, lang)}</text>`
   // Alzado UNIFICADO: proyecta las piezas reales del módulo (misma fuente que el
   // Plano Ejecutivo). Cubre cualquier topología; sin captura 3D.
-  s += buildAlzadoUnified(module, { x: 110, y: 164, w: 560, h: 372 }, P, D)
+  const cRef = needsCountertopRef(module)
+  const refHead = cRef ? COUNTERTOP_REF_HEAD : 0   // T7: sitio para la referencia de bancada sobre el módulo
+  s += buildAlzadoUnified(module, { x: 110, y: 164 + refHead, w: 560, h: 372 - refHead }, P, D)
 
   // ── PLANTA SUPERIOR (secundaria, vectorial) ──
   s += `<text x="36" y="582" font-size="11" font-weight="800" letter-spacing="1.5" fill="${P.vh}">2 · ${D.view_planta}</text>`
-  s += buildPlanta(cfg, { x: 110, y: 600, w: 560, h: 88 }, P, null, D)
+  s += buildPlanta(cRef ? { ...cfg, __countertopRef: true } : cfg, { x: 110, y: 600, w: 560, h: 88 }, P, null, D)
 
   // ── COLUMNA DERECHA: datos + LISTA DE CORTES del módulo + observaciones ──
   const RX = COLX + 22, RW = 252
@@ -850,6 +895,7 @@ export function generateModulePlanSVG(module, options = {}) {
   // ★ Lista de cortes del módulo, en el plano (el cliente no necesita el CSV).
   s += buildCutlistCompact(rows, P, D, lang, RX, avY + 12, RW, 700).svg
 
+  s += betaStampSvg(lang)
   s += orbinSeal(P, D)
   s += `</svg>`
   return s
@@ -955,27 +1001,35 @@ export function generateConjuntoPlanSVG(modules, options = {}) {
     s += `<text x="${(x0 + x1) / 2}" y="${dimY - 5}" text-anchor="middle" font-size="10.5" font-weight="800" letter-spacing=".4" fill="${P.text}">${breakdown}</text>`
   }
   s += buildCutlist(allRows, P, 540, D)
+  s += betaStampSvg(lx0(options.lang))
   s += orbinSeal(P, D)
   s += `</svg>`
   return s
 }
 
-// TASK 3: FUTURE-PROOF DYNAMIC QR HOOKS (60x40mm thermal sticker)
+// Etiqueta térmica 60x40 mm (vía SVG). ★ Fase 5 · T6 (decisión A6 del dueño): SIN QR — igual que labelsPdf.js.
+//   En el lugar del antiguo placeholder va el LOGO de la empresa; sin logo no se dibuja nada (ni QR ni recuadro) y el
+//   texto usa todo el ancho. `projectId` se conserva en la firma por compatibilidad (ya no se imprime: era la URL del QR).
 // ★ 2026-07-26 — `lang` es OPCIONAL (llamadas existentes siguen funcionando), pero
 //   DEBE pasarse el mismo idioma que el plano. Esta etiqueta se pega a la pieza física:
 //   si el plano dice "Left Side Panel" y el sticker dice "Lateral Izquierdo", el
 //   operario no puede emparejarlos. Es la superficie donde la incoherencia duele.
-export function generatePieceStickerSVG(piece, projectId, lang) {
-  const url = `https://orbin.app/track/piece?id=${piece.id}&proj=${projectId || 'mvp'}`;
-  // 60x40mm sticker roughly maps to 226x151 pixels at 96 DPI
+export function generatePieceStickerSVG(piece, projectId, lang, logo = null) {
+  const hasLogo = !!(logo && logo.dataUrl)
+  const tx = hasLogo ? 100 : 10
+  // logo: caja de 80×80 (donde estaba el QR), proporción conservada
+  const lw = Math.max(1, num(logo && logo.w, 1)), lh = Math.max(1, num(logo && logo.h, 1))
+  const k = Math.min(80 / lw, 80 / lh)
+  const iw = lw * k, ih = lh * k
+  const img = hasLogo
+    ? `<image href="${esc(logo.dataUrl)}" x="${10 + (80 - iw) / 2}" y="${10 + (80 - ih) / 2}" width="${iw}" height="${ih}"/>`
+    : ''
+  const code = (piece && (piece.code || piece.id)) || ''
   return `<svg viewBox="0 0 226 151" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif">
     <rect width="100%" height="100%" fill="white" />
-    <!-- Placeholder for Barcode/QR Code Hook -->
-    <rect x="10" y="10" width="80" height="80" fill="none" stroke="black" stroke-dasharray="2 2"/>
-    <text x="50" y="55" font-size="10" text-anchor="middle" fill="black">QR_HOOK</text>
-    
-    <text x="100" y="25" font-size="12" font-weight="bold" fill="black">${esc(localizePieceName(piece.name, lang) || 'PIEZA')}</text>
-    <text x="10" y="110" font-size="9" fill="black">${url}</text>
+    ${img}
+    <text x="${tx}" y="25" font-size="12" font-weight="bold" fill="black">${esc(localizePieceName(piece.name, lang) || 'PIEZA')}</text>
+    <text x="${tx}" y="110" font-size="9" fill="black">${esc(code)}</text>
   </svg>`;
 }
 
@@ -1048,6 +1102,7 @@ export function generateCutlistSheetsSVG(modules, options = {}) {
       s += rowSvg(r, lines, y)
       if (i < paged[pg].length - 1) s += `<line x1="${X0}" y1="${y + (lines.length - 1) * STEP + 5}" x2="${X0 + COLW}" y2="${y + (lines.length - 1) * STEP + 5}" stroke="${P.rule}" stroke-width="0.4" opacity="0.5"/>`
     })
+    s += betaStampSvg(lang)
     s += orbinSeal(P, D)
     s += `</svg>`
     pages.push(s)
