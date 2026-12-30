@@ -264,7 +264,9 @@ describe('exportAdapters · base_regrueso (19 piezas de taller)', () => {
     const mod = baseRegrueso()
     const { r, lines, row } = await csvRows(mod)
     assert.equal(r.metadata.pieceCount, 19)
-    assert.match(lines[0], /bruto/)
+    // Fase 5 · T2: la 1.ª fila es la estampa de versión de prueba; el criterio (bruto) pasa a la 2.ª.
+    assert.match(lines[0], /VERS(IÓN|ÃO) DE (PRUEBA|TESTE)|TEST VERSION/)
+    assert.match(lines[1], /bruto/)
     for (const name of ['Tampo 1', 'Puerta 1', 'Regrueso Base 1']) {
       assert.ok(lines.some(l => l.startsWith(`"${name}"`)), `el CSV no lista "${name}"`)
     }
