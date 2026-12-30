@@ -55,3 +55,66 @@ Se recorrió `LandingPage.jsx` completo (hero, problema/solución, 3 huecos de f
 3. `OnboardingWizard.jsx` (post-login): «Seu primeiro projeto em 30 segundos». Misma promesa sin medición.
 4. `i18n.js` `welcome_sub`: «Precisão 1mm · CNC-ready» (pantalla de bienvenida de la app).
 5. `Orbin_ActionPlan/fixes/dep_components/LandingPage.jsx`: copia histórica con los textos viejos; no entra al build.
+
+## T2 · Capturas reales
+
+Fuente en `claude/evidencia_home/fuente/` (PNG + los 3 PDF reales); lo publicado en `claude/evidencia_home/web/`; receta y mapa de capturas en `claude/evidencia_home/README.md`. Módulo protagonista: dorado 800×720×580 (25 piezas), plan Industrial, UI en PT, sin datos de clientes ni personales.
+
+| Pedido | Captura | Qué muestra |
+|---|---|---|
+| (a) | `01_diseno_visor3d_dorado.png` | `InputPanel` + `Viewer3D` reales con cotas 800/720/580 |
+| (b) | `02_plano_montaje_dorado*` + `02b_lista_corte_tabla_25_piezas.png` | plano de montaje con la bancada de referencia (T7) + tabla de 25 piezas |
+| (c) | `03_etiqueta_termica_60x40.png`, `03b_bom_herrajes_hoja1.png` + PDF | etiquetas térmicas y BOM con herrajes |
+| (d) | `04_galeria_modelos_verificados.png` | Galería con los 9 modelos verificados que el producto siembra |
+
+Peso web: 28–43 KB por webp (1200×900, 4/3) y 36 KB el OG (1200×630).
+
+**Honestidad de las capturas** (lo que NO es literal):
+- El harness monta los componentes reales de la app (esbuild + puppeteer/swiftshader), no la app entera con login; el `UserContext` es un stub con los `PLANS` reales.
+- El plano de montaje se recortó sin el encabezado (ver defecto 1: «MDF 18 mm» se pisa con «PEÇAS 25»).
+- (c) del home es una composición de la tabla BOM real + una etiqueta térmica real; `home-etiquetas-bom.webp` queda solo como evidencia (no se usa en el home, y no se copió a `client/public`).
+- El fixture del dorado lleva `materialId: mdf_18` / `materialName: MDF` como los envía el formulario; los 25 ids de pieza coinciden con el motor.
+- La Galería muestra las semillas demo del producto (modo demo), no plantillas de taller.
+
+## T3 · Recambio (antes / después)
+
+| Hueco | Antes | Después |
+|---|---|---|
+| Visión IA (bloque con flag, hoy no se renderiza) | `orbin_chat_3d_render.png` «Orbin AI Vision» | `home-diseno-visor3d.webp`, alt descriptivo del diseño real |
+| 1 · Exportaciones | `orbin_day2_cutlist_mockup.png` | `home-plano-montaje.webp` (plano + bancada + lista de corte de 25 piezas) |
+| 2 · V2 en gris | `orbin_chat_3d_render.png` con `opacity-40 grayscale` | `home-diseno-visor3d.webp`, mismo tratamiento gris; alt aclara que es el motor actual y que la IA V2 está en desarrollo |
+| 3 · Galería y sala | `orbin_day3_collab_mockup.png` «Colaboracion en tiempo real» | `home-galeria.webp` |
+| OG (`og-image.png`) | placeholder (24 247 B, idéntico a `og-image-placeholder.png`) | captura 3D real del dorado, 1200×630 |
+
+Layout intacto: solo cambian `src`, `alt` y se añaden `width`/`height` (1200×900, evitan salto de layout; el contenedor sigue `aspect-[4/3]`).
+
+**Retirados de `client/public/`** (referencias verificadas antes: solo las usaba `LandingPage.jsx`, ya cambiado; `og-image-placeholder.png` y `nanobanana.png` no tenían ninguna referencia fuera de documentos históricos): `orbin_day2_cutlist_mockup.png`, `orbin_day3_collab_mockup.png`, `orbin_chat_3d_render.png`, `og-image-placeholder.png`, `nanobanana.png`. `og-image.png` se mantiene (lo referencian `index.html`, `SeoMeta.jsx` y `scripts/prerender.mjs`).
+
+## Candados nuevos
+
+`client/src/components/homeVerdad.test.mjs` (7 tests): textos prohibidos en LandingPage/SeoMeta `/`/index.html (30 segundos, tiempo real, KD Max, youtube.com, link seguro, aprobación del cliente, acceso anticipado, «principales máquinas», «precisión industrial», 30 días), presencia de `#pricing` y de «Recurso em beta», cada imagen local referenciada existe en `client/public`, los 5 mockups no existen ni se referencian, y ningún alt vuelve a prometer tiempo real.
+
+## Gates
+
+| Gate | Resultado |
+|---|---|
+| Server `test:ci` | 968 tests · 0 fallan · 0 conocidos |
+| Client `npm test` | 317 tests · 317 pass · 0 fail (incluye los 7 nuevos) |
+| Candados `formularioTopologia` + `determinismoEdicion` | 13/13 |
+| `verify-integrity` | BLINDAJE OK |
+| Build client (copia local sin `node_modules` del montaje, `vite build`) | OK; `dist/` lleva los 3 webp y el nuevo `og-image.png` |
+| Dorado intacto | `labelsBom.test.mjs` 6/6; no se tocó ni el motor ni el pricing |
+
+## Commits (rama `home-multimedia-real`, sin push)
+
+1. `7ac7c12` T1 · reclamos contra producto (LandingPage, index.html, SeoMeta, este informe)
+2. `09b626a` T2 · capturas, fuentes y harness
+3. `d6b4710` T3 · recambio de imágenes, OG, retiro de mockups, candados
+4. (este informe con T2/T3/gates, commit de cierre)
+
+Fuera de todo commit: `claude/evidencia_fase1/_harness/door798.response.json` (modificado), y lo ya ignorado (`backup_pre_ai_fix.patch`, `orbin-tarea3.bundle`, `_arrancar_*.bat`). El push lo hace Eduardo.
+
+## Para decidir (Eduardo / Céu)
+- Ciudades de la prueba social (São Paulo, Curitiba, Santiago): se quitaron por falta de respaldo; restaurar solo con evidencia.
+- El código KIRA2080 sigue visible en el banner público (10 usos, sin vencimiento).
+- Defectos de PDF (plano/BOM) y textos fuera del home (onboarding, `welcome_sub`): ver T1, no se tocaron.
