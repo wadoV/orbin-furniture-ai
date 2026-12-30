@@ -179,7 +179,7 @@ const BOOTED_AT = Date.now()
 app.get(['/api/health', '/health'], async (req, res) => {
   const base = {
     service:   'orbin-api',
-    version:   '3.0.0',
+    version:   require('../package.json').version,   // Fase 5 · T3: una sola fuente (package.json)
     timestamp: new Date().toISOString(),
     uptimeSec: Math.round((Date.now() - BOOTED_AT) / 1000),
     nodeEnv:   process.env.NODE_ENV || 'development',
