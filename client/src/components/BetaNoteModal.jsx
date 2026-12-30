@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext.jsx'
 import { APP_VERSION } from '../config/version.js'
+import { OPEN_FEEDBACK_EVENT } from './FeedbackButton.jsx'
 
 export default function BetaNoteModal({ onClose }) {
   const { t } = usePreferences()
@@ -49,7 +50,12 @@ export default function BetaNoteModal({ onClose }) {
             <p className="text-sm leading-relaxed text-white/80">{t(body)}</p>
           </section>
         ))}
-        <div className="mt-4 flex justify-end">
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button type="button" data-testid="beta-note-feedback"
+            onClick={() => { onClose(); window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT)) }}
+            className="h-11 rounded-xl border border-primary/40 bg-primary/15 px-4 text-xs font-black uppercase tracking-widest text-primary transition hover:bg-primary/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary md:h-9">
+            {t('beta_note_feedback_cta')}
+          </button>
           <button type="button" onClick={onClose}
             className="h-11 rounded-xl border border-white/15 bg-white/5 px-4 text-xs font-black uppercase tracking-widest text-white transition hover:border-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary md:h-9">
             {t('beta_note_close')}

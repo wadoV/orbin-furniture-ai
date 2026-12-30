@@ -11,6 +11,7 @@ import PricingDisplay from './PricingDisplay.jsx'
 import { api } from '../api/client.js'
 import OrbinLogo from './OrbinLogo.jsx'
 import BetaBadge from './BetaBadge.jsx'
+import FeedbackButton from './FeedbackButton.jsx'
 import { DEMO_MODE } from '../config/demoMode.js'
 import { issueLabel } from './ConnectionBanner.jsx'
 
@@ -467,6 +468,8 @@ export default function Header({ modules, designTotals = null, serverOnline = tr
             </button>
             {/* Fase 5 · T1: sello BETA, fuera de todo condicional (visible para todas las cuentas, dueño incluido). */}
             <BetaBadge />
+            {/* Fase 5 · T4: canal de feedback de la beta, siempre alcanzable. */}
+            <FeedbackButton />
             {!DEMO_MODE && location.pathname === '/app' && (
               <button onClick={() => navigate('/')}
                 className="hidden sm:flex items-center justify-center w-11 h-11 md:w-8 md:h-8 rounded-xl bg-white/5 border border-white/10 hover:border-white/25 hover:bg-white/10 text-white transition-colors active:scale-95 focus-visible:ring-2 focus-visible:ring-primary"
