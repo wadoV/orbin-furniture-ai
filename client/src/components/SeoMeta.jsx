@@ -12,8 +12,8 @@ const NOINDEX_PATHS = ['/app', '/login', '/register', '/verify']
 // ─── Mapa de metadatos por ruta ────────────────────────────────────────────
 const ROUTE_META = {
   '/': {
-    title: 'Orbin AI — Projete e Orce Armários em 30 Segundos',
-    description: 'Software web para marceneiros. Projete, gere listas de corte e orçamentos em 30 segundos.',
+    title: 'Orbin AI — Projete e Orce Armários Direto no Navegador',
+    description: 'Software web para marceneiros. Projete móveis paramétricos, gere lista de corte e orçamento direto no navegador. Em beta.',
     lang: 'pt-BR',
     ogImage: 'https://orbin.app/og-image.png',
     canonical: 'https://orbin.app/',

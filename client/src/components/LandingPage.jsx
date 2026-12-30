@@ -9,26 +9,26 @@ import { usePreferences } from '../context/PreferencesContext.jsx'
 const t = (key, lang, defaultText = '') => {
   const dict = {
     hero_headline: {
-      PT: 'Projete e orce qualquer armário em 30 segundos — sem instalar nada',
-      ES: 'Diseña y presupuesta cualquier armario en 30 segundos — sin instalar nada',
-      EN: 'Design and quote any cabinet in 30 seconds — without installing anything'
+      PT: 'Projete, orce e gere a lista de corte do seu armário direto no navegador — sem instalar nada',
+      ES: 'Diseña, presupuesta y genera la lista de corte de tu armario directo en el navegador — sin instalar nada',
+      EN: 'Design, quote and generate the cut list for your cabinet right in the browser — without installing anything'
     },
     hero_sub: {
-      PT: 'O único motor web paramétrico com IA que gera vistas 3D, custos e listas de corte instantaneamente.',
-      ES: 'El único motor web paramétrico con IA que genera vistas 3D, costos y listas de corte instantáneamente.',
-      EN: 'The only web-based parametric AI engine that instantly generates 3D views, costs, and cut lists.'
+      PT: 'Motor web paramétrico com IA: a partir das medidas, gera a vista 3D, o custo e a lista de corte do móvel.',
+      ES: 'Motor web paramétrico con IA: a partir de las medidas, genera la vista 3D, el costo y la lista de corte del mueble.',
+      EN: 'Web-based parametric engine with AI: from your dimensions, it generates the 3D view, the cost and the cut list of the piece.'
     },
     hero_cta1: { PT: 'Criar meu projeto grátis →', ES: 'Crear mi proyecto gratis →', EN: 'Create my free project →' },
-    hero_cta2: { PT: 'Ver demo em 90 segundos', ES: 'Ver demo en 90 segundos', EN: 'Watch 90s demo' },
-    social_proof: { PT: 'Usado por marceneiros em São Paulo, Curitiba e Santiago', ES: 'Usado por carpinteros en São Paulo, Curitiba y Santiago', EN: 'Used by carpenters in São Paulo, Curitiba, and Santiago' },
+    hero_cta2: { PT: 'Ver planos e preços', ES: 'Ver planes y precios', EN: 'See plans and pricing' },
+    social_proof: { PT: 'Em fase beta com marcenarias parceiras', ES: 'En fase beta con carpinterías socias', EN: 'In beta with partner carpentry shops' },
     
     // Problem/Solution
-    prob_1_pain: { PT: 'Software atual (Promob/KD Max) custa R$8.000-20.000/ano e só funciona no Windows.', ES: 'Software antiguo, caro y atado a Windows.', EN: 'Old, expensive software tied to Windows.' },
+    prob_1_pain: { PT: 'Muitos softwares de projeto exigem instalação e licenças caras.', ES: 'Muchos programas de diseño exigen instalación y licencias caras.', EN: 'Many design tools require installation and costly licenses.' },
     prob_1_sol: { PT: 'Orbin é 100% web. Rode no Mac, PC ou Celular sem instalar nada.', ES: 'Orbin es 100% web. Funciona en Mac, PC o Celular.', EN: 'Orbin is 100% web-based. Runs on Mac, PC, or Mobile.' },
-    prob_2_pain: { PT: 'Fazer orçamento manual leva 2-3 horas por projeto.', ES: 'Presupuestar manualmente toma 2-3 horas.', EN: 'Manual quoting takes 2-3 hours.' },
-    prob_2_sol: { PT: 'Motor de preços em tempo real, gera o custo na hora.', ES: 'Motor de precios en tiempo real con precisión de 1mm.', EN: 'Real-time pricing engine with 1mm precision.' },
+    prob_2_pain: { PT: 'Orçar à mão é lento e depende de planilhas.', ES: 'Presupuestar a mano es lento y depende de planillas.', EN: 'Quoting by hand is slow and relies on spreadsheets.' },
+    prob_2_sol: { PT: 'O motor de preços calcula o custo a partir do despiece do projeto e atualiza quando ele muda.', ES: 'El motor de precios calcula el costo a partir del despiece del proyecto y se actualiza cuando este cambia.', EN: 'The pricing engine calculates the cost from the project cut list and updates when it changes.' },
     prob_3_pain: { PT: 'Cliente não consegue visualizar o projeto antes de aprovar.', ES: 'El cliente no visualiza el proyecto antes de cerrar.', EN: 'Client cannot visualize the project before buying.' },
-    prob_3_sol: { PT: 'Mostre o 3D interativo + AR direto no celular do cliente.', ES: 'Muestra el 3D interactivo directo en el celular del cliente.', EN: 'Show interactive 3D directly on the client phone.' },
+    prob_3_sol: { PT: 'Mostre o móvel em 3D interativo e, em celulares compatíveis, em realidade aumentada.', ES: 'Muestra el mueble en 3D interactivo y, en celulares compatibles, en realidad aumentada.', EN: 'Show the piece in interactive 3D and, on compatible phones, in augmented reality.' },
 
     // Features
     // [V1-DISABLED in render via FEATURES.aiVision] Kept live for rollback — not rendered while flag is false.
@@ -36,18 +36,18 @@ const t = (key, lang, defaultText = '') => {
     feat1_desc: { PT: 'Tire uma foto do ambiente e nossa IA entende as dimensões e gera o armário perfeito. Economize horas de medição e desenho manual.', ES: 'Toma una foto del ambiente y nuestra IA entiende las dimensiones y genera el armario perfecto.', EN: 'Take a photo of the room and our AI understands dimensions to generate the perfect cabinet.' },
 
     // [V2 · EARLY ACCESS] Generación de Diseño con IA (Coming Soon)
-    featAiGen_badge: { PT: 'Acesso Antecipado · V2', ES: 'Acceso Anticipado · V2', EN: 'Early Access · V2' },
+    featAiGen_badge: { PT: 'Em desenvolvimento · V2', ES: 'En desarrollo · V2', EN: 'In development · V2' },
     featAiGen_title: { PT: 'Do brief à geometria: design paramétrico gerado por IA.', ES: 'Del brief a la geometría: diseño paramétrico generado por IA.', EN: 'From brief to geometry: parametric design generated by AI.' },
-    featAiGen_desc: { PT: 'Estamos calibrando nossos motores de geração para entregar precisão industrial absoluta. Cadastre-se para o acesso antecipado à V2.', ES: 'Estamos calibrando nuestros motores de generación para ofrecerte precisión industrial absoluta. Regístrate para el acceso anticipado a la V2.', EN: "We're calibrating our generation engines to deliver absolute industrial precision. Register for early access to V2." },
-    featAiGen_cta: { PT: 'Reservar acesso antecipado', ES: 'Reservar acceso anticipado', EN: 'Reserve early access' },
-    feat2_title: { PT: 'Lista de Corte CNC automática', ES: 'Lista de Corte y CNC Automática', EN: 'Auto Cut List & CNC' },
-    feat2_desc: { PT: 'Geração instantânea de PDF de corte, CSV, G-code e BOM. Precisão industrial impecável na sua fábrica.', ES: 'Generación instantánea de PDF, CSV, G-code y BOM con precisión industrial.', EN: 'Instant generation of PDF, CSV, G-code, and BOM with industrial precision.' },
-    feat3_title: { PT: 'Colaboração em tempo real', ES: 'Colaboración en Tiempo Real', EN: 'Real-Time Collaboration' },
-    feat3_desc: { PT: 'Compartilhe um link seguro com seu cliente ou equipe. Qualquer alteração de material reflete no custo e 3D instantaneamente.', ES: 'Comparte un link seguro con tu cliente o fábrica. Los cambios reflejan en el costo al instante.', EN: 'Share a secure link with your client or team. Material changes reflect instantly.' },
+    featAiGen_desc: { PT: 'Esta etapa ainda não está disponível. Hoje você já projeta pelo painel de parâmetros; o chat com IA faz parte do plano Pro.', ES: 'Esta etapa todavía no está disponible. Hoy ya puedes diseñar con el panel de parámetros; el chat con IA forma parte del plan Pro.', EN: 'This step is not available yet. Today you can already design with the parameters panel; the AI chat is part of the Pro plan.' },
+    featAiGen_cta: { PT: 'Testar o motor atual', ES: 'Probar el motor actual', EN: 'Try the current engine' },
+    feat2_title: { PT: 'Plano de montagem e lista de corte automáticos', ES: 'Plano de montaje y lista de corte automáticos', EN: 'Automatic assembly plan and cut list' },
+    feat2_desc: { PT: 'Do projeto saem o plano de montagem, a lista de corte (PDF e CSV), etiquetas térmicas, a lista de ferragens (BOM) e o G-code CNC, estes últimos no plano Industrial. Versão beta: confira as medidas antes de cortar.', ES: 'Del proyecto salen el plano de montaje, la lista de corte (PDF y CSV), etiquetas térmicas, la lista de herrajes (BOM) y el G-code CNC, estos últimos en el plan Industrial. Versión beta: verifica las medidas antes de cortar.', EN: 'From the project you get the assembly plan, the cut list (PDF and CSV), thermal labels, the hardware list (BOM) and CNC G-code, the latter in the Industrial plan. Beta version: check the measurements before cutting.' },
+    feat3_title: { PT: 'Galeria de modelos verificados e sala compartilhada', ES: 'Galería de modelos verificados y sala compartida', EN: 'Verified model gallery and shared room' },
+    feat3_desc: { PT: 'Parta de modelos validados pelo motor: copie ou use um e ajuste as medidas. Para trabalhar em dupla, abra uma sala compartilhada: quem entrar pelo link (com conta) vê o mesmo projeto e as alterações se sincronizam entre os conectados. Recurso em beta.', ES: 'Parte de modelos validados por el motor: copia o usa uno y ajusta las medidas. Para trabajar en pareja, abre una sala compartida: quien entre por el enlace (con cuenta) ve el mismo proyecto y los cambios se sincronizan entre los conectados. Función en beta.', EN: 'Start from models validated by the engine: copy or use one and adjust the dimensions. To work together, open a shared room: whoever joins through the link (with an account) sees the same project and changes sync between connected users. Beta feature.' },
 
     // Pricing
     plan_subtitle: { PT: 'Comece grátis — upgrade quando precisar', ES: 'Empieza gratis — upgrade cuando lo necesites', EN: 'Start free — upgrade when needed' },
-    promo_banner: { PT: 'Use o código KIRA2080 e ganhe o plano Industrial GRÁTIS por 30 dias!', ES: '¡Usa el código KIRA2080 y obtén el plan Industrial GRATIS por 30 días!', EN: 'Use code KIRA2080 and get the Enterprise plan FREE for 30 days!' },
+    promo_banner: { PT: 'Use o código KIRA2080 e ative o plano Industrial de graça (códigos limitados).', ES: 'Usa el código KIRA2080 y activa el plan Industrial gratis (códigos limitados).', EN: 'Use code KIRA2080 to activate the Enterprise plan for free (limited codes).' },
     
     faq_title: { PT: 'Perguntas Frequentes', ES: 'Preguntas Frecuentes', EN: 'Frequently Asked Questions' },
     cta_footer: { PT: 'Pronto para projetar com inteligência?', ES: '¿Listo para diseñar con inteligencia?', EN: 'Ready to design intelligently?' },
@@ -107,23 +107,23 @@ const PRICING = [
 const FAQS = [
   {
     q: { PT: 'Orbin substitui o Promob?', ES: '¿Orbin reemplaza a Promob?', EN: 'Does Orbin replace Promob?' },
-    a: { PT: 'Sim, o Orbin foi desenhado exatamente para ser uma alternativa web mais rápida e acessível. Você projeta e gera tudo sem instalação pesada.', ES: 'Sí, Orbin fue hecho para reemplazar softwares pesados y caros.', EN: 'Yes, Orbin was built to replace heavy and expensive software.' }
+    a: { PT: 'O Orbin é uma alternativa web, sem instalação, para projetar móveis paramétricos e gerar lista de corte e orçamento. Está em beta e não cobre tudo o que um software de projeto completo cobre: teste com um projeto seu.', ES: 'Orbin es una alternativa web, sin instalación, para diseñar muebles paramétricos y generar lista de corte y presupuesto. Está en beta y no cubre todo lo que cubre un software de diseño completo: pruébalo con un proyecto tuyo.', EN: 'Orbin is a web alternative, with no installation, to design parametric furniture and generate a cut list and quote. It is in beta and does not cover everything a full design software covers: try it with one of your projects.' }
   },
   {
     q: { PT: 'Funciona sem instalar nada?', ES: '¿Funciona sin instalar nada?', EN: 'Does it work without installing anything?' },
-    a: { PT: 'Exatamente. O Orbin roda 100% no seu navegador de internet (Chrome, Safari, Edge), seja no computador, macbook ou no tablet.', ES: 'Exactamente. Orbin corre 100% en el navegador web.', EN: 'Exactly. Orbin runs 100% in your web browser.' }
+    a: { PT: 'Sim. O Orbin roda 100% no navegador, sem instalar nada.', ES: 'Sí. Orbin corre 100% en el navegador, sin instalar nada.', EN: 'Yes. Orbin runs 100% in the browser, with nothing to install.' }
   },
   {
     q: { PT: 'Quando chega a Geração de Design com IA?', ES: '¿Cuándo llega la Generación de Diseño con IA?', EN: 'When does AI Design Generation arrive?' },
-    a: { PT: 'Está em fase de acesso antecipado (V2). Cadastre-se para ser um dos primeiros a testar o motor generativo com precisão pronta para CNC assim que for liberado.', ES: 'Está en fase de acceso anticipado (V2). Regístrate para ser de los primeros en probar el motor generativo con precisión lista para CNC apenas se libere.', EN: "It's in early access (V2). Register to be among the first to test the generative engine with CNC-ready precision as soon as it launches." }
+    a: { PT: 'Está em desenvolvimento (V2) e ainda não está disponível. Enquanto isso, o painel de parâmetros e o chat com IA (plano Pro) já geram o projeto.', ES: 'Está en desarrollo (V2) y todavía no está disponible. Mientras tanto, el panel de parámetros y el chat con IA (plan Pro) ya generan el proyecto.', EN: "It's in development (V2) and not available yet. Meanwhile, the parameters panel and the AI chat (Pro plan) already generate the project." }
   },
   {
     q: { PT: 'Posso exportar para CNC?', ES: '¿Puedo exportar para CNC?', EN: 'Can I export to CNC?' },
-    a: { PT: 'Sim. No plano Enterprise, você pode exportar arquivos CSV e G-code para as principais máquinas CNC do mercado, além de listas de corte.', ES: 'Sí, en el plan Enterprise puedes exportar CSV y G-code.', EN: 'Yes, on the Enterprise plan you can export CSV and G-code.' }
+    a: { PT: 'Sim. No plano Enterprise (Industrial) você exporta G-code CNC, além de lista de corte, etiquetas e BOM. A compatibilidade com a sua máquina deve ser validada no seu taller, e na versão beta convém conferir as medidas antes de cortar.', ES: 'Sí. En el plan Enterprise (Industrial) exportas G-code CNC, además de lista de corte, etiquetas y BOM. La compatibilidad con tu máquina debe validarse en tu taller, y en la versión beta conviene verificar las medidas antes de cortar.', EN: 'Yes. On the Enterprise (Industrial) plan you export CNC G-code, plus cut list, labels and BOM. Compatibility with your machine must be validated in your shop, and in the beta version you should check the measurements before cutting.' }
   },
   {
-    q: { PT: 'Como funciona a colaboração em tempo real?', ES: '¿Cómo funciona la colaboración en tiempo real?', EN: 'How does real-time collaboration work?' },
-    a: { PT: 'Você gera um link único do seu projeto. Ao enviar para o cliente, eles conseguem visualizar o móvel 3D, ver o orçamento em tempo real e aprovar direto no celular.', ES: 'Generas un link único y tu cliente puede ver y aprobar el proyecto en su celular.', EN: 'You generate a unique link and your client can view and approve the project on their phone.' }
+    q: { PT: 'Como funciona a sala compartilhada?', ES: '¿Cómo funciona la sala compartida?', EN: 'How does the shared room work?' },
+    a: { PT: 'No app, o botão de compartilhar abre uma sala com um link. Quem entrar pelo link (é preciso ter conta) vê o mesmo projeto, e as alterações se sincronizam entre as pessoas conectadas. É um recurso em beta.', ES: 'En la app, el botón de compartir abre una sala con un enlace. Quien entre por el enlace (hace falta tener cuenta) ve el mismo proyecto y los cambios se sincronizan entre las personas conectadas. Es una función en beta.', EN: 'In the app, the share button opens a room with a link. Anyone who joins through the link (an account is required) sees the same project, and changes sync between connected people. It is a beta feature.' }
   }
 ]
 
@@ -194,8 +194,7 @@ export default function LandingPage() {
               {t('hero_cta1', L)}
             </button>
             <a
-              href="https://youtube.com"
-              target="_blank" rel="noreferrer"
+              href="#pricing"
               className="px-8 py-4 text-sm font-black uppercase tracking-widest border border-white/10 rounded-2xl hover:border-primary/30 hover:text-primary transition-all flex items-center justify-center gap-2"
             >
               <PlayCircle size={18} />
@@ -275,7 +274,7 @@ export default function LandingPage() {
           <div className="flex flex-col lg:flex-row items-center gap-16">
             <div className="flex-1 space-y-6">
               <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-1.5 rounded-full text-[10px] font-black tracking-widest uppercase">
-                <FileText size={14} /> Exportação CNC
+                <FileText size={14} /> Exportações
               </div>
               <h2 className="text-3xl md:text-4xl font-black leading-tight">{t('feat2_title', L)}</h2>
               <p className="text-lg text-white/60 leading-relaxed font-medium">
@@ -324,7 +323,7 @@ export default function LandingPage() {
           <div className="flex flex-col lg:flex-row items-center gap-16">
             <div className="flex-1 space-y-6">
               <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-1.5 rounded-full text-[10px] font-black tracking-widest uppercase">
-                <Zap size={14} /> Real-Time
+                <Zap size={14} /> Galeria
               </div>
               <h2 className="text-3xl md:text-4xl font-black leading-tight">{t('feat3_title', L)}</h2>
               <p className="text-lg text-white/60 leading-relaxed font-medium">
