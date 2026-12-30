@@ -1,6 +1,6 @@
 {
   "_nota_2026-12-28": "Ronda 2A · Ajuste D2 (decisión del dueño 2026-12-28, BR-013): el lateral corto de base_regrueso se corta a la medida de taller 510 (530 − retiro frontal 20) y el fondo de 6mm se aloja en su ranura (junta declarada en pieceFrame.invariants.test.js). Con eso dejan de fallar 6 conocidos (3 de baseRegrueso.test.js, 2 de baseRegruesoPair.test.js «19 piezas», 1 de exportAdapters.test.js CSV) y salen de esta lista. Quedan 2 sin relación: el falso regrueso de la base que deja 35 mm de rodapié (par DERECHO/IZQUIERDO).",
-  "minTests": 950,
+  "minTests": 955,
   "knownFailures": [],
   "_nota_2026-12-29": "Ronda 3B · T1: el falso regrueso de la base vuelve a su datum de taller (y 35→75, rodapié visible 35). Con eso pasa el par DERECHO/IZQUIERDO de baseRegruesoPair.test.js y la lista queda VACÍA: el gate ya no tolera ningún fallo conocido."
 }
