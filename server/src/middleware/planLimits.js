@@ -27,6 +27,9 @@
  *    modelo.
  *
  * 2) SI EL CONTADOR NO ESTÁ DISPONIBLE, SE DEJA PASAR (fail-open) Y SE LOGUEA.
+ *    (Ronda «Verdad de planes»: el fail-open es SOLO para errores inesperados de infraestructura. Un fallo
+ *    de contrato —parámetros que no existen— ya no puede pasar inadvertido: cada fallo escribe RPC_FAIL /
+ *    RPC_BAD_RESULT / COUNTER_FAIL / NO_STORE en el log y el candado quotaTruth.test.js ata el código al SQL.)
  *    Es una cuota comercial, no un control de seguridad. Si Supabase se cae y
  *    esto fuera fail-closed, la caída bloquearía también a los que PAGAN — se
  *    convertiría en un interruptor de apagado del producto entero por un
@@ -73,6 +76,40 @@ function nextResetISO(now = new Date()) {
 let _store = null
 let _supabaseStore = null
 
+/**
+ * Contrato REAL de la RPC — 016_ai_usage_quota_truth.sql: increment_ai_usage(p_user_id uuid, p_day_key date).
+ * (Hasta 2026-12-30 esto llamaba con p_day/p_feature, parámetros que la función desplegada no tiene: la RPC
+ * fallaba en cada llamada, el gate dejaba pasar todo y `ai_usage` quedó en 0 filas sin que nadie lo notara.
+ * Un candado estático —quotaTruth.test.js— compara estos nombres contra el SQL versionado.)
+ * La etiqueta de la feature NO viaja a la base: queda en el log del servidor.
+ */
+const INCREMENT_RPC = 'increment_ai_usage'
+const INCREMENT_ARGS = (userId, day) => ({ p_user_id: userId, p_day_key: day })
+
+/**
+ * Store sobre un cliente de Supabase con service_role. Exportado para que el contrato se pueda probar con un
+ * cliente falso que valida la firma real. Cualquier fallo —error de la RPC o respuesta que no es un entero
+ * positivo— LANZA: el gate decide el fail-open, pero el fallo ya quedó escrito en el log (nada de silencio).
+ */
+function createSupabaseStore(admin) {
+  return {
+    async increment(userId, day, feature) {
+      const { data, error } = await admin.rpc(INCREMENT_RPC, INCREMENT_ARGS(userId, day))
+      if (error) {
+        const detail = [error.code, error.message, error.details, error.hint].filter(Boolean).join(' | ')
+        console.error(`[planLimits] RPC_FAIL ${INCREMENT_RPC} feature=${feature || '-'} user=${userId}: ${detail}`)
+        throw new Error(error.message || 'RPC error')
+      }
+      const n = Number(data)
+      if (data === null || data === undefined || !Number.isInteger(n) || n < 1) {
+        console.error(`[planLimits] RPC_BAD_RESULT ${INCREMENT_RPC} feature=${feature || '-'} user=${userId}: respuesta no válida ${JSON.stringify(data)}`)
+        throw new Error('respuesta no válida del contador')
+      }
+      return n
+    },
+  }
+}
+
 /** Store real: RPC atómico `increment_ai_usage` vía service_role. */
 function getSupabaseStore() {
   if (_supabaseStore) return _supabaseStore
@@ -83,15 +120,7 @@ function getSupabaseStore() {
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     })
-    _supabaseStore = {
-      async increment(userId, day, feature) {
-        const { data, error } = await admin.rpc('increment_ai_usage', {
-          p_user_id: userId, p_day: day, p_feature: feature || null,
-        })
-        if (error) throw new Error(error.message)
-        return Number(data)
-      },
-    }
+    _supabaseStore = createSupabaseStore(admin)
     return _supabaseStore
   } catch (err) {
     console.error('[planLimits] No se pudo inicializar el store de cuota:', err.message)
@@ -163,7 +192,7 @@ function checkPlanLimit(feature, { when } = {}) {
 
       const store = activeStore()
       if (!store) {
-        console.warn(`[planLimits] ${feature}: sin store de cuota — se deja pasar (fail-open). Revisá SUPABASE_SERVICE_KEY.`)
+        console.error(`[planLimits] NO_STORE ${feature}: sin store de cuota — se deja pasar (fail-open). Revisá SUPABASE_SERVICE_KEY.`)
         return next()
       }
 
@@ -172,7 +201,7 @@ function checkPlanLimit(feature, { when } = {}) {
         used = await store.increment(userId, dayKey(), feature)
       } catch (err) {
         // Fail-open deliberado. Ver nota 2 de la cabecera.
-        console.error(`[planLimits] ${feature}: el contador falló, se deja pasar (fail-open):`, err.message)
+        console.error(`[planLimits] COUNTER_FAIL ${feature}: el contador falló, se deja pasar (fail-open):`, err.message)
         return next()
       }
 
@@ -198,6 +227,9 @@ function checkPlanLimit(feature, { when } = {}) {
 module.exports = {
   checkPlanLimit,
   setUsageStore,
+  createSupabaseStore,
+  INCREMENT_RPC,
+  INCREMENT_ARGS,
   PLAN_LIMITS,
   limitFor,
   dayKey,
