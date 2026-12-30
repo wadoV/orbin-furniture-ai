@@ -264,7 +264,7 @@ export default function LandingPage() {
             </div>
             <div className="flex-1 w-full relative">
               <div className="aspect-[4/3] bg-surface-2 rounded-2xl border border-white/10 flex items-center justify-center overflow-hidden relative shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-                <img src="/orbin_chat_3d_render.png" alt="Orbin AI Vision" className="w-full h-full object-cover" loading="lazy" />
+                <img src="/home-diseno-visor3d.webp" alt="Panel de parâmetros e visor 3D do Orbin com um módulo de 800 × 720 × 580 mm e suas cotas" width="1200" height="900" className="w-full h-full object-cover" loading="lazy" />
               </div>
             </div>
           </div>
@@ -286,7 +286,7 @@ export default function LandingPage() {
             </div>
             <div className="flex-1 w-full relative">
               <div className="aspect-[4/3] bg-surface-2 rounded-2xl border border-white/10 flex items-center justify-center overflow-hidden relative shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-                <img src="/orbin_day2_cutlist_mockup.png" alt="Lista de Corte y CNC automatica" className="w-full h-full object-cover" loading="lazy" />
+                <img src="/home-plano-montaje.webp" alt="Plano de montagem gerado pelo Orbin com a bancada de referência e a lista de corte de 25 peças" width="1200" height="900" className="w-full h-full object-cover" loading="lazy" />
               </div>
             </div>
           </div>
@@ -308,7 +308,7 @@ export default function LandingPage() {
             </div>
             <div className="flex-1 w-full relative">
               <div className="aspect-[4/3] bg-surface-2 rounded-2xl border border-white/10 flex items-center justify-center overflow-hidden relative shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-                <img src="/orbin_chat_3d_render.png" alt="Orbin · Generación de Diseño con IA (V2)" className="w-full h-full object-cover opacity-40 grayscale" loading="lazy" />
+                <img src="/home-diseno-visor3d.webp" alt="Captura real do motor atual do Orbin; a geração de design com IA (V2) ainda está em desenvolvimento" width="1200" height="900" className="w-full h-full object-cover opacity-40 grayscale" loading="lazy" />
                 <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-t from-[#0D0D0D]/80 to-transparent">
                   <span className="inline-flex items-center gap-2 border border-primary/40 text-primary bg-[#0D0D0D]/70 backdrop-blur-sm px-4 py-2 rounded-full text-[11px] font-black uppercase tracking-widest shadow-glow-sm">
                     <Sparkles size={14} /> {t('featAiGen_badge', L)}
@@ -319,7 +319,7 @@ export default function LandingPage() {
           </div>
           )}
 
-          {/* Slot 3 — Colaboración en tiempo real (live) */}
+          {/* Slot 3 — Galería y sala compartida (beta) */}
           <div className="flex flex-col lg:flex-row items-center gap-16">
             <div className="flex-1 space-y-6">
               <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-1.5 rounded-full text-[10px] font-black tracking-widest uppercase">
@@ -335,7 +335,7 @@ export default function LandingPage() {
             </div>
             <div className="flex-1 w-full relative">
               <div className="aspect-[4/3] bg-surface-2 rounded-2xl border border-white/10 flex items-center justify-center overflow-hidden relative shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-                <img src="/orbin_day3_collab_mockup.png" alt="Colaboracion en tiempo real" className="w-full h-full object-cover" loading="lazy" />
+                <img src="/home-galeria.webp" alt="Galeria do Orbin com modelos verificados de móveis" width="1200" height="900" className="w-full h-full object-cover" loading="lazy" />
               </div>
             </div>
           </div>
