@@ -90,3 +90,8 @@ server/data/approved_projects/
 
 # Supervisor local de la API (start-orbin.bat)
 logs/
+
+# 2026-12-30 (T6): artefactos sueltos de trabajo, nunca versionados
+*.patch
+*.bundle
+_arrancar_*.bat
