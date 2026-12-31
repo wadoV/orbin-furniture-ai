@@ -105,3 +105,11 @@ En `claude/evidencia_parametros_taller/galeria_propuesta/`: `nord.json` (3 gavet
 
 - Con la caja manda, la corredera del Balcão 1200 baja a 450 (500 no cabe entre travesaños): confirmá que 450 es aceptable en esos módulos.
 - Los guardados `standard`/`aéreo` con corredizas o con puerta `legacy` cambian al regenerarse; los que declaran `doorStyle:"legacy"` (CLOSET 900x2200) siguen igual hasta que los re-guardes.
+
+---
+
+## Merge a main (2026-12-31)
+
+- Merge `--no-ff` de `parametros-taller` (39f0139) en `main`: **f6a4f56**. Respaldo del `main` previo: `backup/main-pre-merge-taller-2026-12-31` (24c194d).
+- Gates sobre el árbol mergeado: servidor engine **997/997**, ai+health **67/67**, routes **153/153**; cliente **314/314**; `verify-integrity` OK; build cliente OK.
+- Sueltos fuera del commit. **Push: NO**, lo hace Eduardo (main y el respaldo).
