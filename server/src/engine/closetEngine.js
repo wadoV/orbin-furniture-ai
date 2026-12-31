@@ -833,7 +833,13 @@ function generateFurniture(params) {
   // el resto para no alterar diseños ya guardados.
   const doorStyle = (cfg.doorStyle && cfg.doorStyle !== 'auto')
     ? cfg.doorStyle : 'overlay'   // ★ T4 2026-12-31: la profundidad declarada = profundidad real en TODO tipo (antes 'legacy' sumaba +T fuera de lo declarado)
-  const doorT = (doorStyle === 'overlay' && hasDoors) ? T : 0
+  // ★ Adenda T2 2026-12-31 (decisión de taller): con puertas CORREDIZAS la profundidad declarada es la HUELLA REAL TOTAL
+  //   (hojas y guías incluidas): carcasa = D − (hoja + canal extra). Las hojas van por delante de la carcasa en canales
+  //   alternados (paso max(SLIDING_TRACK_PITCH, T+2)): 1 hoja ocupa T; 2 o más ocupan T + paso. Antes el Ropero Correr 1800
+  //   declaraba 580 y ocupaba 605. `doorStyle:'legacy'` explícito conserva la semántica histórica (guardados antiguos).
+  const _isSliding = !!hasDoors && cfg.doorType === 'sliding'
+  const _slidingFootprint = T + (Math.max(1, Math.min(4, cfg.slidingDoorSheets || 2)) > 1 ? Math.max(SLIDING_TRACK_PITCH, T + 2) : 0)
+  const doorT = (_isSliding && doorStyle !== 'legacy') ? _slidingFootprint : ((doorStyle === 'overlay' && hasDoors) ? T : 0)
   const CD = D - doorT   // profundidad de la CARCASA (sin la puerta sobrepuesta)
 
   const internalWidth = FurnitureMath.internalSpan(W, T)
