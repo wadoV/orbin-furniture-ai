@@ -1,0 +1,173 @@
+{
+  "schema": "orbin.golden-case/v1",
+  "galleryName": "QA CÉU Gabinete Banheiro Suspenso 800 31/12/2026",
+  "verifiedBy": "Claude (PENDIENTE de revisión de Eduardo)",
+  "exportedAt": "2026-12-31",
+  "input": {
+    "depth": 430,
+    "width": 800,
+    "hasLed": false,
+    "height": 530,
+    "doorGap": 3,
+    "sawKerf": 4,
+    "baseType": "none",
+    "doorType": "hinged",
+    "fijacion": "minifix",
+    "hasDoors": true,
+    "numDoors": 2,
+    "topStyle": "overlay",
+    "baseboard": false,
+    "doorStyle": "overlay",
+    "legHeight": 100,
+    "ovenPanel": false,
+    "tamponado": "none",
+    "thickness": 18,
+    "handleType": "standard",
+    "materialId": "mdf_18",
+    "moduleType": "base",
+    "numDrawers": 1,
+    "numShelves": 0,
+    "panelVista": "ninguno",
+    "nicheHeight": 0,
+    "numDividers": 0,
+    "topTieRails": false,
+    "cavaCncDepth": 35,
+    "cavaCncWidth": 140,
+    "drawerHeight": 180,
+    "drawerLayout": "vertical",
+    "backThickness": 6,
+    "hasCountertop": false,
+    "hasHangingRod": false,
+    "pedestalWidth": 400,
+    "puxadorCava45": false,
+    "baseboardHeight": 100,
+    "ovenNicheHeight": 600,
+    "drawerFrontStyle": "flat",
+    "drawerRailHeight": 50,
+    "puxadorCavaAereo": false,
+    "edgeBandThickness": 0.5,
+    "slidingDoorSheets": 2,
+    "tamponadoInferior": true,
+    "alturaTraviesaCava": 50,
+    "drawerPrivacyPanel": true,
+    "slidingSheetOverlap": 100,
+    "edgeBandingType": "thin",
+    "doorFinish": null,
+    "countertopMaterial": null,
+    "drawerColumns": null,
+    "mountHeight": 300,
+    "cavaOverhang": null,
+    "tieRailHeight": null
+  },
+  "expected": {
+    "status": "VALIDADO",
+    "pieceCount": 13,
+    "cutList": [
+      {
+        "name": "Lateral Izquierdo",
+        "width": 412,
+        "height": 530,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Derecho",
+        "width": 412,
+        "height": 530,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Travesaño Frontal",
+        "width": 764,
+        "height": 70,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Travesaño Trasero",
+        "width": 764,
+        "height": 70,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Base Inferior",
+        "width": 764,
+        "height": 412,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Fondo",
+        "width": 764,
+        "height": 442,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 1",
+        "width": 760,
+        "height": 173,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 1",
+        "width": 350,
+        "height": 133,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 1",
+        "width": 702,
+        "height": 133,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 1",
+        "width": 738,
+        "height": 350,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Repisa Separadora (encima gavetas)",
+        "width": 762,
+        "height": 386,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 1",
+        "width": 397,
+        "height": 343,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 2",
+        "width": 397,
+        "height": 343,
+        "thickness": 18,
+        "quantity": 1
+      }
+    ],
+    "adjustments": []
+  },
+  "verified": {
+    "internalWidth": 764,
+    "boxHeights": [
+      133
+    ],
+    "frontSize": [
+      760,
+      173
+    ],
+    "forbiddenCodes": [
+      "BACK_PANEL_SPLIT"
+    ]
+  }
+}

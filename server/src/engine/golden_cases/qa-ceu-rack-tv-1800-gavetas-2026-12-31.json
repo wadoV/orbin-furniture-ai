@@ -1,0 +1,243 @@
+{
+  "schema": "orbin.golden-case/v1",
+  "galleryName": "QA CÉU Rack TV 1800 Gavetas 31/12/2026",
+  "verifiedBy": "Claude (PENDIENTE de revisión de Eduardo)",
+  "exportedAt": "2026-12-31",
+  "input": {
+    "depth": 400,
+    "width": 1800,
+    "hasLed": false,
+    "height": 520,
+    "doorGap": 3,
+    "sawKerf": 4,
+    "baseType": "recessed",
+    "doorType": "hinged",
+    "fijacion": "minifix",
+    "hasDoors": false,
+    "numDoors": 0,
+    "topStyle": "inset",
+    "baseboard": true,
+    "doorStyle": "overlay",
+    "legHeight": 100,
+    "ovenPanel": false,
+    "tamponado": "none",
+    "thickness": 18,
+    "handleType": "standard",
+    "materialId": "mdf_18",
+    "moduleType": "standard",
+    "numDrawers": 3,
+    "numShelves": 0,
+    "panelVista": "ninguno",
+    "nicheHeight": 0,
+    "numDividers": 0,
+    "topTieRails": false,
+    "cavaCncDepth": 35,
+    "cavaCncWidth": 140,
+    "drawerHeight": 368,
+    "drawerLayout": "vertical",
+    "backThickness": 6,
+    "hasCountertop": false,
+    "hasHangingRod": false,
+    "pedestalWidth": 400,
+    "puxadorCava45": false,
+    "baseboardHeight": 100,
+    "ovenNicheHeight": 600,
+    "drawerFrontStyle": "flat",
+    "drawerRailHeight": 50,
+    "puxadorCavaAereo": false,
+    "edgeBandThickness": 0.5,
+    "slidingDoorSheets": 2,
+    "tamponadoInferior": true,
+    "alturaTraviesaCava": 50,
+    "drawerPrivacyPanel": true,
+    "slidingSheetOverlap": 100,
+    "edgeBandingType": "thin",
+    "doorFinish": null,
+    "countertopMaterial": null,
+    "drawerColumns": 3,
+    "mountHeight": 0,
+    "cavaOverhang": null,
+    "tieRailHeight": null
+  },
+  "expected": {
+    "status": "VALIDADO",
+    "pieceCount": 21,
+    "cutList": [
+      {
+        "name": "Lateral Izquierdo",
+        "width": 400,
+        "height": 520,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Derecho",
+        "width": 400,
+        "height": 520,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Techo",
+        "width": 1764,
+        "height": 400,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Base Inferior",
+        "width": 1764,
+        "height": 400,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Fondo",
+        "width": 1764,
+        "height": 384,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Frontal",
+        "width": 1764,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Trasero",
+        "width": 1764,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 1",
+        "width": 572,
+        "height": 380,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 1",
+        "width": 350,
+        "height": 340,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 1",
+        "width": 514,
+        "height": 340,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 1",
+        "width": 550,
+        "height": 350,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 2",
+        "width": 572,
+        "height": 380,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 2",
+        "width": 350,
+        "height": 340,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 2",
+        "width": 514,
+        "height": 340,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 2",
+        "width": 550,
+        "height": 350,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 3",
+        "width": 572,
+        "height": 380,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 3",
+        "width": 350,
+        "height": 340,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 3",
+        "width": 514,
+        "height": 340,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 3",
+        "width": 550,
+        "height": 350,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Montante Gavetas 1",
+        "width": 394,
+        "height": 384,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Montante Gavetas 2",
+        "width": 394,
+        "height": 384,
+        "thickness": 18,
+        "quantity": 1
+      }
+    ],
+    "adjustments": [
+      {
+        "code": "SEPARATOR_OMITTED",
+        "severity": "warning"
+      }
+    ]
+  },
+  "verified": {
+    "internalWidth": 1764,
+    "carcassBack": {
+      "width": 1764,
+      "height": 384,
+      "thickness": 6
+    },
+    "boxHeights": [
+      340,
+      340,
+      340
+    ],
+    "requiredAdjustments": [
+      {
+        "code": "SEPARATOR_OMITTED",
+        "severity": "warning"
+      }
+    ],
+    "forbiddenCodes": [
+      "DRAWER_HEIGHT_ADJUSTED"
+    ]
+  }
+}

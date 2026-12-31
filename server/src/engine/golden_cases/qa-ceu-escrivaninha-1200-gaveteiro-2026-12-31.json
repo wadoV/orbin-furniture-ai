@@ -1,0 +1,228 @@
+{
+  "schema": "orbin.golden-case/v1",
+  "galleryName": "QA CÉU Escrivaninha 1200 Gaveteiro 31/12/2026",
+  "verifiedBy": "Claude (PENDIENTE de revisión de Eduardo)",
+  "exportedAt": "2026-12-31",
+  "input": {
+    "depth": 600,
+    "width": 1200,
+    "hasLed": false,
+    "height": 750,
+    "doorGap": 3,
+    "sawKerf": 4,
+    "baseType": "none",
+    "doorType": "hinged",
+    "fijacion": "minifix",
+    "hasDoors": false,
+    "numDoors": 0,
+    "topStyle": "overlay",
+    "baseboard": false,
+    "doorStyle": "overlay",
+    "legHeight": 100,
+    "ovenPanel": false,
+    "tamponado": "none",
+    "thickness": 18,
+    "handleType": "standard",
+    "materialId": "mdf_18",
+    "moduleType": "desk",
+    "numDrawers": 3,
+    "numShelves": 0,
+    "panelVista": "ninguno",
+    "nicheHeight": 0,
+    "numDividers": 0,
+    "topTieRails": false,
+    "cavaCncDepth": 35,
+    "cavaCncWidth": 140,
+    "drawerHeight": 180,
+    "drawerLayout": "vertical",
+    "backThickness": 6,
+    "hasCountertop": false,
+    "hasHangingRod": false,
+    "pedestalWidth": 400,
+    "puxadorCava45": false,
+    "baseboardHeight": 100,
+    "ovenNicheHeight": 600,
+    "drawerFrontStyle": "flat",
+    "drawerRailHeight": 50,
+    "puxadorCavaAereo": false,
+    "edgeBandThickness": 0.5,
+    "slidingDoorSheets": 2,
+    "tamponadoInferior": true,
+    "alturaTraviesaCava": 50,
+    "drawerPrivacyPanel": true,
+    "slidingSheetOverlap": 100,
+    "edgeBandingType": "thin",
+    "doorFinish": null,
+    "countertopMaterial": null,
+    "drawerColumns": null,
+    "mountHeight": 0,
+    "cavaOverhang": null,
+    "tieRailHeight": null,
+    "hasPedestal": true,
+    "pedestalSide": "right"
+  },
+  "expected": {
+    "status": "VALIDADO",
+    "pieceCount": 20,
+    "cutList": [
+      {
+        "name": "Tampo Escritorio",
+        "width": 1200,
+        "height": 600,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Izquierdo",
+        "width": 600,
+        "height": 732,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Derecho",
+        "width": 600,
+        "height": 732,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Costado Pedestal",
+        "width": 600,
+        "height": 732,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Base Pedestal",
+        "width": 364,
+        "height": 594,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Fondo Pedestal",
+        "width": 364,
+        "height": 714,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Faldon Trasero",
+        "width": 782,
+        "height": 110,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 1",
+        "width": 360,
+        "height": 201,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajon 1",
+        "width": 550,
+        "height": 161,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajon 1",
+        "width": 302,
+        "height": 161,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajon 1",
+        "width": 338,
+        "height": 550,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 2",
+        "width": 360,
+        "height": 201,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajon 2",
+        "width": 550,
+        "height": 161,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajon 2",
+        "width": 302,
+        "height": 161,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajon 2",
+        "width": 338,
+        "height": 550,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 3",
+        "width": 360,
+        "height": 201,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajon 3",
+        "width": 550,
+        "height": 161,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajon 3",
+        "width": 302,
+        "height": 161,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajon 3",
+        "width": 338,
+        "height": 550,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Travesaño Superior",
+        "width": 364,
+        "height": 50,
+        "thickness": 18,
+        "quantity": 1
+      }
+    ],
+    "adjustments": [
+      {
+        "code": "DRAWER_PRIVACY_PANEL",
+        "severity": "info"
+      }
+    ]
+  },
+  "verified": {
+    "frontSize": [
+      360,
+      201
+    ],
+    "requiredAdjustments": [
+      {
+        "code": "DRAWER_PRIVACY_PANEL",
+        "severity": "info"
+      }
+    ]
+  }
+}
