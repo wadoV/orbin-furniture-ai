@@ -136,6 +136,17 @@ const ADJUSTMENT_TEMPLATES = {
     'Fundo «com tamponamento»: esta opção só define a montagem do fundo (sobreposto) e não adiciona painéis. Como o móvel não leva tamponamento, o fundo leva fita de borda; para fechar a borda escolha «Tamponado» nos laterais.',
     'Back panel «with tamponamento»: this option only sets how the back panel is mounted (overlay) and adds no panels. Since the cabinet has no closing panels, the back panel gets edge banding; to cover its edge choose «Tamponado» on the sides.'
   ],
+  // ★ 2026-12-31 (T1 tipologías retail): tope de hojas de batente (6) y apoyo de bisagra.
+  DOOR_COUNT_CAPPED: [
+    'Pediste {requested} puertas de batente y el máximo por módulo es {applied}: se generaron {applied}. Para más hojas, dividí el mueble en módulos.',
+    'Você pediu {requested} portas de abrir e o máximo por módulo é {applied}: foram geradas {applied}. Para mais folhas, divida o móvel em módulos.',
+    'You asked for {requested} hinged doors and the maximum per module is {applied}: {applied} were generated. For more leaves, split the piece into modules.'
+  ],
+  DOOR_HINGE_UNSUPPORTED: [
+    'Con {doors} puertas, la(s) hoja(s) {leaves} no apoyan en un lateral ni en un divisor: la bisagra quedaría sin dónde fijarse. Ajustá el número de puertas o de divisores para que los bordes coincidan.',
+    'Com {doors} portas, a(s) folha(s) {leaves} não apoiam em uma lateral nem em um divisor: a dobradiça ficaria sem onde fixar. Ajuste o número de portas ou de divisores para que as bordas coincidam.',
+    'With {doors} doors, leaf/leaves {leaves} do not rest on a side panel or a divider: the hinge would have nothing to fix to. Adjust the number of doors or dividers so the edges line up.'
+  ],
   NICHE_HEIGHT_ADJUSTED: [
     'Nicho de {requested}mm no deja altura mínima de puerta (150mm): ajustado a {applied}mm.',
     'Nicho de {requested}mm não deixa altura mínima de porta (150mm): ajustado para {applied}mm.',

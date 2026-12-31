@@ -11,6 +11,7 @@ import { createRequire } from 'node:module'
 import { calculateQuote } from './PricingEngine.js'
 import { computeDesignTotals, breakdownAddsUp } from '../lib/designTotals.js'
 import { summarizePieces } from './pieceCosting.js'
+import { localizeAdjustment } from './adjustmentMessages.js'
 const { generateProject } = createRequire(import.meta.url)('../../../server/src/engine/closetEngine.js')
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'server', 'src', 'engine', 'golden_cases')
@@ -59,4 +60,22 @@ for (const slug of SLUGS) {
 test('el catálogo de precios sigue tarifando sólo bisagras, correderas, manijas y pinos (si crece, actualizar UNPRICED_DECLARED y el informe)', () => {
   const m = { ...generateProject(JSON.parse(fs.readFileSync(path.join(DIR, SLUGS[0] + '.json'), 'utf8')).input), id: 'M1' }
   assert.deepEqual(Object.keys(calculateQuote([m]).hardware).sort(), ['drawerSlides', 'handles', 'hinges', 'shelfPins', 'source', 'total'])
+})
+
+// T1 (tope de puertas 6 + apoyo de bisagra): los dos avisos nuevos se traducen por CÓDIGO (el servidor emite español + código).
+test('avisos de puertas: DOOR_COUNT_CAPPED y DOOR_HINGE_UNSUPPORTED se traducen a ES/PT/EN con sus parámetros (sin caer al fallback)', () => {
+  const cap = { code: 'DOOR_COUNT_CAPPED', severity: 'warning', requested: 7, applied: 6, max: 6, message: 'FALLBACK-ES' }
+  const hinge = { code: 'DOOR_HINGE_UNSUPPORTED', severity: 'warning', doors: 6, leaves: '2, 5', count: 2, message: 'FALLBACK-ES' }
+  for (const lang of ['ES', 'PT', 'EN']) {
+    for (const adj of [cap, hinge]) {
+      const t = localizeAdjustment(adj, lang)
+      assert.notEqual(t, 'FALLBACK-ES', `${adj.code}/${lang} cayó al fallback`)
+      assert.ok(!/\{[a-zA-Z]+\}/.test(t), `${adj.code}/${lang} dejó un placeholder sin llenar: ${t}`)
+    }
+  }
+  assert.match(localizeAdjustment(cap, 'EN'), /7 hinged doors.*6/)
+  assert.match(localizeAdjustment(cap, 'PT'), /7 portas.*6/)
+  assert.match(localizeAdjustment(hinge, 'EN'), /leaf\/leaves 2, 5/)
+  assert.match(localizeAdjustment(hinge, 'PT'), /folha\(s\) 2, 5/)
+  assert.match(localizeAdjustment(hinge, 'ES'), /hoja\(s\) 2, 5/)
 })

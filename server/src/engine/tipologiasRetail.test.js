@@ -47,7 +47,7 @@ function bbox(r) {
 // Avisos DECLARADOS por modelo (todo lo demás es una violación no declarada).
 const DECLARED_ADJ = {
   basculante: [], paneleiro: [], casal1800: [], multiuso: [], gabinete: [],
-  casal2200: ['BACK_PANEL_SPLIT|warning'],
+  casal2200: ['BACK_PANEL_SPLIT|warning', 'DOOR_HINGE_UNSUPPORTED|warning'],
   rack: ['SEPARATOR_OMITTED|warning'],
   escrivaninha: ['DRAWER_PRIVACY_PANEL|info'],
 }
@@ -176,30 +176,56 @@ describe('tipologías retail — modelo por modelo', () => {
     assert.equal(r.pieces.some(p => /Lateral Central|Divisor/.test(p.name)), false)
     for (const p of r.pieces.filter(q => /^Estante/.test(q.name))) { assert.equal(p.width, 662); assert.equal(p.height, 506) }   // vano − 20 de holgura de puerta
   })
-  for (const [k, W, nDoors, nDrw, nDiv] of [['casal1800', 1800, 3, 3, 2], ['casal2200', 2200, 4, 4, 3]]) {
-    it(`3/4 · ${k}: ${nDrw} gavetas (una por vano), ${nDiv} divisores, ${nDoors} puertas = lo guardado; bordes de puerta sobre los divisores`, () => {
+  // Apoyo de bisagra, calculado AQUÍ de forma independiente al motor: la hoja apoya si uno de sus bordes cae
+  // sobre un lateral exterior o sobre un divisor de altura completa (tolerancia = espesor).
+  const unsupportedLeaves = (r, W, T) => {
+    const supports = [0, W, ...r.pieces.filter(p => /^Lateral Central/.test(p.name)).map(p => p.x)]
+    const doors = r.pieces.filter(p => /^Puerta \d/.test(p.name)).sort((a, b) => a.x - b.x)
+    const n = doors.length
+    const bad = []
+    for (let i = 0; i < n; i++) {
+      const l = i * (W / n), rr = (i + 1) * (W / n)
+      if (!supports.some(x => Math.abs(x - l) <= T) && !supports.some(x => Math.abs(x - rr) <= T)) bad.push(i + 1)
+    }
+    return bad
+  }
+  for (const [k, W, nDoors, nDrw, nDiv, bad] of [['casal1800', 1800, 6, 3, 2, []], ['casal2200', 2200, 6, 4, 3, [2, 5]]]) {
+    it(`3/4 · ${k}: ${nDrw} gavetas (una por vano), ${nDiv} divisores, ${nDoors} puertas = lo guardado (tope 6); hojas sin apoyo = ${JSON.stringify(bad)}`, () => {
       const r = gen(k), i = FX[k].input
       assert.equal(r.pieces.filter(p => p.type === 'drawer_front').length, nDrw)
       assert.equal(r.pieces.filter(p => /^Lateral Central/.test(p.name)).length, nDiv)
-      const doors = r.pieces.filter(p => /^Puerta \d/.test(p.name)).sort((a, b) => a.x - b.x)
+      const doors = r.pieces.filter(p => /^Puerta \d/.test(p.name))
       assert.equal(doors.length, nDoors)
-      assert.equal(i.numDoors, nDoors, 'guardado = declarado')
+      assert.equal(i.numDoors, nDoors, 'guardado = declarado = construido (sin recorte)')
       assert.equal(i.hasHangingRod, true)
-      const divs = r.pieces.filter(p => /^Lateral Central/.test(p.name)).map(p => p.x)
-      for (let n = 0; n + 1 < doors.length; n++) {
-        const edge = (doors[n].x + doors[n].width / 2 + doors[n + 1].x - doors[n + 1].width / 2) / 2
-        assert.ok(divs.some(dx => Math.abs(dx - edge) <= i.thickness / 2 + 1), `borde ${edge} sin divisor que sostenga las bisagras`)
-      }
+      assert.deepEqual(unsupportedLeaves(r, W, i.thickness), bad)
+      const adj = (r.specAdjustments || []).find(a => a.code === 'DOOR_HINGE_UNSUPPORTED')
+      if (bad.length) assert.equal(adj && adj.leaves, bad.join(', '), 'el motor avisa exactamente las hojas sin apoyo')
+      else assert.equal(adj, undefined)
+      assert.equal((r.specAdjustments || []).some(a => a.code === 'DOOR_COUNT_CAPPED'), false)
       for (const p of r.pieces.filter(q => /^Frente Gaveta/.test(q.name))) assert.ok(p.width <= 600, 'frente de gaveta por vano ≤ 600')
       assert.equal(r.pieces.filter(p => /^Lateral Cajón/.test(p.name)).every(p => p.height === 133), true)
       assert.equal(bbox(r).w, W)
     })
   }
-  it('LÍMITE DEL MOTOR (candado): la puerta de batente se recorta a 4 por módulo SIN aviso (closetEngine.js generateFurniture; validator.js). Pedir 6 da 4', () => {
-    const r = generateProject({ ...FX.casal1800.input, numDoors: 6 })
-    assert.equal(r.pieces.filter(p => /^Puerta \d/.test(p.name)).length, 4)
-    assert.equal((r.specAdjustments || []).some(a => /DOOR/.test(a.code)), false, 'hoy el recorte es silencioso')
-    // si alguien levanta el tope, este test falla a propósito: hay que re-evaluar Casal 1800 (6 puertas = 2 por vano) y Casal 2200.
+  it('TOPE DE PUERTAS (T1): el motor y el validador aceptan 6 hojas de batente; lo que pase de 6 se recorta CON aviso (DOOR_COUNT_CAPPED)', () => {
+    const r6 = generateProject({ ...FX.casal1800.input, numDoors: 6 })
+    assert.equal(r6.pieces.filter(p => /^Puerta \d/.test(p.name)).length, 6)
+    assert.equal(validateDesign(r6).warnings.some(w => /solicitada\(s\)/.test(w)), false, 'el validador espera 6, no 4')
+    const r7 = generateProject({ ...FX.casal1800.input, numDoors: 7 })
+    assert.equal(r7.pieces.filter(p => /^Puerta \d/.test(p.name)).length, 6)
+    const cap = (r7.specAdjustments || []).find(a => a.code === 'DOOR_COUNT_CAPPED')
+    assert.ok(cap, 'recorte sin aviso')
+    assert.equal(cap.requested, 7); assert.equal(cap.applied, 6); assert.equal(cap.severity, 'warning')
+    assert.equal(validateDesign(r7).status, 'VALIDADO')
+  })
+  it('APOYO DE BISAGRA (T1): 4 puertas sobre 3 vanos dejan las hojas 2 y 3 sin dónde fijarse → DOOR_HINGE_UNSUPPORTED (antes: silencio)', () => {
+    const r = generateProject({ ...FX.casal1800.input, numDoors: 4 })
+    const adj = (r.specAdjustments || []).find(a => a.code === 'DOOR_HINGE_UNSUPPORTED')
+    assert.ok(adj, 'falta el aviso de bisagra sin apoyo')
+    assert.equal(adj.leaves, '2, 3'); assert.equal(adj.doors, 4)
+    // y 3 y 6 puertas (bordes sobre divisores) NO avisan
+    for (const n of [3, 6]) assert.equal((generateProject({ ...FX.casal1800.input, numDoors: n }).specAdjustments || []).some(a => a.code === 'DOOR_HINGE_UNSUPPORTED'), false, `n=${n}`)
   })
   it('5 · Armario Multiuso 600: 610×1800×340, 2 puertas, 4 repisas de 572×296', () => {
     const r = gen('multiuso')

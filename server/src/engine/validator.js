@@ -163,7 +163,7 @@ function validateDesign(design) {
   //   Las anchuras grandes solo avisan: no bloquean (muchos diseños válidos tienen hoja única ancha).
   if (cfg.hasDoors && !cfg.ovenPanel && (cfg.doorType || 'hinged') === 'hinged' && (cfg.numDoors || 0) > 0) {
     const leaves = pieces.filter(p => p.type === 'standard_door')
-    const expected = Math.min(4, Math.max(1, cfg.numDoors || 1))
+    const expected = Math.min(HARDWARE.MAX_HINGED_DOORS, Math.max(1, cfg.numDoors || 1))
     // Sin altura libre el motor omite la hoja a propósito (p.ej. escritorio con gavetas): aviso, no bloqueo.
     if (leaves.length !== expected) {
       warnings.push('Puertas abatibles: ' + expected + ' solicitada(s) y ' + leaves.length + ' generada(s). Sin altura libre para hoja.')

@@ -14,7 +14,7 @@
     "doorType": "hinged",
     "fijacion": "minifix",
     "hasDoors": true,
-    "numDoors": 4,
+    "numDoors": 6,
     "topStyle": "inset",
     "baseboard": true,
     "doorStyle": "overlay",
@@ -61,7 +61,7 @@
   },
   "expected": {
     "status": "VALIDADO",
-    "pieceCount": 34,
+    "pieceCount": 36,
     "cutList": [
       {
         "name": "Lateral Izquierdo",
@@ -275,34 +275,52 @@
       },
       {
         "name": "Puerta 1",
-        "width": 547,
+        "width": 364,
         "height": 2051,
         "thickness": 18,
         "quantity": 1
       },
       {
         "name": "Puerta 2",
-        "width": 547,
+        "width": 364,
         "height": 2051,
         "thickness": 18,
         "quantity": 1
       },
       {
         "name": "Puerta 3",
-        "width": 547,
+        "width": 364,
         "height": 2051,
         "thickness": 18,
         "quantity": 1
       },
       {
         "name": "Puerta 4",
-        "width": 547,
+        "width": 364,
+        "height": 2051,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 5",
+        "width": 364,
+        "height": 2051,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 6",
+        "width": 364,
         "height": 2051,
         "thickness": 18,
         "quantity": 1
       }
     ],
     "adjustments": [
+      {
+        "code": "DOOR_HINGE_UNSUPPORTED",
+        "severity": "warning"
+      },
       {
         "code": "BACK_PANEL_SPLIT",
         "severity": "warning"
@@ -326,7 +344,14 @@
       {
         "code": "BACK_PANEL_SPLIT",
         "severity": "warning"
+      },
+      {
+        "code": "DOOR_HINGE_UNSUPPORTED",
+        "severity": "warning"
       }
+    ],
+    "forbiddenCodes": [
+      "DOOR_COUNT_CAPPED"
     ]
   }
 }

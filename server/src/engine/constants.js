@@ -120,6 +120,10 @@ const HARDWARE = {
   DOOR_GAP_W_TOTAL: 5,         // folga horizontal TOTAL del vano de puerta (referencia)
   DOOR_GAP_W: 2.5,             // folga por HOJA de puerta (usado por closetEngine.js) — NO es el total
   DOOR_GAP_H: 4,               // folga vertical de puerta (compartida engine/validator)
+  // ★ 2026-12-31 (tipologías retail, T1) — tope de hojas de batente por módulo: FUENTE ÚNICA engine/validator.
+  //   Era 4 (recorte silencioso). El retail vende guarda-roupas de 6 hojas. Lo que se pida por encima se recorta
+  //   CON aviso (DOOR_COUNT_CAPPED), nunca en silencio.
+  MAX_HINGED_DOORS: 6,
   // ── Otros ────────────────────────────────────────────────────────────────
   RECESO_TECNICO: 50,          // receso técnico del motor (actualmente sin uso, conservado)
 }

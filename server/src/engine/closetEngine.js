@@ -1659,12 +1659,48 @@ function generateFurniture(params) {
         ? FurnitureMath.carpentry.aereoCavaDoor({ carcassH: H - BH3 - totalDrawerH - nicheOffset, bottomTamponado: cfg.tamponadoInferior !== false, overhangOverride: cfg.cavaOverhang }).leafH
         : null
       if (doorH > 150) {
-        const n = Math.min(4, Math.max(1, numDoors || 1))
+        // ★ 2026-12-31 (T1) — tope 4 → 6 (HARDWARE.MAX_HINGED_DOORS) y NADA de recorte silencioso.
+        const requestedDoors = Math.max(1, numDoors || 1)
+        const n = Math.min(HARDWARE.MAX_HINGED_DOORS, requestedDoors)
+        if (requestedDoors > n) {
+          cfg.specAdjustments = [...(cfg.specAdjustments || []), {
+            code: 'DOOR_COUNT_CAPPED', severity: 'warning', field: 'numDoors',
+            requested: requestedDoors, applied: n, max: HARDWARE.MAX_HINGED_DOORS,
+            message: `Pediste ${requestedDoors} puertas de batente y el máximo por módulo es ${n}: se generaron ${n}. Para más hojas, dividí el mueble en módulos.`,
+          }]
+        }
         const leafW = (W / n) - resolveDoorGap(cfg)
         const doorY = aereoLeafH !== null
           ? (BH3 + totalDrawerH + nicheOffset - puxadorOverhang + aereoLeafH/2)
           : (BH3 + plinthReveal + doorLift + nicheOffset + doorH/2 - (plinthReveal > 0 ? HARDWARE.DOOR_GAP_H/2 : 0))
         const leafPieceH = aereoLeafH !== null ? aereoLeafH : (doorH - HARDWARE.DOOR_GAP_H)
+
+        // ★ 2026-12-31 (T1) — REGLA DE TALLER: cada hoja de batente fija su bisagra en un lateral o en un divisor.
+        //   Hoja i ocupa [i·W/n, (i+1)·W/n]. Apoya si UNO de sus bordes cae sobre un lateral exterior (0 / W) o
+        //   sobre un divisor vertical que cubre la altura de la hoja (tolerancia: el espesor T del divisor).
+        //   Dos hojas que se encuentran en medio de un vano (par de puertas) apoyan cada una en su borde exterior.
+        //   Si ninguno de sus bordes apoya, la hoja queda con la bisagra en el aire: se AVISA (no se corrige en silencio).
+        if (n > 1) {
+          const leafYmin = doorY - leafPieceH / 2, leafYmax = doorY + leafPieceH / 2
+          const supports = [0, W]
+          for (const pc of pieces) {
+            if (pc.type !== 'divider') continue
+            const overlap = Math.min(leafYmax, pc.y + pc.height / 2) - Math.max(leafYmin, pc.y - pc.height / 2)
+            if (overlap >= 0.5 * leafPieceH) supports.push(pc.x)
+          }
+          const onSupport = (edge) => supports.some(sx => Math.abs(sx - edge) <= T)
+          const unsupported = []
+          for (let i = 0; i < n; i++) {
+            if (!onSupport(i * (W / n)) && !onSupport((i + 1) * (W / n))) unsupported.push(i + 1)
+          }
+          if (unsupported.length) {
+            cfg.specAdjustments = [...(cfg.specAdjustments || []), {
+              code: 'DOOR_HINGE_UNSUPPORTED', severity: 'warning', field: 'numDoors',
+              doors: n, leaves: unsupported.join(', '), count: unsupported.length,
+              message: `Con ${n} puertas, la(s) hoja(s) ${unsupported.join(', ')} no apoyan en un lateral ni en un divisor: la bisagra quedaría sin dónde fijarse. Ajustá el número de puertas o de divisores para que los bordes coincidan.`,
+            }]
+          }
+        }
 
         // ★ ADITIVO 2026-10-19 — cava 45° explícita en la hoja (bisel + labio) para taller y CNC
         const cavaDoorNote = (cavaBase || aereoCava) ? ' | Cava 45°: bisel superior + labio plano 3mm (usinaje CNC)' : ''
