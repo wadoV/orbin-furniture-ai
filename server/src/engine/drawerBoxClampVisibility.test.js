@@ -24,7 +24,9 @@ const CODE = 'DRAWER_BOX_CLAMPED_TIE_RAIL'
 // Caso reproducido por Céu en la app real (Balcão Base 800×720×580, MDF 18,
 // 0 prateleiras, rodapé 100, travessa activa, 2 gavetas + 2 portas Sobrepuesta).
 const CASO_CEU = {
-  moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18,
+  // Adenda T1 2026-12-31: con fondo 580 la caja ya NO se recorta (se acorta la corredera 500→450 y cabe entre travesaños).
+  // El recorte sólo queda cuando no hay hueco para una corredera ≥ 300: por eso este caso usa profundidad 340.
+  moduleType: 'base', width: 800, height: 720, depth: 340, thickness: 18,
   numShelves: 0, baseboard: true, baseboardHeight: 100,
   numDrawers: 2, numDoors: 2, hasDoors: true, hasCountertop: true,
   topTieRails: true, drawerHeight: 240,

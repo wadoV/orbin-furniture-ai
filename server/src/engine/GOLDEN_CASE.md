@@ -98,7 +98,8 @@ Con `backStyle: 'grooved'`, el fondo mide `Vw + 2 × 6 = 776` de ancho.
 
 ## Revisión T1 — altura de caja de gaveta (2026-12-31, rama `parametros-taller`)
 
-> **Estado: PENDIENTE de re-ratificación de Eduardo.** Cambio pedido por Eduardo tras revisar la Galería «con ojo de carpintero».
+> **Estado: RATIFICADO el 2026-12-31 por delegación de Eduardo — decisión de Céu como marceneiro.** Dorado 800×720×580: 25 piezas, cajas 153, **$244,66 sin bancada / $280,63 con bancada** (la baja es material que la regla deja de gastar). Candado 5-A ($206 en 18 mm / $196 en 15 mm) y fixtures actualizados quedan ratificados como consecuencia.
+> Cambio pedido por Eduardo tras revisar la Galería «con ojo de carpintero».
 > Excepción a «se corrige el motor, no el papel»: aquí lo que cambia es la **regla de taller**, y el papel se corrige dejando escrito el porqué.
 
 **Por qué.** Antes la caja de la gaveta medía `paso − 5` y quedaba prácticamente a la altura del frente (frente 193 / caja 192). Estándar de taller
@@ -128,3 +129,10 @@ Materiales: sin cambio de tableros (1 placa de 18 + 1 de 6). Precio (PricingEngi
 | Mano de obra | 42,10 | **39,65** |
 | **Precio sin bancada** | 256,15 | **244,66** |
 | **Precio con bancada** | 292,14 | **280,63** |
+
+### Adenda T1 (2026-12-31) — la caja manda, se mueve la obstrucción
+Decisión de Céu como marceneiro (ratificada por delegación de Eduardo): **no se igualan cajas hacia abajo**; una caja de 106 detrás de un frente de 173 se ve rota y
+desperdicia la gaveta. Cada caja = frente − 40. Lo que se mueve es la obstrucción: si el travesaño frontal real cruzaría la caja en altura, la caja se asienta
+**entre** el travesaño trasero y el frontal (centrada en el hueco) y, si la corredera comercial no cabe, se usa la inmediata menor (Balcão Cozinha 1200: 500 → 450).
+Todas las cajas del módulo usan la misma profundidad. Igualar/recortar queda **sólo** si no hay hueco para una corredera ≥ 300 mm, con su aviso
+(`DRAWER_BOX_CLAMPED_TIE_RAIL` / `DRAWER_BOX_EQUALIZED`). El dorado no cambia (153, $244,66 / $280,63). Fixture `qa-ceu-2-cajones-2-puertas-travessa`: cajas 106/106 → **133/133**.

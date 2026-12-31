@@ -1097,6 +1097,23 @@ function generateFurniture(params) {
   //   y tope del travesaño) y todas las gavetas con el MISMO frente adoptan la menor. El recorte propio de
   //   la gaveta que choca sigue declarado con DRAWER_BOX_CLAMPED_TIE_RAIL; la igualación del resto, con
   //   DRAWER_BOX_EQUALIZED (info).
+  // ★ Adenda T1 2026-12-31 (decisión de taller, Céu como marceneiro): la CAJA MANDA, se mueve la OBSTRUCCIÓN.
+  //   Una caja de 106 detrás de un frente de 173 se ve rota y desperdicia la gaveta. Si el travesaño frontal real
+  //   (TRAV-F) cortaría la caja en altura, la caja se acorta en PROFUNDIDAD hasta la corredera comercial que cabe ENTRE
+  //   el travesaño trasero y el frontal (500 → 450 en el Balcão 1200) y se centra en ese hueco: el travesaño deja de
+  //   estorbar y cada caja mide frente − 40. Sólo si no hay hueco para una corredera ≥ 300 queda el recorte/igualación.
+  const _railFrontBackZ = (useTieRails && !drawerTopFlush) ? (tieFrontFace - T/2 - cavaSlotSetback) - T/2 : null
+  const _railBackFrontZ = useTieRails ? fondoFrontFace + T : null
+  let _forceBetween = false   // si UNA gaveta necesita el hueco entre travesaños, TODAS las cajas del módulo usan la misma profundidad
+  function boxBetweenRails(boxBottomY, naturalH, defBoxD, defBoxZ) {
+    if (_railFrontBackZ == null || _railBackFrontZ == null) return null
+    if (!_forceBetween && !(boxBottomY + naturalH > H - tieH - 1)) return null     // no hay conflicto en altura
+    const front0 = defBoxZ + defBoxD/2
+    if (!(front0 > _railFrontBackZ)) return null                                    // ya queda delante/detrás: no cruza el travesaño
+    const slide = pickSlideDepth(_railFrontBackZ - _railBackFrontZ)
+    if (slide < 300) return null
+    return { boxD: slide, boxZ: (_railFrontBackZ + _railBackFrontZ) / 2 }
+  }
   let _maxBoxFrontZ = -Infinity   // ★ T3: frente más adelantado de las cajas (límite trasero de las travessas entre gavetas)
   const _boxFit = []
   for (let i = 0; i < numDrawers; i++) {
@@ -1115,7 +1132,9 @@ function generateFurniture(params) {
     const bD0 = pickSlideDepth(D - drawerDepthClearance(T, BT, cfg.backStyle, cfg.grooveDepth))
     const bZ0 = D/2 + BT/2
     const bottom0 = y0 - legacy0/2
-    const back0 = bZ0 - bD0/2, front0 = bZ0 + bD0/2
+    const mv0 = boxBetweenRails(bottom0, natural0, bD0, bZ0)                         // adenda T1: la caja manda
+    if (mv0) _forceBetween = true
+    const back0 = (mv0 ? mv0.boxZ - mv0.boxD/2 : bZ0 - bD0/2), front0 = (mv0 ? mv0.boxZ + mv0.boxD/2 : bZ0 + bD0/2)
     const ranges0 = []
     if (useTieRails && !drawerTopFlush) { const zc0 = tieFrontFace - T/2 - cavaSlotSetback; ranges0.push([zc0 - T/2, zc0 + T/2]) }
     if (useTieRails) ranges0.push([fondoFrontFace, fondoFrontFace + T])
@@ -1202,7 +1221,7 @@ function generateFurniture(params) {
       const boxInnerW = FurnitureMath.drawerBox.headerWidth(boxOuterW, T)
       // VULN-03 FIX: Profundidad comercial basada en espacio útil con 20mm de holgura trasera
       const maxAvailableD = D - drawerDepthClearance(T, BT, cfg.backStyle, cfg.grooveDepth)
-      const boxD = pickSlideDepth(maxAvailableD)
+      let boxD = pickSlideDepth(maxAvailableD)
       
       // ★ ADITIVO 2026-10-13 — Altura de caja individual según distribución
       // ★ T1 2026-12-31 (Eduardo, revisión de Galería): la caja de la gaveta NO puede quedar a la altura
@@ -1218,7 +1237,7 @@ function generateFurniture(params) {
 
       // ★ ADITIVO 2026-10-13 — Tipo de fondo según configuración
       const bottomThickness = (cfg.drawerBottomStyle === 'screwed_15mm') ? 15 : 6
-      const boxZ = D/2 + BT/2
+      let boxZ = D/2 + BT/2
 
       // ★ FIX 2026-12-21 (QA en vivo: "el último cajón pierde 131 mm") — reemplaza el clamp
       //   G1-G3 de 4535674. Aquel clamp (1) se aplicaba a TODO useTieRails, también en
@@ -1232,6 +1251,7 @@ function generateFurniture(params) {
       //   · todo recorte se registra en specAdjustments (DRAWER_BOX_CLAMPED_TIE_RAIL).
       //   Sigue siendo necesario en cava45 y en topTieRails/base mixto con TRAV-F (G1-G3).
       const boxBottomY = yPos - legacyBoxPitchH/2
+      { const mv = boxBetweenRails(boxBottomY, rawBoxHeight, boxD, boxZ); if (mv) { boxD = mv.boxD; boxZ = mv.boxZ } }   // adenda T1: la caja manda
       const boxBackZ = boxZ - boxD/2, boxFrontZ = boxZ + boxD/2
       _maxBoxFrontZ = Math.max(_maxBoxFrontZ, boxFrontZ)   // ★ T3: la travessa retrasada no puede entrar en la caja
       const tieZRanges = []
