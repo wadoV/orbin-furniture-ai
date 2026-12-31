@@ -1,0 +1,31 @@
+{
+  "schema": "orbin.galeria-firmas/v1",
+  "fuente": "respaldo Supabase _r4a_backups_2026-12-29 (viable_designs), solo firmas tipo|ancho|alto|fondo, sin datos de cliente",
+  "generadoEl": "2026-12-31",
+  "filas": 41,
+  "firmas": [
+    "aereo|300|800|350",
+    "aereo|400|720|350",
+    "aereo|400|800|350",
+    "aereo|600|720|350",
+    "aereo|600|800|350",
+    "aereo|800|600|350",
+    "aereo|800|720|350",
+    "aereo|800|800|350",
+    "base_regrueso|1550|770|530",
+    "base|400|860|560",
+    "base|400|890|560",
+    "base|600|860|560",
+    "base|600|890|560",
+    "base|800|720|560",
+    "base|800|720|580",
+    "base|800|860|560",
+    "base|800|870|580",
+    "base|800|890|560",
+    "standard|1050|300|400",
+    "standard|1200|600|450",
+    "standard|1600|400|450",
+    "standard|450|600|400",
+    "standard|600|900|560"
+  ]
+}

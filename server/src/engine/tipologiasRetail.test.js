@@ -73,11 +73,20 @@ describe('tipologías retail — los ocho modelos existen y siguen la convenció
     for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.json') && !Object.values(SLUGS).includes(f.replace(/\.json$/, '')))) {
       prev.add(sig(JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')).input))
     }
+    // Lista COMPROMETIDA de firmas de la Galería (sale del respaldo de Supabase, que es local y está en .gitignore).
+    // Así la comparación corre igual en un clon limpio.
+    const lista = JSON.parse(fs.readFileSync(path.join(__dirname, 'golden_cases_galeria_firmas.json'), 'utf8'))
+    assert.ok(lista.firmas.length >= 20, 'la lista comprometida de la Galería debe estar completa (un test que no puede correr debe FALLAR)')
+    for (const s of lista.firmas) prev.add(s)
+    // Verificación EXTRA con el respaldo vivo, solo si está en esta máquina (no es requisito del repo).
     const gal = path.join(__dirname, '..', '..', 'data', 'approved_projects', '_r4a_backups_2026-12-29', 'viable_designs_supabase.json')
-    const snap = JSON.parse(fs.readFileSync(gal, 'utf8'))
-    const rows = Array.isArray(snap) ? snap : Object.values(snap).find(Array.isArray) || Object.values(snap)
-    assert.ok(rows.length >= 30, 'la foto de la Galería debe estar (un test que no puede correr debe FALLAR)')
-    for (const r of rows) { const p = r.parametric_json || {}; if (p.moduleType) prev.add(sig(p)) }
+    if (fs.existsSync(gal)) {
+      const snap = JSON.parse(fs.readFileSync(gal, 'utf8'))
+      const rows = Array.isArray(snap) ? snap : Object.values(snap).find(Array.isArray) || Object.values(snap)
+      for (const r of rows) { const p = r.parametric_json || {}; if (p.moduleType) prev.add(sig(p)) }
+    } else {
+      console.warn('AVISO: respaldo local de la Galería ausente (esperado en clon limpio); se usó la lista comprometida golden_cases_galeria_firmas.json')
+    }
     for (const s of mine) assert.ok(!prev.has(s), `${s} ya existe`)
   })
 })
