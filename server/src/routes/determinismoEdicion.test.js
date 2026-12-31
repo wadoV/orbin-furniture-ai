@@ -100,11 +100,17 @@ describe('S2 · backMount es reversible (Automático recalcula siempre)', () => 
 })
 
 describe('S3 · Editar Módulo: la repisa aplica y revierte exactamente', () => {
-  it('dorado: +1 repisa no cambia la lista (los cajones ocupan el vano; avisa) y volver a 0 = original', async () => {
+  it('dorado: +1 repisa → los cajones ocupan el vano (avisa) y la repisa pasa a TRAVESSA frontal (T3 2026-12-31); volver a 0 = original', async () => {
     const d0 = await gen()
     const s1 = await edit(d0, { numShelves: 1 })
-    assert.deepEqual(list(s1), list(d0))
+    // T3: un mueble de gavetas no lleva repisa en el medio → una travessa frontal de 50 mm entre frentes; lo demás no cambia.
+    const noSeq = (x) => x.replace(/^([A-Z-]+?)-\d{3}(-\d+)?\|/, '$1|')
+    const extra = [...list(s1).map(noSeq)]
+    for (const o of list(d0).map(noSeq)) { const i = extra.indexOf(o); assert.ok(i >= 0, 'cambió una pieza que no es la travessa: ' + o); extra.splice(i, 1) }
+    assert.equal(extra.length, 1, 'sólo se agrega la travessa: ' + extra.join(' ; '))
+    assert.match(extra[0], /Travesaño Gavetas/)
     assert.ok((s1.specAdjustments || []).some(a => a.code === 'SHELF_DROPPED_DRAWERS_FULL'))
+    assert.ok((s1.specAdjustments || []).some(a => a.code === 'SHELF_REPLACED_BY_DRAWER_RAIL'))
     const s0 = await edit(s1, { numShelves: 0 })
     assert.deepEqual(list(s0), list(d0))
   })

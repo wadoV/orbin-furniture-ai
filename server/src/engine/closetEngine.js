@@ -99,7 +99,7 @@ const DEFAULTS = {
   baseboard: true, baseboardHeight: BASEBOARD.DEFAULT_HEIGHT,
   baseType: 'recessed', legHeight: 100,
   topStyle: null,   // null = auto por moduleType ('base'→overlay, resto→inset)
-  doorStyle: null,  // null = auto por moduleType ('base'→overlay, resto→legacy)
+  doorStyle: null,  // null = auto → 'overlay' en todo tipo (T4 2026-12-31: antes 'legacy' salvo base). 'legacy' queda disponible si se declara.
   tamponado: 'none',
   // ★ Ronda 2A · T3 (B5): holgura horizontal por HOJA de puerta (mm), configurable. Predeterminado 3 mm (práctica del
   //   taller del dueño; antes 2,5 fijo = HARDWARE.DOOR_GAP_W, que ya no gobierna el ancho de hoja).
@@ -320,6 +320,15 @@ function drawerDepthClearance(T, Tb, backStyle, grooveDepth) {
   return T + fondoEfectivo + HARDWARE.DRAWER_REAR_CLEARANCE
 }
 
+/**
+ * ★ T1 2026-12-31 — REGLA ÚNICA de altura de caja de gaveta (estándar de taller verificado por Eduardo):
+ * la caja va `DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION` (40 mm, correderas laterales) más baja que el FRENTE.
+ * Mínimo 40 mm de caja (por debajo no hay herraje comercial).
+ */
+function drawerBoxHeightFor(frontHeight) {
+  return Math.max(40, Math.round(frontHeight - DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION))
+}
+
 function pickSlideDepth(availableDepth) {
   let best = 0
   for (const len of HARDWARE.SLIDE_LENGTHS) {
@@ -502,7 +511,9 @@ function generateDeskFurniture(cfg) {
     const boxOuterW = FurnitureMath.drawerBox.netWidth(pedInterior)
     const boxInnerW = FurnitureMath.drawerBox.headerWidth(boxOuterW, T)
     const boxD = pickSlideDepth(D - drawerDepthClearance(T, BT, cfg.backStyle, cfg.grooveDepth))
-    const boxH = dh - 40
+    // ★ T1 2026-12-31 (hallazgo de taller): la caja va BAJO el frente, no a su altura.
+    //   Regla única del motor = altura de frente − BOX_HEIGHT_DEDUCTION (40 mm, correderas laterales).
+    const boxH = drawerBoxHeightFor(dh - 2*HARDWARE.DRAWER_FRONT_GAP)
     if (boxOuterW > 2 * T && boxInnerW > 10 && boxH > 20 && boxD > 0) {
       pieces.push({ ...makePiece(nextId('GAV-LAT'), `Lateral Cajon ${i+1}`, 'drawer_box', boxD, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { top: true } /* ★ canto SUPERIOR del lateral de cajón: descuenta alto */), orientation: 'x', instances: drawerSideInstances(pedCenterX, yPos, D/2, boxOuterW, T), drawerGroupId: drawerId })
       pieces.push({ ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajon ${i+1}`, 'drawer_box', boxInnerW, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), orientation: 'z', instances: drawerEndInstances(pedCenterX, yPos, D/2, boxD, T), drawerGroupId: drawerId })
@@ -821,8 +832,14 @@ function generateFurniture(params) {
   // Default: 'overlay' en módulos base (igual criterio que topStyle), 'legacy' en
   // el resto para no alterar diseños ya guardados.
   const doorStyle = (cfg.doorStyle && cfg.doorStyle !== 'auto')
-    ? cfg.doorStyle : (moduleType === 'base' ? 'overlay' : 'legacy')
-  const doorT = (doorStyle === 'overlay' && hasDoors) ? T : 0
+    ? cfg.doorStyle : 'overlay'   // ★ T4 2026-12-31: la profundidad declarada = profundidad real en TODO tipo (antes 'legacy' sumaba +T fuera de lo declarado)
+  // ★ Adenda T2 2026-12-31 (decisión de taller): con puertas CORREDIZAS la profundidad declarada es la HUELLA REAL TOTAL
+  //   (hojas y guías incluidas): carcasa = D − (hoja + canal extra). Las hojas van por delante de la carcasa en canales
+  //   alternados (paso max(SLIDING_TRACK_PITCH, T+2)): 1 hoja ocupa T; 2 o más ocupan T + paso. Antes el Ropero Correr 1800
+  //   declaraba 580 y ocupaba 605. `doorStyle:'legacy'` explícito conserva la semántica histórica (guardados antiguos).
+  const _isSliding = !!hasDoors && cfg.doorType === 'sliding'
+  const _slidingFootprint = T + (Math.max(1, Math.min(4, cfg.slidingDoorSheets || 2)) > 1 ? Math.max(SLIDING_TRACK_PITCH, T + 2) : 0)
+  const doorT = (_isSliding && doorStyle !== 'legacy') ? _slidingFootprint : ((doorStyle === 'overlay' && hasDoors) ? T : 0)
   const CD = D - doorT   // profundidad de la CARCASA (sin la puerta sobrepuesta)
 
   const internalWidth = FurnitureMath.internalSpan(W, T)
@@ -1079,6 +1096,59 @@ function generateFurniture(params) {
   const cava45Drawers = cfg.drawerFrontStyle === 'cava45' && numDrawers > 0
   const CAVA45_RAIL_H = FurnitureMath.carpentry.CAVA_RAIL_MIN_HEIGHT   // 50mm
   
+  // ★ T1 2026-12-31 — PRE-PASE: cajas PAREJAS por módulo. Carpintería corta todas las cajas de un
+  //   módulo de la misma tira de tablero; dos gavetas de igual frente NO pueden tener cajas distintas
+  //   (hallazgo «la caja de la segunda gaveta» — antes 172/106 en el Balcão 1200 por el recorte del
+  //   travesaño frontal sólo en la última). Se calcula la altura que cabe en CADA gaveta (regla frente − 40
+  //   y tope del travesaño) y todas las gavetas con el MISMO frente adoptan la menor. El recorte propio de
+  //   la gaveta que choca sigue declarado con DRAWER_BOX_CLAMPED_TIE_RAIL; la igualación del resto, con
+  //   DRAWER_BOX_EQUALIZED (info).
+  // ★ Adenda T1 2026-12-31 (decisión de taller, Céu como marceneiro): la CAJA MANDA, se mueve la OBSTRUCCIÓN.
+  //   Una caja de 106 detrás de un frente de 173 se ve rota y desperdicia la gaveta. Si el travesaño frontal real
+  //   (TRAV-F) cortaría la caja en altura, la caja se acorta en PROFUNDIDAD hasta la corredera comercial que cabe ENTRE
+  //   el travesaño trasero y el frontal (500 → 450 en el Balcão 1200) y se centra en ese hueco: el travesaño deja de
+  //   estorbar y cada caja mide frente − 40. Sólo si no hay hueco para una corredera ≥ 300 queda el recorte/igualación.
+  const _railFrontBackZ = (useTieRails && !drawerTopFlush) ? (tieFrontFace - T/2 - cavaSlotSetback) - T/2 : null
+  const _railBackFrontZ = useTieRails ? fondoFrontFace + T : null
+  let _forceBetween = false   // si UNA gaveta necesita el hueco entre travesaños, TODAS las cajas del módulo usan la misma profundidad
+  function boxBetweenRails(boxBottomY, naturalH, defBoxD, defBoxZ) {
+    if (_railFrontBackZ == null || _railBackFrontZ == null) return null
+    if (!_forceBetween && !(boxBottomY + naturalH > H - tieH - 1)) return null     // no hay conflicto en altura
+    const front0 = defBoxZ + defBoxD/2
+    if (!(front0 > _railFrontBackZ)) return null                                    // ya queda delante/detrás: no cruza el travesaño
+    const slide = pickSlideDepth(_railFrontBackZ - _railBackFrontZ)
+    if (slide < 300) return null
+    return { boxD: slide, boxZ: (_railFrontBackZ + _railBackFrontZ) / 2 }
+  }
+  let _maxBoxFrontZ = -Infinity   // ★ T3: frente más adelantado de las cajas (límite trasero de las travessas entre gavetas)
+  const _boxFit = []
+  for (let i = 0; i < numDrawers; i++) {
+    const rowIdx0 = isHorizontal ? Math.floor(i / cols) : i
+    const ih = frontHeights[i] || DRAWER_SYSTEM.MIN_FRONT_HEIGHT
+    let y0 = drawerYStart
+    for (let j = 0; j < rowIdx0; j++) y0 += frontHeights[j] + 3
+    y0 += ih / 2
+    if (!(y0 < H - 50)) { _boxFit.push(null); continue }
+    const cava0 = cfg.drawerFrontStyle === 'cava45'
+      ? FurnitureMath.carpentry.cavaOffsets({ nominalH: ih - 2*HARDWARE.DRAWER_FRONT_GAP, internalWidth: drawerW })
+      : null
+    const fh0 = cava0 ? cava0.leafH : ih - 2*HARDWARE.DRAWER_FRONT_GAP
+    const natural0 = drawerBoxHeightFor(fh0)
+    const legacy0 = boxHeights[i] || Math.max(40, ih - DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION)
+    const bD0 = pickSlideDepth(D - drawerDepthClearance(T, BT, cfg.backStyle, cfg.grooveDepth))
+    const bZ0 = D/2 + BT/2
+    const bottom0 = y0 - legacy0/2
+    const mv0 = boxBetweenRails(bottom0, natural0, bD0, bZ0)                         // adenda T1: la caja manda
+    if (mv0) _forceBetween = true
+    const back0 = (mv0 ? mv0.boxZ - mv0.boxD/2 : bZ0 - bD0/2), front0 = (mv0 ? mv0.boxZ + mv0.boxD/2 : bZ0 + bD0/2)
+    const ranges0 = []
+    if (useTieRails && !drawerTopFlush) { const zc0 = tieFrontFace - T/2 - cavaSlotSetback; ranges0.push([zc0 - T/2, zc0 + T/2]) }
+    if (useTieRails) ranges0.push([fondoFrontFace, fondoFrontFace + T])
+    const ceil0 = ranges0.some(([z0, z1]) => front0 > z0 && back0 < z1) ? H - tieH - 1 : Infinity
+    _boxFit.push({ fh: fh0, fit: Math.max(40, Math.min(natural0, Math.floor(ceil0 - bottom0))) })
+  }
+  const _equalBox = _boxFit.map(b => b ? Math.min(...(_boxFit.filter(o => o && o.fh === b.fh).map(o => o.fit))) : null)
+
   for (let i = 0; i < numDrawers; i++) {
     const colIdx = isHorizontal ? (i % cols) : 0
     const rowIdx = isHorizontal ? Math.floor(i / cols) : i
@@ -1157,14 +1227,23 @@ function generateFurniture(params) {
       const boxInnerW = FurnitureMath.drawerBox.headerWidth(boxOuterW, T)
       // VULN-03 FIX: Profundidad comercial basada en espacio útil con 20mm de holgura trasera
       const maxAvailableD = D - drawerDepthClearance(T, BT, cfg.backStyle, cfg.grooveDepth)
-      const boxD = pickSlideDepth(maxAvailableD)
+      let boxD = pickSlideDepth(maxAvailableD)
       
       // ★ ADITIVO 2026-10-13 — Altura de caja individual según distribución
-      const rawBoxHeight = boxHeights[i] || Math.max(40, individualHeight - DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION)
+      // ★ T1 2026-12-31 (Eduardo, revisión de Galería): la caja de la gaveta NO puede quedar a la altura
+      //   del frente (dorado: frente 193 / caja 192). Estándar de taller: la caja va 40–60 mm más baja que el
+      //   frente (40 con correderas laterales). REGLA ÚNICA Y PAREJA para todo módulo con gavetas:
+      //       altura de caja = altura REAL del frente − DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION (40 mm)
+      //   calculada por gaveta sobre su propio frente, así que dos gavetas de igual frente tienen igual caja
+      //   (antes la 2.ª salía distinta por el recorte contra el travesaño: 172 vs 106).
+      //   El APOYO no cambia: la caja conserva su cara inferior (`legacyBoxPitchH`, pitch − 5) y la holgura
+      //   nueva se abre por ARRIBA, entre la caja y el frente/travesaño superior.
+      const legacyBoxPitchH = boxHeights[i] || Math.max(40, individualHeight - DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION)
+      const rawBoxHeight = drawerBoxHeightFor(frontH)
 
       // ★ ADITIVO 2026-10-13 — Tipo de fondo según configuración
       const bottomThickness = (cfg.drawerBottomStyle === 'screwed_15mm') ? 15 : 6
-      const boxZ = D/2 + BT/2
+      let boxZ = D/2 + BT/2
 
       // ★ FIX 2026-12-21 (QA en vivo: "el último cajón pierde 131 mm") — reemplaza el clamp
       //   G1-G3 de 4535674. Aquel clamp (1) se aplicaba a TODO useTieRails, también en
@@ -1177,8 +1256,10 @@ function generateFurniture(params) {
       //   · la caja queda APOYADA en su cara inferior (misma corredera) y se recorta por arriba;
       //   · todo recorte se registra en specAdjustments (DRAWER_BOX_CLAMPED_TIE_RAIL).
       //   Sigue siendo necesario en cava45 y en topTieRails/base mixto con TRAV-F (G1-G3).
-      const boxBottomY = yPos - rawBoxHeight/2
+      const boxBottomY = yPos - legacyBoxPitchH/2
+      { const mv = boxBetweenRails(boxBottomY, rawBoxHeight, boxD, boxZ); if (mv) { boxD = mv.boxD; boxZ = mv.boxZ } }   // adenda T1: la caja manda
       const boxBackZ = boxZ - boxD/2, boxFrontZ = boxZ + boxD/2
+      _maxBoxFrontZ = Math.max(_maxBoxFrontZ, boxFrontZ)   // ★ T3: la travessa retrasada no puede entrar en la caja
       const tieZRanges = []
       if (useTieRails && !drawerTopFlush) {
         const zc = tieFrontFace - T/2 - cavaSlotSetback
@@ -1187,10 +1268,19 @@ function generateFurniture(params) {
       if (useTieRails) tieZRanges.push([fondoFrontFace, fondoFrontFace + T])   // TRAV-B
       const tieHit = tieZRanges.some(([z0, z1]) => boxFrontZ > z0 && boxBackZ < z1)
       const boxCeilingY = tieHit ? H - tieH - 1 : Infinity
-      const individualBoxHeight = Math.max(40, Math.min(rawBoxHeight, Math.floor(boxCeilingY - boxBottomY)))
+      const ownBoxHeight = Math.max(40, Math.min(rawBoxHeight, Math.floor(boxCeilingY - boxBottomY)))
+      const individualBoxHeight = (_equalBox[i] != null) ? Math.min(ownBoxHeight, _equalBox[i]) : ownBoxHeight   // T1: cajas parejas
       const boxY = boxBottomY + individualBoxHeight/2
-      if (individualBoxHeight < rawBoxHeight) {
-        const belowMin = individualBoxHeight < DRAWER_SYSTEM.MIN_FRONT_HEIGHT
+      if (individualBoxHeight < ownBoxHeight) {
+        cfg.specAdjustments = [...(cfg.specAdjustments || []), {
+          code: 'DRAWER_BOX_EQUALIZED', severity: 'info', field: 'numDrawers',
+          requested: ownBoxHeight, applied: individualBoxHeight,
+          params: { drawer: i + 1, requested: ownBoxHeight, applied: individualBoxHeight, tieH },
+          message: `Gaveta ${i + 1}: la caja se igualó de ${ownBoxHeight} a ${individualBoxHeight} mm para que todas las cajas del módulo midan lo mismo (la gaveta contigua topa con el travesaño de ${tieH} mm).`
+        }]
+      }
+      if (ownBoxHeight < rawBoxHeight) {
+        const belowMin = ownBoxHeight < DRAWER_SYSTEM.MIN_FRONT_HEIGHT
         cfg.specAdjustments = [...(cfg.specAdjustments || []), {
           // ★ 2026-12-21 (visibilidad): TODO recorte es 'warning' (tarjeta ámbar «Aviso de
           //   fabricación» en el resumen y primero en las OBSERVACIONES del plano). Antes sólo
@@ -1199,10 +1289,10 @@ function generateFurniture(params) {
           //   propósito: bloquearía «Guardar» (viabilityGate) por una decisión de reparto que
           //   aún no está tomada. El umbral de 80 mm sólo agrega la frase de «bajo el mínimo».
           code: 'DRAWER_BOX_CLAMPED_TIE_RAIL', severity: 'warning', field: 'numDrawers',
-          requested: rawBoxHeight, applied: individualBoxHeight,
-          params: { drawer: i + 1, requested: rawBoxHeight, applied: individualBoxHeight, tieH,
+          requested: rawBoxHeight, applied: ownBoxHeight,
+          params: { drawer: i + 1, requested: rawBoxHeight, applied: ownBoxHeight, tieH,
                     belowMin, minFront: DRAWER_SYSTEM.MIN_FRONT_HEIGHT },
-          message: `Gaveta ${i + 1}: la caja se redujo de ${rawBoxHeight} a ${individualBoxHeight} mm para no chocar con el travesaño de ${tieH} mm.`
+          message: `Gaveta ${i + 1}: la caja se redujo de ${rawBoxHeight} a ${ownBoxHeight} mm para no chocar con el travesaño de ${tieH} mm.`
             + (belowMin ? ` Queda por debajo del mínimo útil de ${DRAWER_SYSTEM.MIN_FRONT_HEIGHT} mm: revisar la distribución.` : '')
         }]
       }
@@ -1251,8 +1341,8 @@ function generateFurniture(params) {
         pieces.push(makePiece(
           nextId('TRAV-GAV'), `Travesaño Gavetas ${c + 1}·${r}`, 'tie_strip',
           drawerW - 2*HARDWARE.DRAWER_FRONT_GAP, CAVA45_RAIL_H, T, 1,
-          xTrav, yCenter, D - T/2, 'horizontal', { front: true },
-          'Travesaño visible entre gavetas cava 45° (apoyo y cierre visual)'
+          xTrav, yCenter, Math.max(D - T/2 - STRUCTURAL_LIMITS.DRAWER_RAIL_SETBACK, _maxBoxFrontZ + T/2) /* ★ T3: regulada 20 mm hacia atrás del frente (sin entrar en la caja) */, 'horizontal', { front: true },
+          'Travesaño entre gavetas cava 45° (apoyo y cierre visual) · regulado 20 mm hacia atrás del frente'
         ))
       }
     }
@@ -1295,7 +1385,12 @@ function generateFurniture(params) {
     }
     
     if (sepY < H - 100 && sepY > BH3 + 2*T) {
-      const technicalDepth = (hasDoors ? (internalDepth - 20) : internalDepth) - 2*MOLD
+      // ★ T2 2026-12-31 — regla ÚNICA de taller: con puertas, la prateleira es SHELF_DOOR_CLEARANCE (20 mm) más
+      //   corta que el vano; se asienta contra el fondo y los 20 mm quedan delante = holgura con la puerta
+      //   (antes quedaba centrada: 10 mm detrás sin tocar el fondo y sólo 10 mm de holgura con la puerta).
+      //   Con moldura frontal (MOLD) se conserva el centrado histórico: la moldura ocupa el frente.
+      const technicalDepth = (hasDoors ? (internalDepth - STRUCTURAL_LIMITS.SHELF_DOOR_CLEARANCE) : internalDepth) - 2*MOLD
+      const shelfZ = (hasDoors && MOLD === 0) ? (BT + technicalDepth/2) : (internalDepth/2 + BT)
       const separatorType = (!baseMixed && (drawerAlignment === 'bottom' || cfg.moduleType === 'standard'))
         ? 'SEP'  
         : (cfg.drawerPrivacyPanel ? 'PRIV_SEP' : 'SEP')
@@ -1304,7 +1399,7 @@ function generateFurniture(params) {
         nextId(separatorType), 
         'Repisa Separadora (encima gavetas)', 'shelf',
         internalWidth - 2 - PV, technicalDepth, T, 1,
-        W/2, sepY, internalDepth/2 + BT, 'horizontal', { front: true },
+        W/2, sepY, shelfZ, 'horizontal', { front: true },
         `Separador estructural gavetas/estantes${separatorType === 'SEP' ? ' • Clóset: aislación obligatoria' : ''}`
       ))
       sepBottom = sepY - T/2
@@ -1347,6 +1442,30 @@ function generateFurniture(params) {
       message: `Sin repisa: ${numDrawers === 1 ? 'el cajón ocupa' : 'los ' + numDrawers + ' cajones ocupan'} toda la altura. Se omitieron ${numShelves} repisa(s) y el separador (no hay vano).`
     }]
   }
+  // ★ T3 2026-12-31 (hallazgo de taller, Cozinha Nordica): un mueble de gavetas NO lleva repisas en el medio.
+  //   Donde las repisas pedidas caen en un módulo cuyas gavetas ocupan el frente, van TRAVESSAS frontales de
+  //   50 mm donde caen los frentes de gaveta (entre una gaveta y la siguiente), reguladas 20 mm hacia atrás del
+  //   frente. cava45 ya las genera siempre (bloque «Travesaño Gavetas»), por eso se excluye aquí.
+  if (drawersFillFront && numShelves > 0 && cfg._shelvesExplicit && numDrawers > 1 && !cava45Drawers && !isHorizontal) {
+    const nRails = Math.min(numShelves, numDrawers - 1)
+    for (let r = 1; r <= nRails; r++) {
+      // y del límite entre el frente r y el r+1, leído de los frentes REALES (la pila puede haberse ajustado)
+      const fLo = pieces.find(q => q.name === `Frente Gaveta ${r}`), fHi = pieces.find(q => q.name === `Frente Gaveta ${r + 1}`)
+      if (!fLo || !fHi) continue
+      const yBoundary = ((fLo.y + fLo.height / 2) + (fHi.y - fHi.height / 2)) / 2
+      pieces.push(makePiece(
+        nextId('TRAV-GAV'), `Travesaño Gavetas 1·${r}`, 'tie_strip',
+        internalWidth - 2*HARDWARE.DRAWER_FRONT_GAP, CAVA45_RAIL_H, T, 1,
+        W/2, yBoundary, Math.max(D - T/2 - STRUCTURAL_LIMITS.DRAWER_RAIL_SETBACK, _maxBoxFrontZ + T/2), 'horizontal', { front: true },
+        'Travesaño frontal entre gavetas (reemplaza repisa intermedia) · regulado hacia atrás del frente'
+      ))
+    }
+    cfg.specAdjustments = [...(cfg.specAdjustments || []), {
+      code: 'SHELF_REPLACED_BY_DRAWER_RAIL', severity: 'info', field: 'numShelves',
+      requested: numShelves, applied: nRails, params: { requested: numShelves, rails: nRails },
+      message: `Mueble de gavetas: ${nRails} repisa(s) intermedia(s) reemplazada(s) por travessa(s) frontal(es) de ${CAVA45_RAIL_H} mm entre los frentes de gaveta.`
+    }]
+  }
   const shelfSpacing = shelvesToBuild > 0 ? Math.floor(shelfZoneH / (shelvesToBuild + 1)) : 0
 
   // ── ADITIVO 2026-07-19: con divisores, los estantes se generan POR COMPARTIMENTO.
@@ -1370,7 +1489,12 @@ function generateFurniture(params) {
     const yPos = shelfYStart + (i + 1) * shelfSpacing
     if (yPos > shelfYStart && yPos < shelfZoneTop) {
       shelfLevelsBuilt++
-      const technicalDepth = (hasDoors ? (internalDepth - 20) : internalDepth) - 2*MOLD
+      // ★ T2 2026-12-31 — regla ÚNICA de taller: con puertas, la prateleira es SHELF_DOOR_CLEARANCE (20 mm) más
+      //   corta que el vano; se asienta contra el fondo y los 20 mm quedan delante = holgura con la puerta
+      //   (antes quedaba centrada: 10 mm detrás sin tocar el fondo y sólo 10 mm de holgura con la puerta).
+      //   Con moldura frontal (MOLD) se conserva el centrado histórico: la moldura ocupa el frente.
+      const technicalDepth = (hasDoors ? (internalDepth - STRUCTURAL_LIMITS.SHELF_DOOR_CLEARANCE) : internalDepth) - 2*MOLD
+      const shelfZ = (hasDoors && MOLD === 0) ? (BT + technicalDepth/2) : (internalDepth/2 + BT)
       for (let c = 0; c < shelfCompartments.length; c++) {
         const comp = shelfCompartments[c]
         pieces.push(makePiece(
@@ -1378,7 +1502,7 @@ function generateFurniture(params) {
           shelfCompartments.length > 1 ? `Estante ${i + 1} (vano ${c + 1})` : `Estante ${i + 1}`,
           'repisa',
           comp.span - 2, technicalDepth, T, 1,
-          comp.center, yPos, internalDepth/2 + BT, 'horizontal', { front: true }
+          comp.center, yPos, shelfZ, 'horizontal', { front: true }
         ))
       }
     }
@@ -1981,6 +2105,9 @@ function generateProject(params) {
     const declaredSpec = JSON.parse(JSON.stringify(
       cfg.moduleType === 'base_regrueso' ? ((params && typeof params === 'object') ? params : {}) : cfg
     ))
+    // ★ T3 2026-12-31 — ¿el usuario PIDIÓ repisas (y no es el default numShelves:1)? Sólo entonces un mueble de gavetas
+    //   las convierte en travessas frontales. Se fija DESPUÉS de congelar declaredSpec: no se persiste como entrada.
+    cfg._shelvesExplicit = Number(params && params.numShelves) > 0
     // ★ ADITIVO F2 2026-10-29 — `moduleType:'panel'` NO es una carcasa: se genera una
     //   única pieza plana. El resto del pipeline (cinta, cutList, nesting, BOM) es el
     //   mismo, así que el panel entra en la lista de corte y en la cotización sin

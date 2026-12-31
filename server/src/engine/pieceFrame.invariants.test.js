@@ -102,7 +102,7 @@ function isDeclaredJoint(cfg, A, B) {
 //   → cara exterior en z = D + T. Semántica histórica declarada (Piece Frame v1 §1.1).
 function doorFrontPlane(cfg, door) {
   const style = (cfg.doorStyle && cfg.doorStyle !== 'auto') ? cfg.doorStyle
-    : (cfg.moduleType === 'base' ? 'overlay' : 'legacy')
+    : 'overlay'   // T4 2026-12-31: overlay es el default de TODO tipo
   const legacy = style === 'legacy' && !['base_regrueso', 'desk', 'panel'].includes(cfg.moduleType)
   return cfg.depth + (legacy ? door.thickness : 0)
 }
@@ -161,8 +161,6 @@ const KNOWN_VIOLATIONS = new Set([
   '10|I2|BR-005|BR-016', // DECISIÓN taller R5
   '10|I2|BR-005|BR-017', // DECISIÓN taller R5
   '10|I2|BR-006|BR-009', // DECISIÓN taller R2: esquina regrueso de base × lateral central
-  '2|I2|GAV-FF-009|TRAV-GAV-021', // DECISIÓN taller G1: frente 158 + luz 30 + travesaño 50 no caben en la celda de 195 (cava45)
-  '2|I2|GAV-FF-013|TRAV-GAV-022', // DECISIÓN taller G1
   '15|I2|DIV-015|TRAV-B-004', // triage (previo): lateral central sin muesca para el travesaño trasero (y hasta 702, travesaños 650–720)
   '15|I2|DIV-015|TRAV-F-003', // triage (previo): idem travesaño frontal
   '17|I2|DIV-GAV-026|PRAT-028', // triage (previo): estante de ancho completo atraviesa el montante de gavetas

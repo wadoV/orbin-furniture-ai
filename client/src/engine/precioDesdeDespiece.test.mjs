@@ -48,11 +48,13 @@ test('dorado: cada línea de material y canto se deriva de las piezas (cuerpo ×
   assert.equal(q.complete, true)
 })
 
-test('dorado RATIFICADO: materiales 58,72 · canto 13,94 · herrajes 33,90 · mano de obra 42,10 → 256,15 sin bancada / 292,14 con bancada', () => {
+// T1 2026-12-31 (parametros-taller): la caja de gaveta pasa de pitch−5 a frente−40 (192 → 153 mm). Ratificado 2026-12-29 con cajas de 192:
+//   materiales 58,72 · mano de obra 42,10 → 256,15 / 292,14. Nuevos (PENDIENTES de re-ratificación de Eduardo): materiales 54,50 · mano de obra 39,65 → 244,66 / 280,63.
+test('dorado T1 (re-ratificación pendiente): materiales 54,50 · canto 13,94 · herrajes 33,90 · mano de obra 39,65 → 244,66 sin bancada / 280,63 con bancada', () => {
   const con = calculateQuote([mod(DORADO)]), sin = calculateQuote([mod({ ...DORADO, hasCountertop: false })])
-  for (const q of [con, sin]) { assert.equal(q.materialTotal, 58.72); assert.equal(q.edgeBanding.cost, 13.94); assert.equal(q.hardware.total, 33.9); assert.equal(q.labor, 42.1) }
-  assert.equal(sin.finalPrice, 256.15)
-  assert.equal(con.finalPrice, 292.14)
+  for (const q of [con, sin]) { assert.equal(q.materialTotal, 54.5); assert.equal(q.edgeBanding.cost, 13.94); assert.equal(q.hardware.total, 33.9); assert.equal(q.labor, 39.65) }
+  assert.equal(sin.finalPrice, 244.66)
+  assert.equal(con.finalPrice, 280.63)
 })
 
 test('piezas de fondo: solo fondo/fondo de gaveta de ≤ 6 mm; un fondo estructural de 15 mm (aéreo) se cobra con el material del diseño', () => {

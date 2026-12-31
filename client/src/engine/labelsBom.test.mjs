@@ -49,10 +49,10 @@ test('BOM CSV: encabezados, líneas y total', () => {
 // ★ Fase 3 · R3A — DORADO RATIFICADO 2026-12-29 (auditado por Céu; ratificado por el dueño con los ajustes de costos).
 //   Precio desde el despiece real de 25 piezas: 3,3093 m² de MDF 18 + 1,5134 m² de fondos de 6 mm a «Fondo HDF» (6 USD/m²),
 //   17,426 m de tapacanto y mano de obra a 8,73 USD/m². Antes (envolvente): $191,43 / $227,42. Derivación: claude/FASE3_R3A_AJUSTES_INFORME_2026-12-29.md.
-test('dorado RATIFICADO 2026-12-29: $256,15 sin bancada · $292,14 con bancada — precio desde el despiece', () => {
+test('dorado RATIFICADO 2026-12-29: $244,66 sin bancada · $280,63 con bancada — precio desde el despiece', () => {
   const sin = stampPieceCodes([{ ...generateProject({ ...DORADO, hasCountertop: false }), id: 'M1' }])
-  assert.equal(calculateQuote(sin).finalPrice, 256.15)
-  assert.equal(calculateQuote(mods).finalPrice, 292.14)
+  assert.equal(calculateQuote(sin).finalPrice, 244.66)
+  assert.equal(calculateQuote(mods).finalPrice, 280.63)
 })
 
 test('T3 · folha de corte: lleva la columna CÓDIGO con los códigos únicos del dorado (comprimidos, sin truncar)', async () => {

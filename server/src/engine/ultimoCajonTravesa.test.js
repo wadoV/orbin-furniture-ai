@@ -20,37 +20,46 @@ const clamp = (d) => (d.specAdjustments || []).filter(a => a.code === 'DRAWER_BO
 
 const CEU = { ...B, numDrawers: 2, hasDoors: true, numDoors: 2, hasCountertop: true, topTieRails: true }
 
-test('CON travesa frontal (Céu, 2 gav + 2 puertas): el último cajón baja de 172 a 106 y avisa', () => {
+test('CON travesa frontal (Céu, 2 gav + 2 puertas): la caja MANDA — 133/133 (frente 173 − 40) y la caja se asienta ENTRE los travesaños (se centra en el hueco; si no cabe la corredera se acorta, ver Balcão 1200 500→450), sin recorte ni igualación (adenda T1 2026-12-31)', () => {
   const d = generateProject(CEU)
-  assert.deepEqual(boxes(d).map(p => p.height), [172, 106])
+  assert.deepEqual(boxes(d).map(p => p.height), [133, 133])
+  assert.deepEqual(boxes(d).map(p => p.width), [500, 500])
   assert.deepEqual(travs(d).map(p => `${p.name} ${p.width}x${p.height}`).sort(), ['Travesaño Frontal 764x70', 'Travesaño Trasero 764x70'])
+  assert.equal(clamp(d).length, 0)
+  assert.equal((d.specAdjustments || []).filter(a => a.code === 'DRAWER_BOX_EQUALIZED').length, 0)
+  assert.deepEqual(clashes(d), [])
+})
+test('SIN hueco para una corredera ≥ 300 entre travesaños (fondo 340) queda el recorte declarado: la caja baja 133 → 106, se igualan y avisa (último recurso)', () => {
+  const d = generateProject({ ...CEU, depth: 340 })
+  assert.ok(boxes(d).every(p => p.height < 133))
   assert.equal(clamp(d).length, 1)
   assert.equal(clamp(d)[0].severity, 'warning')
   assert.equal(clamp(d)[0].params.drawer, 2)
-  assert.equal(clamp(d)[0].params.requested, 172); assert.equal(clamp(d)[0].params.applied, 106); assert.equal(clamp(d)[0].params.tieH, 70)
   assert.deepEqual(clashes(d), [])
+  const eq = (d.specAdjustments || []).filter(a => a.code === 'DRAWER_BOX_EQUALIZED')
+  assert.equal(eq.length, 1); assert.equal(eq[0].params.drawer, 1)
 })
-test('SIN travesa (módulo independiente `standard`, techo de MDF): ambos cajones completos, sin aviso — Ajuste D3: la base ya cierra siempre con travessas', () => {
+test('SIN travesa (módulo independiente `standard`, techo de MDF): ambos cajones completos (frente 173 − 40 = 133), sin aviso — Ajuste D3: la base ya cierra siempre con travessas', () => {
   const d = generateProject({ ...CEU, moduleType: 'standard', hasCountertop: false, topTieRails: false })
-  assert.deepEqual(boxes(d).map(p => p.height), [172, 172])
+  assert.deepEqual(boxes(d).map(p => p.height), [133, 133])
   assert.deepEqual(travs(d), [])
   assert.equal(clamp(d).length, 0)
 })
-test('el descuento sigue al alto de la travesa: 70 → 100 baja el último cajón a 76 (físicamente sin choque)', () => {
+test('la caja manda también con travesa de 100: 133/133 (se mueve la obstrucción, no la caja)', () => {
   const d = generateProject({ ...CEU, tieRailHeight: 100 })
-  assert.deepEqual(boxes(d).map(p => p.height), [172, 76])
+  assert.deepEqual(boxes(d).map(p => p.height), [133, 133])
   assert.deepEqual(clashes(d), [])
 })
-test('dorado (3 gav a ras, sin puertas): sólo la travesa trasera, detrás de las cajas → sin recorte (cajas 192)', () => {
+test('dorado (3 gav a ras, sin puertas): sólo la travesa trasera, detrás de las cajas → sin recorte (cajas 153 = frente 193 − 40)', () => {
   const d = generateProject({ ...B, numDrawers: 3, hasDoors: false, numDoors: 0, hasCountertop: true })
-  assert.deepEqual(boxes(d).map(p => p.height), [192, 192, 192])
+  assert.deepEqual(boxes(d).map(p => p.height), [153, 153, 153])
   assert.equal(clamp(d).length, 0)
   assert.deepEqual(clashes(d), [])
   assert.ok((d.specAdjustments || []).some(a => a.code === 'DRAWER_HEIGHT_ADJUSTED' && a.requested === 180 && a.applied === 178), 'el aviso 180→178 es DRAWER_HEIGHT_ADJUSTED (ajuste de pila), no el de travesa')
 })
-test('dorado + travesa frontal forzada: la caja del último cajón se recorta (187 → 136) y avisa', () => {
+test('dorado + travesa frontal forzada: las 3 cajas completas (148 = frente 188 − 40) entre travesaños, sin aviso de recorte', () => {
   const d = generateProject({ ...B, numDrawers: 3, hasDoors: false, numDoors: 0, hasCountertop: true, topTieRails: true })
-  assert.deepEqual(boxes(d).map(p => p.height), [187, 187, 136])
-  assert.equal(clamp(d)[0].params.drawer, 3)
+  assert.deepEqual(boxes(d).map(p => p.height), [148, 148, 148])
+  assert.equal(clamp(d).length, 0)
   assert.deepEqual(clashes(d), [])
 })

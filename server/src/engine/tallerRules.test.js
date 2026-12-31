@@ -27,7 +27,7 @@ describe('R1 — Travesaños físicos de 50mm entre gavetas cava45', () => {
     }
   })
   it('con drawerFrontStyle distinto de cava45: cero travesaños', () => {
-    const d2 = generateProject({ moduleType: 'base', width: 800, height: 900, depth: 520, hasDoors: false, numDrawers: 3, drawerHeight: 200 })
+    const d2 = generateProject({ moduleType: 'base', width: 800, height: 900, depth: 520, hasDoors: false, numDrawers: 3, drawerHeight: 200 })  // sin numShelves explícito: el default NO genera travessas (T3)
     assert.equal(byPrefix(d2, 'TRAV-GAV').length, 0)
   })
 })

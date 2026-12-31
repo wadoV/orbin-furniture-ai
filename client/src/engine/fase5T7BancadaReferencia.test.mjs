@@ -33,7 +33,7 @@ test('T7 · el plano de montaje del dorado dibuja la bancada como referencia pun
   }
 })
 
-test('T7 · la referencia no es pieza: despiece = 25, ninguna pieza de bancada, hoja de corte sin rótulo, dorado $256,15 / $292,14 y módulo sin mutar', () => {
+test('T7 · la referencia no es pieza: despiece = 25, ninguna pieza de bancada, hoja de corte sin rótulo, dorado $244,66 / $280,63 y módulo sin mutar', () => {
   const snap = JSON.stringify([con, sin])
   generateModulePlanSVG(con[0], { lang: 'ES' }); generateConjuntoPlanSVG(con, { lang: 'ES' })
   assert.equal(JSON.stringify([con, sin]), snap, 'dibujar no muta el módulo')
@@ -42,8 +42,8 @@ test('T7 · la referencia no es pieza: despiece = 25, ninguna pieza de bancada, 
   assert.ok(!con[0].pieces.some(p => /bancada|countertop|tampo|techo/i.test(String(p.type))), 'el dorado no trae pieza de bancada ni techo')
   const hojas = generateCutlistSheetsSVG(con, { lang: 'ES', theme: 'print' })
   assert.ok(hojas.length >= 1 && hojas.every(h => !h.includes('bancada (externa)') && !h.includes('data-ref=')), 'la lista de corte no menciona la referencia')
-  assert.equal(calculateQuote(sin).finalPrice, 256.15)
-  assert.equal(calculateQuote(con).finalPrice, 292.14)
+  assert.equal(calculateQuote(sin).finalPrice, 244.66)
+  assert.equal(calculateQuote(con).finalPrice, 280.63)
 })
 
 test('T7 · vista de conjunto: el módulo base lleva la referencia; un módulo que no es base no', () => {

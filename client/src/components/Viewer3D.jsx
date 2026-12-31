@@ -1588,6 +1588,11 @@ export default function Viewer3D({
 
       const yBase = 0
       const iW = W - 2 * T  // internal width
+      // ★ T6 2026-12-31 (taller): con puerta overlay la CARCASA mide D − T y la puerta ocupa los últimos T (profundidad real = D).
+      //   El visor dibujaba laterales/base/techo hasta D y la puerta (que cubre el canto del lateral) quedaba incrustada en
+      //   ellos: puertas «grandes que llegan a los laterales» y z-fighting. Se lee de la pieza lateral del motor (SSOT).
+      const _latEng = Array.isArray(design?.pieces) ? design.pieces.find(q => q.type === 'lateral') : null
+      const Dc = (_latEng && Number.isFinite(_latEng.width) && _latEng.width * SCALE < D) ? _latEng.width * SCALE : D   // profundidad de la CARCASA
 
       // ★ DESK RENDER 2026-07-22: la topología 'desk' tiene su propia rama fiel al
       //   motor (tampo sobrepuesto, laterales H−T, pedestal por lado, faldón, simple).
@@ -1597,13 +1602,13 @@ export default function Viewer3D({
 
       if (!isDeskViz) {
       // === LATERAL LEFT ===
-      const lp = makeMesh(T, H, D, bodyColor, 'Lateral Izquierdo', 'structural')
-      lp.position.set(-W / 2 + T / 2 + xOffset, yBase + H / 2, D / 2)
+      const lp = makeMesh(T, H, Dc, bodyColor, 'Lateral Izquierdo', 'structural')
+      lp.position.set(-W / 2 + T / 2 + xOffset, yBase + H / 2, Dc / 2)
       mGroup.add(lp)
 
       // === LATERAL RIGHT ===
-      const rp = makeMesh(T, H, D, bodyColor, 'Lateral Derecho', 'structural')
-      rp.position.set(W / 2 - T / 2 + xOffset, yBase + H / 2, D / 2)
+      const rp = makeMesh(T, H, Dc, bodyColor, 'Lateral Derecho', 'structural')
+      rp.position.set(W / 2 - T / 2 + xOffset, yBase + H / 2, Dc / 2)
       mGroup.add(rp)
 
       // === TOP ===
@@ -1617,21 +1622,21 @@ export default function Viewer3D({
         const topFlush = !tiePlan.front
         if (!topFlush) {
           const trF = makeMesh(iW, tieHU, T, bodyColor, 'Travesaño Frontal', 'structural')
-          trF.position.set(xOffset, yBase + H - tieHU / 2, D - T / 2 - 20 * SCALE)
+          trF.position.set(xOffset, yBase + H - tieHU / 2, Dc - T / 2 - 20 * SCALE)
           mGroup.add(trF)
         }
         const trB = makeMesh(iW, tieHU, T, bodyColor, 'Travesaño Trasero', 'structural')
         trB.position.set(xOffset, yBase + H - tieHU / 2, BT + T / 2)
         mGroup.add(trB)
       } else {
-        const tp = makeMesh(iW, T, D, bodyColor, 'Techo', 'structural')
-        tp.position.set(xOffset, yBase + H - T / 2, D / 2)
+        const tp = makeMesh(iW, T, Dc, bodyColor, 'Techo', 'structural')
+        tp.position.set(xOffset, yBase + H - T / 2, Dc / 2)
         mGroup.add(tp)
       }
 
       // === BOTTOM ===
-      const bp = makeMesh(iW, T, D, bodyColor, 'Base', 'structural')
-      bp.position.set(xOffset, yBase + BH + T / 2, D / 2)
+      const bp = makeMesh(iW, T, Dc, bodyColor, 'Base', 'structural')
+      bp.position.set(xOffset, yBase + BH + T / 2, Dc / 2)
       mGroup.add(bp)
 
       // === BACK PANEL ===
@@ -1641,7 +1646,7 @@ export default function Viewer3D({
       mGroup.add(bk)
       } // end !isDeskViz (carcasa genérica)
 
-      const iD = D - BT - 0.2
+      const iD = Dc - BT - 0.2   // T6: vano interior de la CARCASA (no cuenta la puerta overlay)
       const zCenter = BT + iD / 2 + 0.1
 
       // ★ SSOT 2026-07-20: la caja de gaveta se LEE del payload del motor (derivada de

@@ -89,14 +89,14 @@
       {
         "name": "Lateral Cajón 1",
         "width": 500,
-        "height": 172,
+        "height": 133,
         "thickness": 18,
         "quantity": 2
       },
       {
         "name": "Frente/Trasera Cajón 1",
         "width": 702,
-        "height": 172,
+        "height": 133,
         "thickness": 18,
         "quantity": 2
       },
@@ -117,14 +117,14 @@
       {
         "name": "Lateral Cajón 2",
         "width": 500,
-        "height": 106,
+        "height": 133,
         "thickness": 18,
         "quantity": 2
       },
       {
         "name": "Frente/Trasera Cajón 2",
         "width": 702,
-        "height": 106,
+        "height": 133,
         "thickness": 18,
         "quantity": 2
       },
@@ -157,23 +157,27 @@
         "quantity": 1
       }
     ],
-    "adjustments": [
-      {
-        "code": "DRAWER_BOX_CLAMPED_TIE_RAIL",
-        "severity": "warning"
-      }
-    ]
+    "adjustments": []
   },
   "verified": {
     "boxHeights": [
-      172,
-      106
+      133,
+      133
     ],
-    "requiredAdjustments": [
-      {
-        "code": "DRAWER_BOX_CLAMPED_TIE_RAIL",
-        "severity": "warning"
-      }
-    ]
-  }
+    "requiredAdjustments": []
+  },
+  "revisions": [
+    {
+      "date": "2026-12-31",
+      "tag": "T1",
+      "reason": "T1 (parametros-taller): la caja de gaveta pasa de pitch−5 a frente−40 y las cajas de un módulo se igualan; cambian solo las filas de caja de gaveta (Lateral Cajón, Frente/Trasera Cajón) y, en el caso con travesa, se suma el aviso info DRAWER_BOX_EQUALIZED.",
+      "status": "PENDIENTE de re-ratificación de Eduardo"
+    },
+    {
+      "date": "2026-12-31",
+      "tag": "adenda-T1",
+      "reason": "Adenda T1: la caja manda; el travesaño frontal deja de obstruir (caja 133 entre travesaños, sin recorte)",
+      "status": "RATIFICADO 2026-12-31 por delegación de Eduardo (decisión de Céu como marceneiro: la caja manda)"
+    }
+  ]
 }

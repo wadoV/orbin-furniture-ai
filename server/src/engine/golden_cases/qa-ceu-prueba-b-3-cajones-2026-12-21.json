@@ -81,14 +81,14 @@
       {
         "name": "Lateral Cajón 1",
         "width": 500,
-        "height": 192,
+        "height": 153,
         "thickness": 18,
         "quantity": 2
       },
       {
         "name": "Frente/Trasera Cajón 1",
         "width": 702,
-        "height": 192,
+        "height": 153,
         "thickness": 18,
         "quantity": 2
       },
@@ -109,14 +109,14 @@
       {
         "name": "Lateral Cajón 2",
         "width": 500,
-        "height": 192,
+        "height": 153,
         "thickness": 18,
         "quantity": 2
       },
       {
         "name": "Frente/Trasera Cajón 2",
         "width": 702,
-        "height": 192,
+        "height": 153,
         "thickness": 18,
         "quantity": 2
       },
@@ -137,14 +137,14 @@
       {
         "name": "Lateral Cajón 3",
         "width": 500,
-        "height": 192,
+        "height": 153,
         "thickness": 18,
         "quantity": 2
       },
       {
         "name": "Frente/Trasera Cajón 3",
         "width": 702,
-        "height": 192,
+        "height": 153,
         "thickness": 18,
         "quantity": 2
       },
@@ -165,9 +165,9 @@
   },
   "verified": {
     "boxHeights": [
-      192,
-      192,
-      192
+      153,
+      153,
+      153
     ],
     "frontSize": [
       760,
@@ -187,5 +187,13 @@
     "forbiddenCodes": [
       "DRAWER_BOX_CLAMPED_TIE_RAIL"
     ]
-  }
+  },
+  "revisions": [
+    {
+      "date": "2026-12-31",
+      "tag": "T1",
+      "reason": "T1 (parametros-taller): la caja de gaveta pasa de pitch−5 a frente−40 y las cajas de un módulo se igualan; cambian solo las filas de caja de gaveta (Lateral Cajón, Frente/Trasera Cajón) y, en el caso con travesa, se suma el aviso info DRAWER_BOX_EQUALIZED.",
+      "status": "PENDIENTE de re-ratificación de Eduardo"
+    }
+  ]
 }

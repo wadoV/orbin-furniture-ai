@@ -8,8 +8,9 @@
  *   recorte = 2·(tieH + 1 − FLUSH_GAP) − BOX_DED = 2·(70 + 1 − 3) − 5 = 131 (independiente de H).
  *
  * Invariantes:
- *   1. Por gaveta: holgura = paso del frente − caja = 5 mm (deducción estándar), salvo
- *      ajuste registrado en specAdjustments (DRAWER_BOX_CLAMPED_TIE_RAIL).
+ *   1. Por gaveta (T1 2026-12-31): caja = altura REAL del frente − 40 mm (estándar de taller,
+ *      correderas laterales) ⇒ holgura = paso − caja = 2·GAP + 40 = 44, salvo ajuste registrado en
+ *      specAdjustments (DRAWER_BOX_CLAMPED_TIE_RAIL). Antes (pre-T1) la caja era paso − 5 (192 con frente 193).
  *   2. Por pila (base a ras): Σ cajas + Σ holguras + juntas = altura útil − resto de redondeo
  *      (0 ≤ resto < nº de filas, por el floor del reparto).
  *   3. Ninguna caja < 80 mm (MIN_FRONT_HEIGHT) sin ajuste registrado.
@@ -21,10 +22,11 @@ const { generateProject } = require('./closetEngine')
 const { HARDWARE } = require('./constants')
 
 const GAP = HARDWARE.DRAWER_FRONT_GAP          // holgura vertical del frente (2)
-const BOX_DED = 5                              // deducción histórica caja = paso − 5
+const BOX_FRONT_DED = 40                       // T1: caja = frente − 40 (DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION)
+const BOX_DED = 2 * GAP + BOX_FRONT_DED         // paso − caja = 44
 const JOINT = 3                                // junta entre frentes
 const FLUSH_GAP = 3                            // luz bajo el tampo (drawerTopFlush)
-const MIN_BOX = 80
+const MIN_BOX = 40                              // T1: mínimo de caja comercial (frente mín. 80 − 40)
 
 const base = (o) => ({ moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18,
   backThickness: 6, numDrawers: 3, numShelves: 1, hasDoors: false, numDoors: 0,
@@ -46,11 +48,12 @@ const clampAdj = (d, i) => (d.specAdjustments || d.configuration?.specAdjustment
   .find(a => a.code === 'DRAWER_BOX_CLAMPED_TIE_RAIL' && a.params && a.params.drawer === i)
 
 describe('Cajas de gaveta — reproducción QA 2026-12-21', () => {
-  it('base 800×720×580 MDF 18, 3 gavetas: cajas 192/192/192 (antes 192/192/61)', () => {
+  it('base 800×720×580 MDF 18, 3 gavetas: cajas 153/153/153 = frente − 40 (pre-T1: 192/192/192; pre-2026-12-21: 192/192/61)', () => {
     const d = generateProject(base())
     assert.deepEqual(drawers(d).map(x => x.f.height), [193, 193, 193])
-    assert.deepEqual(drawers(d).map(x => x.lat.height), [192, 192, 192])
-    assert.deepEqual(drawers(d).map(x => x.est.height), [192, 192, 192])
+    assert.deepEqual(drawers(d).map(x => x.lat.height), [153, 153, 153])
+    assert.deepEqual(drawers(d).map(x => x.est.height), [153, 153, 153])
+    for (const x of drawers(d)) assert.equal(x.f.height - x.lat.height, BOX_FRONT_DED, `gaveta ${x.i}: la caja debe ir ${BOX_FRONT_DED} mm bajo el frente`)
   })
 
   it('módulo extremo 1200×2700×580 MDF 15, 3 gavetas: cajas iguales (antes 853/853/722)', () => {
@@ -58,7 +61,7 @@ describe('Cajas de gaveta — reproducción QA 2026-12-21', () => {
     const b = drawers(d).map(x => x.lat.height)
     assert.equal(b.length, 3)
     assert.ok(b.every(h => h === b[0]), `cajas desiguales: ${b}`)
-    assert.equal(b[0], drawers(d)[0].f.height + 2 * GAP - BOX_DED)
+    assert.equal(b[0], drawers(d)[0].f.height - BOX_FRONT_DED)
   })
 })
 

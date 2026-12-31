@@ -13,7 +13,7 @@ const { MATERIAL, HARDWARE, BASEBOARD } = require('./constants')
 const { bundleClientEngine } = require('./clientBundle.helper')
 
 const GOLDEN = { moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18, backThickness: 6,
-  numDrawers: 3, numShelves: 1, hasDoors: false, numDoors: 0, hasCountertop: true,
+  numDrawers: 3, numShelves: 0, /* T3: el caso dorado nunca llevó repisa (se descartaba en silencio); con T3 una repisa pedida en gavetas daría una travessa */ hasDoors: false, numDoors: 0, hasCountertop: true,
   baseboard: true, baseboardHeight: 100 }
 const W = 800, H = 720, D = 580, T = 18, BH = 100
 const Vw = W - 2 * T                                    // 764
@@ -72,13 +72,14 @@ describe('CASO DORADO — base 800×720×580 · 3 gavetas', () => {
       assert.equal(one(`Frente/Trasera Cajón ${i}`).width, 738 - 2 * T)
       assert.deepEqual(dims(one(`Fondo Cajón ${i}`)), [738, 500])
     }
-    for (const i of [1, 2]) assert.equal(one(`Lateral Cajón ${i}`).height, 192)
+    for (const i of [1, 2]) assert.equal(one(`Lateral Cajón ${i}`).height, 153)   // T1: frente 193 − 40
   })
 
-  it('cajón 3: caja 192 bajo frente de 193, igual que 1 y 2 (antes 61 por el clamp G1-G3 — fix 2026-12-21)', () => {
+  it('cajón 3: caja 153 = frente 193 − 40, igual que 1 y 2 (T1 2026-12-31; antes 192 = pitch − 5; antes 61 por el clamp G1-G3)', () => {
     for (const i of [1, 2, 3]) {
-      assert.equal(one(`Lateral Cajón ${i}`).height, 192)
-      assert.equal(one(`Frente/Trasera Cajón ${i}`).height, 192)
+      assert.equal(one(`Lateral Cajón ${i}`).height, 153)
+      assert.equal(one(`Frente/Trasera Cajón ${i}`).height, 153)
+      assert.equal(one(`Frente Gaveta ${i}`).height - one(`Lateral Cajón ${i}`).height, 40, 'la caja va 40 mm bajo el frente')
       assert.equal(one(`Fondo Cajón ${i}`).thickness, 6)
     }
     // sin TRAV-F (gavetas a ras del tampo) no hay recorte que registrar

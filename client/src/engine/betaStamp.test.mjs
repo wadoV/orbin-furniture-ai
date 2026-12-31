@@ -139,11 +139,11 @@ test('adaptador CSV (exportDesign): estampa en la 1.ª fila con docLang', async 
   }
 })
 
-test('estampar NO altera medidas, totales ni el dorado: módulos intactos, $256,15 / $292,14, 25 piezas', async () => {
+test('estampar NO altera medidas, totales ni el dorado: módulos intactos, $244,66 / $280,63, 25 piezas', async () => {
   for (const f of ['dxf', 'dae', 'obj', 'gltf', 'cnc', 'csv']) await exportDesign(f, mods, { plan: 'enterprise', docLang: 'ES' })
   assert.equal(JSON.stringify(mods), SNAPSHOT, 'los exportadores no mutan el diseño')
-  assert.equal(calculateQuote(sinBancada).finalPrice, 256.15)
-  assert.equal(calculateQuote(mods).finalPrice, 292.14)
+  assert.equal(calculateQuote(sinBancada).finalPrice, 244.66)
+  assert.equal(calculateQuote(mods).finalPrice, 280.63)
   assert.equal(extractPieces(mods).length, 25)
 })
 
