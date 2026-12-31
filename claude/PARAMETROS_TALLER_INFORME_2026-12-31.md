@@ -54,3 +54,54 @@ Otros números que cambian y esperan tu visto bueno: fixtures `qa-ceu-2-cajones-
 5. **T4 cambia modelos guardados** de tipo `standard`/`aéreo` con puertas (más livianos; Dúo 338 → 320 reales). Los guardados con `doorStyle` explícito no cambian. Revisar la Galería uno por uno.
 6. **Re-ratificar el golden** (arriba) y los candados de precio.
 7. «Parámetros en la base para que la IA se autorregule» (nota del docx): **NO IMPLEMENTADO**; hoy las reglas viven en `constants.js` (SSOT) y en el motor.
+
+---
+
+# Adenda de decisiones (2026-12-31) — Eduardo delegó en Céu como marceneiro
+
+Rama `parametros-taller`, un commit por tarea, **Push: NO**. Sueltos de siempre fuera de todo commit. Nada escrito en Supabase (sólo un `SELECT` para leer el CLOSET 900x2200).
+
+## Decisiones asentadas
+
+1. **Dorado re-ratificado** (por delegación): 800×720×580, 25 piezas, **$244,66 sin bancada / $280,63 con bancada**. La baja es material que la regla deja de gastar. Candado 5-A ($206/$196) y fixtures actualizados, ratificados como consecuencia. Asentado en `GOLDEN_CASE.md`.
+2. **Cajas no se igualan hacia abajo; manda la caja** (commit d9b5900).
+3. **Fondo embutido** = construcción declarada de Orbin; el fondo clavado por fuera va a la cola post-beta. Sin cambios de código.
+4. **Dúo: divisor vertical central**, no tercera repisa (commit f4fa4d7).
+5. **Travessa cava45 a 19 mm**: aceptada, sin cambios.
+6. **Corredizas: profundidad declarada = huella real total** (commit 1fcf97a).
+7. **Parámetros en base de datos para autorregulación de la IA**: fuera de esta ronda (congelamiento) → cola post-beta. Para la beta, la tabla gobernada es la SSOT de constantes (`constants.js`).
+
+## T1 — La caja manda, se mueve la obstrucción
+
+- **Causa**: con travesaño frontal (70 mm) la caja de 133 chocaba en Z con él (la caja llegaba a z 528 y el travesaño empezaba en 512) y se recortaba a 106; la igualación bajaba también la otra.
+- **Regla**: si el travesaño frontal real cruzaría la caja en altura, la caja se asienta **entre** el travesaño trasero y el frontal. Si la corredera comercial no cabe en ese hueco se usa la inmediata menor. Todas las cajas del módulo comparten profundidad. Igualar/recortar sólo si no hay hueco para una corredera ≥ 300 mm, con aviso.
+- **Antes → después**: Balcão Cozinha 1200: cajas 106/106 (corredera 500) → **133/133 (corredera 450)**. Mismo comportamiento en el Pia 1200 Pro (frente 173 → caja 133). Caso Céu base 800×720 con travesaño: 133/133 en corredera 500, sólo centrada en el hueco. Fixture `qa-ceu-2-cajones-2-puertas-travessa`: 106/106 → 133/133, sin avisos de recorte.
+- **Dorado**: sin cambios (153 ×3, 25 piezas, $244,66 / $280,63).
+- **Tests**: `tallerAdendaT1CajaManda.test.js` (4 de 5 fallan contra el código anterior). Se actualizaron los tests que fijaban la igualación (`ultimoCajonTravesa`, `drawerBoxClampVisibility` que ahora usa fondo 340 para forzar el último recurso).
+
+## T2 — Profundidad con corredizas
+
+- **Causa**: las hojas corredizas van por delante de la carcasa en canales alternados; con 2+ hojas la huella era D + 25 (Ropero Correr 1800: declarado 580, real 605).
+- **Regla**: carcasa = D − hoja (T) − canal extra (paso `max(25, T+2)`, sólo con ≥ 2 hojas). `doorStyle:'legacy'` explícito conserva la semántica antigua.
+- **Antes → después**: Ropero Correr 1800 (T18, 2 hojas): lateral 562 → **537**, huella 605 → **580**. T15: 605,5 → 580,5 (±0,5 de redondeo). Barrido standard/base/aéreo × T15/18 × 1–4 hojas: todos cierran.
+- **Tests**: `tallerAdendaT2Corredizas.test.js` (25 de 28 fallan contra el código anterior).
+- Ojo: los Roperos guardados con corredizas cambian de carcasa (más angosta 25 mm) al regenerarse.
+
+## T3 — Dúo con divisor
+
+Propuesta `duo.json`: `numDividers: 1`, `numShelves: 2` por vano → divisor central 287×664, 4 repisas 571×267 (luz 571 < 900, holgura 20 mm con la puerta), VALIDADO sin avisos. Fixture renombrado a «QA CÉU Duo 1200 aereo divisor central 31/12/2026». Test `tallerAdendaT3DuoDivisor.test.js` (no aplica «falla contra el anterior»: es propuesta de Galería).
+
+## T4 — Propuestas de re-guardado
+
+En `claude/evidencia_parametros_taller/galeria_propuesta/`: `nord.json` (3 gavetas cava45, 22 piezas), `duo.json` (divisor), `closet900.json` (CLOSET 900x2200*580 con `doorStyle:"overlay"`: estaba `legacy` y ocupaba 598; ahora 580, cajas 133×3, 24 piezas, sin avisos), más `bal.json`/`aer.json` y `LEEME_RE-GUARDADO.md` con cómo re-guardarlos desde la app.
+
+## Gates (corridos)
+
+- Servidor: engine **997/997** · ai+health **67/67** · routes **153/153** → **1217 tests, 0 fallos, 0 conocidos** (antes de la adenda: 1173).
+- Cliente: **314/314**. `verify-integrity`: OK. Build cliente: **OK** (38 s, desde copia en `/tmp` por el `EMFILE` conocido del montaje).
+- i18n: la adenda no agrega códigos nuevos de usuario.
+
+## Para tu revisión
+
+- Con la caja manda, la corredera del Balcão 1200 baja a 450 (500 no cabe entre travesaños): confirmá que 450 es aceptable en esos módulos.
+- Los guardados `standard`/`aéreo` con corredizas o con puerta `legacy` cambian al regenerarse; los que declaran `doorStyle:"legacy"` (CLOSET 900x2200) siguen igual hasta que los re-guardes.
