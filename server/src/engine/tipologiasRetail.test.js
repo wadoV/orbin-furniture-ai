@@ -1,0 +1,231 @@
+'use strict'
+// Tipologías retail nuevas para la Galería (2026-12-31, rama tipologias-retail).
+// Ocho fixtures «QA CÉU … 31/12/2026». Este archivo es el CANDADO: parámetros explícitos, medidas reales = declaradas,
+// avisos exactamente los declarados, y los dos límites del motor que condicionan los modelos (tope de 4 puertas de
+// batente y puerta basculante = «elevable»). Nada de esto toca Supabase.
+const { describe, it } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { generateProject, ENGINE_DEFAULTS } = require('./closetEngine')
+const { validateDesign } = require('./validator')
+const { completeSpec } = require('./specCompletion')
+const { STRUCTURAL_LIMITS } = require('./constants')
+const { leafMassKg, LIFT_DOOR } = require('./liftDoorRules')
+
+const DIR = path.join(__dirname, 'golden_cases')
+const SLUGS = {
+  basculante: 'qa-ceu-aereo-basculante-geladeira-800-2026-12-31',
+  paneleiro: 'qa-ceu-paneleiro-torre-700-2026-12-31',
+  casal1800: 'qa-ceu-guarda-roupa-casal-1800-batente-2026-12-31',
+  casal2200: 'qa-ceu-guarda-roupa-casal-2200-2026-12-31',
+  multiuso: 'qa-ceu-armario-multiuso-600-2026-12-31',
+  gabinete: 'qa-ceu-gabinete-banheiro-suspenso-800-2026-12-31',
+  rack: 'qa-ceu-rack-tv-1800-gavetas-2026-12-31',
+  escrivaninha: 'qa-ceu-escrivaninha-1200-gaveteiro-2026-12-31',
+}
+const FX = Object.fromEntries(Object.entries(SLUGS).map(([k, s]) => [k, JSON.parse(fs.readFileSync(path.join(DIR, s + '.json'), 'utf8'))]))
+const gen = (k) => generateProject(FX[k].input)
+const noEff = (ws) => (ws || []).filter(w => !/^Eficiencia baja/.test(w))
+const key = (p) => `${p.name}|${p.width}|${p.height}|${p.thickness}|${p.quantity}`
+
+// extensión (x,y,z) de una pieza según su orientación (misma convención que tallerT4ProfundidadReal.test.js)
+const ext = (p) => p.orientation === 'x' ? [p.thickness, p.height, p.width] : p.orientation === 'y' ? [p.width, p.thickness, p.height] : [p.width, p.height, p.thickness]
+function bbox(r) {
+  const m = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]
+  for (const p of r.pieces) {
+    if (typeof p.x !== 'number' || ['drawer_box', 'drawer_bottom'].includes(p.type)) continue
+    if (p.type === 'bancada' && p.name !== 'Tampo Escritorio') continue
+    const [dx, dy, dz] = ext(p)
+    m[0] = Math.min(m[0], p.x - dx / 2); m[1] = Math.max(m[1], p.x + dx / 2)
+    m[2] = Math.min(m[2], p.y - dy / 2); m[3] = Math.max(m[3], p.y + dy / 2)
+    m[4] = Math.min(m[4], p.z - dz / 2); m[5] = Math.max(m[5], p.z + dz / 2)
+  }
+  return { w: m[1] - m[0], h: m[3] - m[2], d: m[5] - m[4], x0: m[0], y0: m[2] }
+}
+
+// Avisos DECLARADOS por modelo (todo lo demás es una violación no declarada).
+const DECLARED_ADJ = {
+  basculante: [], paneleiro: [], casal1800: [], multiuso: [], gabinete: [],
+  casal2200: ['BACK_PANEL_SPLIT|warning'],
+  rack: ['SEPARATOR_OMITTED|warning'],
+  escrivaninha: ['DRAWER_PRIVACY_PANEL|info'],
+}
+const DECLARED_WARN = {
+  casal2200: [/^Panel de fondo \(2164x2264mm\) no cabe en una sola placa/],
+  rack: [/^Cajones acumulados ocupa 100% de la altura interna \(cómoda de cajones/],
+}
+
+describe('tipologías retail — los ocho modelos existen y siguen la convención', () => {
+  it('ocho fixtures, nombre «QA CÉU … 31/12/2026», sin marcas ajenas', () => {
+    assert.equal(Object.keys(FX).length, 8)
+    for (const [k, fx] of Object.entries(FX)) {
+      assert.match(fx.galleryName, /^QA CÉU .+ 31\/12\/2026$/u, k)
+      assert.doesNotMatch(fx.galleryName, /sodimac|casas ?bahia|madeira ?madeira|mobly|leroy|merlin|ikea|tok ?& ?stok/i, k)
+      assert.match(fx.verifiedBy, /PENDIENTE de revisión de Eduardo/, `${k}: nada queda aprobado`)
+    }
+  })
+  it('diseños distintos a los ya existentes (tipo + ancho × alto × fondo no se repiten en Galería ni en fixtures previos)', () => {
+    const sig = (i) => `${i.moduleType}|${i.width}|${i.height}|${i.depth}`
+    const mine = Object.values(FX).map(f => sig(f.input))
+    assert.equal(new Set(mine).size, 8)
+    const prev = new Set()
+    for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.json') && !Object.values(SLUGS).includes(f.replace(/\.json$/, '')))) {
+      prev.add(sig(JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')).input))
+    }
+    const gal = path.join(__dirname, '..', '..', 'data', 'approved_projects', '_r4a_backups_2026-12-29', 'viable_designs_supabase.json')
+    const snap = JSON.parse(fs.readFileSync(gal, 'utf8'))
+    const rows = Array.isArray(snap) ? snap : Object.values(snap).find(Array.isArray) || Object.values(snap)
+    assert.ok(rows.length >= 30, 'la foto de la Galería debe estar (un test que no puede correr debe FALLAR)')
+    for (const r of rows) { const p = r.parametric_json || {}; if (p.moduleType) prev.add(sig(p)) }
+    for (const s of mine) assert.ok(!prev.has(s), `${s} ya existe`)
+  })
+})
+
+describe('tipologías retail — parámetros completos y explícitos; guardado = declarado', () => {
+  for (const [k, fx] of Object.entries(FX)) {
+    it(`${k}: todas las llaves del motor están en el input guardado`, () => {
+      const missing = Object.keys(ENGINE_DEFAULTS).filter(d => !(d in fx.input))
+      assert.deepEqual(missing, [], `llaves libradas a default silencioso: ${missing.join(', ')}`)
+    })
+    it(`${k}: completar la especificación no agrega nada (el motor no decide nada por su cuenta)`, () => {
+      assert.deepEqual(Object.keys(completeSpec(fx.input)).sort(), Object.keys(fx.input).sort().filter(x => x in completeSpec(fx.input)).sort())
+      const added = Object.keys(completeSpec(fx.input)).filter(x => !(x in fx.input))
+      assert.deepEqual(added, [])
+    })
+    it(`${k}: guardar y reabrir (JSON → motor) da el mismo despiece, los mismos avisos y la misma validación`, () => {
+      const a = gen(k), b = generateProject(JSON.parse(JSON.stringify(fx.input)))
+      assert.deepEqual(b.pieces.map(key).sort(), a.pieces.map(key).sort())
+      assert.deepEqual((b.specAdjustments || []).map(x => x.code + '|' + x.severity).sort(), (a.specAdjustments || []).map(x => x.code + '|' + x.severity).sort())
+      assert.equal(validateDesign(b).status, validateDesign(a).status)
+    })
+    it(`${k}: la configuración que devuelve el motor coincide con la declarada (sin reescrituras silenciosas)`, () => {
+      const cfg = gen(k).configuration
+      for (const f of ['moduleType', 'width', 'height', 'depth', 'numDrawers', 'numShelves', 'numDividers', 'numDoors', 'hasDoors', 'doorType', 'mountHeight']) {
+        if (fx.input[f] === null || fx.input[f] === undefined) continue
+        assert.equal(cfg[f], fx.input[f], `${k}.${f}: declarado ${fx.input[f]} ≠ motor ${cfg[f]}`)
+      }
+    })
+  }
+})
+
+describe('tipologías retail — medidas reales = declaradas (ancho, alto, profundidad)', () => {
+  for (const [k, fx] of Object.entries(FX)) {
+    it(`${k}: ${fx.input.width} × ${fx.input.height} × ${fx.input.depth}`, () => {
+      const r = gen(k), b = bbox(r)
+      assert.equal(r.success, true)
+      assert.ok(Math.abs(b.w - fx.input.width) <= 0.5, `ancho declarado ${fx.input.width}, real ${b.w}`)
+      assert.ok(Math.abs(b.h - fx.input.height) <= 0.5, `alto declarado ${fx.input.height}, real ${b.h}`)
+      assert.ok(Math.abs(b.d - fx.input.depth) <= 0.5, `profundidad declarada ${fx.input.depth}, real ${b.d}`)
+      assert.ok(Math.abs(b.x0) <= 0.5 && Math.abs(b.y0) <= 0.5, 'el mueble arranca en 0,0 (el aéreo/suspendido se cuelga con mountHeight, no con piezas)')
+    })
+  }
+})
+
+describe('tipologías retail — sin violaciones no declaradas', () => {
+  for (const k of Object.keys(FX)) {
+    it(`${k}: VALIDADO, 0 errores; avisos = los declarados, ni más ni menos`, () => {
+      const r = gen(k), v = validateDesign(r)
+      assert.equal(v.status, 'VALIDADO')
+      assert.deepEqual(v.errors || [], [])
+      const got = noEff(v.warnings)
+      const want = DECLARED_WARN[k] || []
+      assert.equal(got.length, want.length, `avisos del validador: ${JSON.stringify(got)}`)
+      want.forEach((re) => assert.ok(got.some(w => re.test(w)), `falta el aviso declarado ${re}`))
+      assert.deepEqual((r.specAdjustments || []).map(a => a.code + '|' + a.severity).sort(), DECLARED_ADJ[k].slice().sort())
+    })
+    it(`${k}: ninguna repisa/estante supera MAX_SHELF_SPAN (${STRUCTURAL_LIMITS.MAX_SHELF_SPAN}) y la cotización cabe en placa 2750×1840 salvo el fondo declarado`, () => {
+      const r = gen(k)
+      for (const p of r.pieces.filter(q => /^Estante/.test(q.name))) assert.ok(p.width <= STRUCTURAL_LIMITS.MAX_SHELF_SPAN, `${p.name} ${p.width}`)
+      const big = r.pieces.filter(p => Math.min(p.width, p.height) > 1840 || Math.max(p.width, p.height) > 2750).map(p => p.name)
+      assert.deepEqual(big, k === 'casal2200' ? ['Fondo'] : [], 'sólo el fondo del Casal 2200 es más grande que la placa, y está declarado (BACK_PANEL_SPLIT)')
+    })
+  }
+})
+
+describe('tipologías retail — modelo por modelo', () => {
+  it('1 · Aéreo Basculante Geladeira 800: la puerta basculante del motor es la «elevable» (pistón a gas); 1 hoja, 800×350×340, colgado ≥ 1400', () => {
+    const r = gen('basculante'), i = FX.basculante.input
+    assert.equal(i.doorType, 'lift')
+    const leaves = r.pieces.filter(p => p.type === 'standard_door')
+    assert.deepEqual(leaves.map(p => p.name), ['Puerta elevable 1'])
+    assert.equal(r.pieces.some(p => /^Puerta \d/.test(p.name)), false, 'ninguna puerta de batente sobrante')
+    assert.ok(leaves[0].width <= LIFT_DOOR.MAX_LEAF_WIDTH && leaves[0].height >= LIFT_DOOR.MIN_LEAF_HEIGHT)
+    assert.ok(leafMassKg(leaves[0].width, leaves[0].height, leaves[0].thickness) < LIFT_DOOR.MAX_LEAF_MASS_KG)
+    assert.ok(i.mountHeight >= LIFT_DOOR.MIN_MOUNT_HEIGHT)
+    assert.equal(r.configuration.mountHeight, i.mountHeight)
+    assert.equal(r.pieces.some(p => /^Zócalo/.test(p.name)), false, 'aéreo: sin zócalo ni patas')
+    const bom = Object.fromEntries((r.hardware || []).map(b => [b.type, b.quantity]))
+    assert.equal(bom['Pistón a Gas'], 2); assert.equal(bom['Herraje Elevable'], 1)
+    assert.equal(bom['Dobradica'], undefined, 'sin bisagras de batente')
+    assert.equal(r.pieces.find(p => p.name === 'Fondo').thickness, 15)
+  })
+  it('2 · Paneleiro Torre 700: 2 puertas, 5 repisas, luz 662 < 900 sin divisor', () => {
+    const r = gen('paneleiro')
+    assert.equal(r.pieces.filter(p => /^Estante/.test(p.name)).length, 5)
+    assert.equal(r.pieces.filter(p => p.type === 'standard_door').length, 2)
+    assert.equal(r.pieces.some(p => /Lateral Central|Divisor/.test(p.name)), false)
+    for (const p of r.pieces.filter(q => /^Estante/.test(q.name))) { assert.equal(p.width, 662); assert.equal(p.height, 506) }   // vano − 20 de holgura de puerta
+  })
+  for (const [k, W, nDoors, nDrw, nDiv] of [['casal1800', 1800, 3, 3, 2], ['casal2200', 2200, 4, 4, 3]]) {
+    it(`3/4 · ${k}: ${nDrw} gavetas (una por vano), ${nDiv} divisores, ${nDoors} puertas = lo guardado; bordes de puerta sobre los divisores`, () => {
+      const r = gen(k), i = FX[k].input
+      assert.equal(r.pieces.filter(p => p.type === 'drawer_front').length, nDrw)
+      assert.equal(r.pieces.filter(p => /^Lateral Central/.test(p.name)).length, nDiv)
+      const doors = r.pieces.filter(p => /^Puerta \d/.test(p.name)).sort((a, b) => a.x - b.x)
+      assert.equal(doors.length, nDoors)
+      assert.equal(i.numDoors, nDoors, 'guardado = declarado')
+      assert.equal(i.hasHangingRod, true)
+      const divs = r.pieces.filter(p => /^Lateral Central/.test(p.name)).map(p => p.x)
+      for (let n = 0; n + 1 < doors.length; n++) {
+        const edge = (doors[n].x + doors[n].width / 2 + doors[n + 1].x - doors[n + 1].width / 2) / 2
+        assert.ok(divs.some(dx => Math.abs(dx - edge) <= i.thickness / 2 + 1), `borde ${edge} sin divisor que sostenga las bisagras`)
+      }
+      for (const p of r.pieces.filter(q => /^Frente Gaveta/.test(q.name))) assert.ok(p.width <= 600, 'frente de gaveta por vano ≤ 600')
+      assert.equal(r.pieces.filter(p => /^Lateral Cajón/.test(p.name)).every(p => p.height === 133), true)
+      assert.equal(bbox(r).w, W)
+    })
+  }
+  it('LÍMITE DEL MOTOR (candado): la puerta de batente se recorta a 4 por módulo SIN aviso (closetEngine.js generateFurniture; validator.js). Pedir 6 da 4', () => {
+    const r = generateProject({ ...FX.casal1800.input, numDoors: 6 })
+    assert.equal(r.pieces.filter(p => /^Puerta \d/.test(p.name)).length, 4)
+    assert.equal((r.specAdjustments || []).some(a => /DOOR/.test(a.code)), false, 'hoy el recorte es silencioso')
+    // si alguien levanta el tope, este test falla a propósito: hay que re-evaluar Casal 1800 (6 puertas = 2 por vano) y Casal 2200.
+  })
+  it('5 · Armario Multiuso 600: 610×1800×340, 2 puertas, 4 repisas de 572×296', () => {
+    const r = gen('multiuso')
+    assert.equal(r.pieces.filter(p => /^Estante/.test(p.name)).length, 4)
+    for (const p of r.pieces.filter(q => /^Estante/.test(q.name))) { assert.equal(p.width, 572); assert.equal(p.height, 296) }   // fondo 322 − 6 − 20
+    assert.equal(r.pieces.filter(p => p.type === 'standard_door').length, 2)
+  })
+  it('6 · Gabinete Banheiro Suspenso 800: sin zócalo ni patas, colgado a mountHeight 300, 1 gaveta + 2 puertas, 430 = 412 + 18', () => {
+    const r = gen('gabinete'), i = FX.gabinete.input
+    assert.equal(r.pieces.some(p => /^Zócalo|Pata/.test(p.name)), false)
+    assert.equal(i.baseboard, false); assert.equal(i.baseType, 'none')
+    assert.equal(r.configuration.mountHeight, 300)
+    assert.equal(r.pieces.filter(p => /^Frente Gaveta/.test(p.name)).length, 1)
+    assert.equal(r.pieces.filter(p => p.type === 'standard_door').length, 2)
+    assert.equal(r.pieces.find(p => p.name === 'Lateral Izquierdo').width, 412)
+  })
+  it('7 · Rack TV 1800 Gavetas: sin puertas, 3 gavetas en 3 columnas, techo macizo (topStyle inset: 1764×400 entre laterales de 520), caja = frente − 40', () => {
+    const r = gen('rack')
+    assert.equal(r.pieces.some(p => p.type === 'standard_door'), false)
+    const fr = r.pieces.filter(p => /^Frente Gaveta/.test(p.name))
+    assert.equal(fr.length, 3)
+    assert.equal(new Set(fr.map(p => Math.round(p.x))).size, 3, 'tres columnas distintas')
+    const techo = r.pieces.find(p => p.name === 'Techo')
+    assert.deepEqual([techo.width, techo.height], [1764, 400])
+    assert.equal(FX.rack.input.topStyle, 'inset')
+    const box = r.pieces.filter(p => /^Lateral Cajón/.test(p.name))
+    for (const b of box) assert.equal(b.height, fr[0].height - 40)
+  })
+  it('8 · Escrivaninha 1200 Gaveteiro: escritorio con pedestal derecho de 3 gavetas', () => {
+    const r = gen('escrivaninha')
+    assert.deepEqual([r.pieces.find(p => p.name === 'Tampo Escritorio').width, r.pieces.find(p => p.name === 'Tampo Escritorio').height], [1200, 600])
+    assert.equal(r.pieces.filter(p => /^Frente Gaveta/.test(p.name)).length, 3)
+    assert.ok(r.pieces.some(p => p.name === 'Costado Pedestal'))
+    const ped = r.pieces.find(p => p.name === 'Costado Pedestal')
+    assert.ok(ped.x > 600, 'pedestal a la derecha')
+    for (const p of r.pieces.filter(q => /^Frente Gaveta/.test(q.name))) assert.ok(p.x > 600)
+  })
+})
