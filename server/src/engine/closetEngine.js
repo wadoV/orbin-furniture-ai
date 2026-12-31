@@ -1097,6 +1097,7 @@ function generateFurniture(params) {
   //   y tope del travesaño) y todas las gavetas con el MISMO frente adoptan la menor. El recorte propio de
   //   la gaveta que choca sigue declarado con DRAWER_BOX_CLAMPED_TIE_RAIL; la igualación del resto, con
   //   DRAWER_BOX_EQUALIZED (info).
+  let _maxBoxFrontZ = -Infinity   // ★ T3: frente más adelantado de las cajas (límite trasero de las travessas entre gavetas)
   const _boxFit = []
   for (let i = 0; i < numDrawers; i++) {
     const rowIdx0 = isHorizontal ? Math.floor(i / cols) : i
@@ -1232,6 +1233,7 @@ function generateFurniture(params) {
       //   Sigue siendo necesario en cava45 y en topTieRails/base mixto con TRAV-F (G1-G3).
       const boxBottomY = yPos - legacyBoxPitchH/2
       const boxBackZ = boxZ - boxD/2, boxFrontZ = boxZ + boxD/2
+      _maxBoxFrontZ = Math.max(_maxBoxFrontZ, boxFrontZ)   // ★ T3: la travessa retrasada no puede entrar en la caja
       const tieZRanges = []
       if (useTieRails && !drawerTopFlush) {
         const zc = tieFrontFace - T/2 - cavaSlotSetback
@@ -1313,8 +1315,8 @@ function generateFurniture(params) {
         pieces.push(makePiece(
           nextId('TRAV-GAV'), `Travesaño Gavetas ${c + 1}·${r}`, 'tie_strip',
           drawerW - 2*HARDWARE.DRAWER_FRONT_GAP, CAVA45_RAIL_H, T, 1,
-          xTrav, yCenter, D - T/2, 'horizontal', { front: true },
-          'Travesaño visible entre gavetas cava 45° (apoyo y cierre visual)'
+          xTrav, yCenter, Math.max(D - T/2 - STRUCTURAL_LIMITS.DRAWER_RAIL_SETBACK, _maxBoxFrontZ + T/2) /* ★ T3: regulada 20 mm hacia atrás del frente (sin entrar en la caja) */, 'horizontal', { front: true },
+          'Travesaño entre gavetas cava 45° (apoyo y cierre visual) · regulado 20 mm hacia atrás del frente'
         ))
       }
     }
@@ -1412,6 +1414,30 @@ function generateFurniture(params) {
       code: 'SHELF_DROPPED_DRAWERS_FULL', severity: 'warning', field: 'numShelves',
       requested: numShelves, applied: 0, params: { requested: numShelves, drawers: numDrawers },
       message: `Sin repisa: ${numDrawers === 1 ? 'el cajón ocupa' : 'los ' + numDrawers + ' cajones ocupan'} toda la altura. Se omitieron ${numShelves} repisa(s) y el separador (no hay vano).`
+    }]
+  }
+  // ★ T3 2026-12-31 (hallazgo de taller, Cozinha Nordica): un mueble de gavetas NO lleva repisas en el medio.
+  //   Donde las repisas pedidas caen en un módulo cuyas gavetas ocupan el frente, van TRAVESSAS frontales de
+  //   50 mm donde caen los frentes de gaveta (entre una gaveta y la siguiente), reguladas 20 mm hacia atrás del
+  //   frente. cava45 ya las genera siempre (bloque «Travesaño Gavetas»), por eso se excluye aquí.
+  if (drawersFillFront && numShelves > 0 && cfg._shelvesExplicit && numDrawers > 1 && !cava45Drawers && !isHorizontal) {
+    const nRails = Math.min(numShelves, numDrawers - 1)
+    for (let r = 1; r <= nRails; r++) {
+      // y del límite entre el frente r y el r+1, leído de los frentes REALES (la pila puede haberse ajustado)
+      const fLo = pieces.find(q => q.name === `Frente Gaveta ${r}`), fHi = pieces.find(q => q.name === `Frente Gaveta ${r + 1}`)
+      if (!fLo || !fHi) continue
+      const yBoundary = ((fLo.y + fLo.height / 2) + (fHi.y - fHi.height / 2)) / 2
+      pieces.push(makePiece(
+        nextId('TRAV-GAV'), `Travesaño Gavetas 1·${r}`, 'tie_strip',
+        internalWidth - 2*HARDWARE.DRAWER_FRONT_GAP, CAVA45_RAIL_H, T, 1,
+        W/2, yBoundary, Math.max(D - T/2 - STRUCTURAL_LIMITS.DRAWER_RAIL_SETBACK, _maxBoxFrontZ + T/2), 'horizontal', { front: true },
+        'Travesaño frontal entre gavetas (reemplaza repisa intermedia) · regulado hacia atrás del frente'
+      ))
+    }
+    cfg.specAdjustments = [...(cfg.specAdjustments || []), {
+      code: 'SHELF_REPLACED_BY_DRAWER_RAIL', severity: 'info', field: 'numShelves',
+      requested: numShelves, applied: nRails, params: { requested: numShelves, rails: nRails },
+      message: `Mueble de gavetas: ${nRails} repisa(s) intermedia(s) reemplazada(s) por travessa(s) frontal(es) de ${CAVA45_RAIL_H} mm entre los frentes de gaveta.`
     }]
   }
   const shelfSpacing = shelvesToBuild > 0 ? Math.floor(shelfZoneH / (shelvesToBuild + 1)) : 0
@@ -2053,6 +2079,9 @@ function generateProject(params) {
     const declaredSpec = JSON.parse(JSON.stringify(
       cfg.moduleType === 'base_regrueso' ? ((params && typeof params === 'object') ? params : {}) : cfg
     ))
+    // ★ T3 2026-12-31 — ¿el usuario PIDIÓ repisas (y no es el default numShelves:1)? Sólo entonces un mueble de gavetas
+    //   las convierte en travessas frontales. Se fija DESPUÉS de congelar declaredSpec: no se persiste como entrada.
+    cfg._shelvesExplicit = Number(params && params.numShelves) > 0
     // ★ ADITIVO F2 2026-10-29 — `moduleType:'panel'` NO es una carcasa: se genera una
     //   única pieza plana. El resto del pipeline (cinta, cutList, nesting, BOM) es el
     //   mismo, así que el panel entra en la lista de corte y en la cotización sin

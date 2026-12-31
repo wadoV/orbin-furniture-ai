@@ -207,6 +207,12 @@ const ADJUSTMENT_TEMPLATES = {
     'Gaveta {drawer}: a caixa foi igualada de {requested} para {applied} mm para que todas as caixas do módulo tenham a mesma altura (outra gaveta bate na travessa de {tieH} mm).',
     'Drawer {drawer}: box height equalized from {requested} to {applied} mm so every box in the module is cut the same (another drawer meets the {tieH} mm tie rail).'
   ],
+  // ★ T3 2026-12-31 — mueble de gavetas sin repisas intermedias: travessas frontales entre los frentes.
+  SHELF_REPLACED_BY_DRAWER_RAIL: [
+    'Mueble de gavetas: {requested} repisa(s) intermedia(s) pedida(s) se reemplazaron por {rails} travessa(s) frontal(es) de 50 mm entre los frentes de gaveta.',
+    'Móvel de gavetas: {requested} prateleira(s) intermediária(s) pedida(s) foi(ram) substituída(s) por {rails} travessa(s) frontal(is) de 50 mm entre as frentes de gaveta.',
+    'Drawer unit: {requested} requested middle shelf(ves) replaced by {rails} 50 mm front rail(s) between the drawer fronts.'
+  ],
   DRAWER_COLUMNS_FROM_DIVIDERS: [
     'Con {dividers} divisor(es) las gavetas se distribuyen en {cols} columnas (una por vano).',
     'Com {dividers} divisor(es) as gavetas são distribuídas em {cols} colunas (uma por vão).',

@@ -130,6 +130,9 @@ const STRUCTURAL_LIMITS = {
   //   profundidad que el vano (fondo → cara trasera de la lateral) y se asienta contra el fondo: esos 20 mm
   //   quedan DELANTE, como holgura con la puerta. Sin puertas la repisa ocupa el vano completo.
   SHELF_DOOR_CLEARANCE: 20,
+  // ★ T3 2026-12-31 (hallazgo de taller, Nordica): las travessas frontales de 50 mm que cierran entre gavetas (en lugar de
+  //   repisas intermedias) van REGULADAS 20 mm hacia atrás del plano de los frentes de gaveta.
+  DRAWER_RAIL_SETBACK: 20,
   // ★ AUDIT-FIX 2026-12-21: mínimo estructural de ancho interno, ÚNICO para motor y validador
   //   (el motor rechazaba en 50 y el validador en 100).
   MIN_INTERNAL_WIDTH: 100,

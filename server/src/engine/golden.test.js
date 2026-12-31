@@ -13,7 +13,7 @@ const { MATERIAL, HARDWARE, BASEBOARD } = require('./constants')
 const { bundleClientEngine } = require('./clientBundle.helper')
 
 const GOLDEN = { moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18, backThickness: 6,
-  numDrawers: 3, numShelves: 1, hasDoors: false, numDoors: 0, hasCountertop: true,
+  numDrawers: 3, numShelves: 0, /* T3: el caso dorado nunca llevó repisa (se descartaba en silencio); con T3 una repisa pedida en gavetas daría una travessa */ hasDoors: false, numDoors: 0, hasCountertop: true,
   baseboard: true, baseboardHeight: 100 }
 const W = 800, H = 720, D = 580, T = 18, BH = 100
 const Vw = W - 2 * T                                    // 764

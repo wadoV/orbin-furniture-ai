@@ -22,7 +22,7 @@ const { getEsbuild, CLIENT_ROOT } = require('./clientBundle.helper')
 const { generateProject } = require('./closetEngine')
 
 const GOLDEN = { moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18, backThickness: 6,
-  numDrawers: 3, numShelves: 1, hasDoors: false, numDoors: 0, hasCountertop: true,
+  numDrawers: 3, numShelves: 0, /* T3: idem golden.test.js */ hasDoors: false, numDoors: 0, hasCountertop: true,
   baseboard: true, baseboardHeight: 100 }
 
 // Textos aprobados por Jess (vuelta anterior) — NO se editan acá: si cambian, es una decisión de producto.
