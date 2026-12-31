@@ -1,0 +1,171 @@
+{
+  "schema": "orbin.golden-case/v1",
+  "galleryName": "QA CÉU Armario Multiuso 600 31/12/2026",
+  "verifiedBy": "Claude (PENDIENTE de revisión de Eduardo)",
+  "exportedAt": "2026-12-31",
+  "input": {
+    "depth": 340,
+    "width": 610,
+    "hasLed": false,
+    "height": 1800,
+    "doorGap": 3,
+    "sawKerf": 4,
+    "baseType": "recessed",
+    "doorType": "hinged",
+    "fijacion": "minifix",
+    "hasDoors": true,
+    "numDoors": 2,
+    "topStyle": "inset",
+    "baseboard": true,
+    "doorStyle": "overlay",
+    "legHeight": 100,
+    "ovenPanel": false,
+    "tamponado": "none",
+    "thickness": 18,
+    "handleType": "standard",
+    "materialId": "mdf_18",
+    "moduleType": "standard",
+    "numDrawers": 0,
+    "numShelves": 4,
+    "panelVista": "ninguno",
+    "nicheHeight": 0,
+    "numDividers": 0,
+    "topTieRails": false,
+    "cavaCncDepth": 35,
+    "cavaCncWidth": 140,
+    "drawerHeight": 180,
+    "drawerLayout": "vertical",
+    "backThickness": 6,
+    "hasCountertop": false,
+    "hasHangingRod": false,
+    "pedestalWidth": 400,
+    "puxadorCava45": false,
+    "baseboardHeight": 100,
+    "ovenNicheHeight": 600,
+    "drawerFrontStyle": "flat",
+    "drawerRailHeight": 50,
+    "puxadorCavaAereo": false,
+    "edgeBandThickness": 0.5,
+    "slidingDoorSheets": 2,
+    "tamponadoInferior": true,
+    "alturaTraviesaCava": 50,
+    "drawerPrivacyPanel": true,
+    "slidingSheetOverlap": 100,
+    "edgeBandingType": "thin",
+    "doorFinish": null,
+    "countertopMaterial": null,
+    "drawerColumns": null,
+    "mountHeight": 0,
+    "cavaOverhang": null,
+    "tieRailHeight": null
+  },
+  "expected": {
+    "status": "VALIDADO",
+    "pieceCount": 13,
+    "cutList": [
+      {
+        "name": "Lateral Izquierdo",
+        "width": 322,
+        "height": 1800,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Derecho",
+        "width": 322,
+        "height": 1800,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Techo",
+        "width": 574,
+        "height": 322,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Base Inferior",
+        "width": 574,
+        "height": 322,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Fondo",
+        "width": 574,
+        "height": 1664,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Frontal",
+        "width": 574,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Trasero",
+        "width": 574,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 1",
+        "width": 572,
+        "height": 296,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 2",
+        "width": 572,
+        "height": 296,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 3",
+        "width": 572,
+        "height": 296,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 4",
+        "width": 572,
+        "height": 296,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 1",
+        "width": 302,
+        "height": 1678,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 2",
+        "width": 302,
+        "height": 1678,
+        "thickness": 18,
+        "quantity": 1
+      }
+    ],
+    "adjustments": []
+  },
+  "verified": {
+    "internalWidth": 574,
+    "carcassBack": {
+      "width": 574,
+      "height": 1664,
+      "thickness": 6
+    },
+    "forbiddenCodes": [
+      "BACK_PANEL_SPLIT"
+    ]
+  }
+}

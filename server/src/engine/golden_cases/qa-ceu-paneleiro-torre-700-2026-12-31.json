@@ -1,0 +1,178 @@
+{
+  "schema": "orbin.golden-case/v1",
+  "galleryName": "QA CÉU Paneleiro Torre 700 31/12/2026",
+  "verifiedBy": "Claude (PENDIENTE de revisión de Eduardo)",
+  "exportedAt": "2026-12-31",
+  "input": {
+    "depth": 550,
+    "width": 700,
+    "hasLed": false,
+    "height": 2220,
+    "doorGap": 3,
+    "sawKerf": 4,
+    "baseType": "recessed",
+    "doorType": "hinged",
+    "fijacion": "minifix",
+    "hasDoors": true,
+    "numDoors": 2,
+    "topStyle": "inset",
+    "baseboard": true,
+    "doorStyle": "overlay",
+    "legHeight": 100,
+    "ovenPanel": false,
+    "tamponado": "none",
+    "thickness": 18,
+    "handleType": "standard",
+    "materialId": "mdf_18",
+    "moduleType": "standard",
+    "numDrawers": 0,
+    "numShelves": 5,
+    "panelVista": "ninguno",
+    "nicheHeight": 0,
+    "numDividers": 0,
+    "topTieRails": false,
+    "cavaCncDepth": 35,
+    "cavaCncWidth": 140,
+    "drawerHeight": 180,
+    "drawerLayout": "vertical",
+    "backThickness": 6,
+    "hasCountertop": false,
+    "hasHangingRod": false,
+    "pedestalWidth": 400,
+    "puxadorCava45": false,
+    "baseboardHeight": 100,
+    "ovenNicheHeight": 600,
+    "drawerFrontStyle": "flat",
+    "drawerRailHeight": 50,
+    "puxadorCavaAereo": false,
+    "edgeBandThickness": 0.5,
+    "slidingDoorSheets": 2,
+    "tamponadoInferior": true,
+    "alturaTraviesaCava": 50,
+    "drawerPrivacyPanel": true,
+    "slidingSheetOverlap": 100,
+    "edgeBandingType": "thin",
+    "doorFinish": null,
+    "countertopMaterial": null,
+    "drawerColumns": null,
+    "mountHeight": 0,
+    "cavaOverhang": null,
+    "tieRailHeight": null
+  },
+  "expected": {
+    "status": "VALIDADO",
+    "pieceCount": 14,
+    "cutList": [
+      {
+        "name": "Lateral Izquierdo",
+        "width": 532,
+        "height": 2220,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Derecho",
+        "width": 532,
+        "height": 2220,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Techo",
+        "width": 664,
+        "height": 532,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Base Inferior",
+        "width": 664,
+        "height": 532,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Fondo",
+        "width": 664,
+        "height": 2084,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Frontal",
+        "width": 664,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Trasero",
+        "width": 664,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 1",
+        "width": 662,
+        "height": 506,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 2",
+        "width": 662,
+        "height": 506,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 3",
+        "width": 662,
+        "height": 506,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 4",
+        "width": 662,
+        "height": 506,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 5",
+        "width": 662,
+        "height": 506,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 1",
+        "width": 347,
+        "height": 2098,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 2",
+        "width": 347,
+        "height": 2098,
+        "thickness": 18,
+        "quantity": 1
+      }
+    ],
+    "adjustments": []
+  },
+  "verified": {
+    "internalWidth": 664,
+    "carcassBack": {
+      "width": 664,
+      "height": 2084,
+      "thickness": 6
+    },
+    "forbiddenCodes": [
+      "BACK_PANEL_SPLIT"
+    ]
+  }
+}
