@@ -1,0 +1,278 @@
+{
+  "schema": "orbin.golden-case/v1",
+  "galleryName": "QA CÉU Guarda-Roupa Casal 1800 Batente 31/12/2026",
+  "verifiedBy": "Claude (PENDIENTE de revisión de Eduardo)",
+  "exportedAt": "2026-12-31",
+  "input": {
+    "depth": 550,
+    "width": 1800,
+    "hasLed": false,
+    "height": 2070,
+    "doorGap": 3,
+    "sawKerf": 4,
+    "baseType": "recessed",
+    "doorType": "hinged",
+    "fijacion": "minifix",
+    "hasDoors": true,
+    "numDoors": 3,
+    "topStyle": "inset",
+    "baseboard": true,
+    "doorStyle": "overlay",
+    "legHeight": 100,
+    "ovenPanel": false,
+    "tamponado": "none",
+    "thickness": 18,
+    "handleType": "standard",
+    "materialId": "mdf_18",
+    "moduleType": "standard",
+    "numDrawers": 3,
+    "numShelves": 0,
+    "panelVista": "ninguno",
+    "nicheHeight": 0,
+    "numDividers": 2,
+    "topTieRails": false,
+    "cavaCncDepth": 35,
+    "cavaCncWidth": 140,
+    "drawerHeight": 180,
+    "drawerLayout": "vertical",
+    "backThickness": 6,
+    "hasCountertop": false,
+    "hasHangingRod": true,
+    "pedestalWidth": 400,
+    "puxadorCava45": false,
+    "baseboardHeight": 100,
+    "ovenNicheHeight": 600,
+    "drawerFrontStyle": "flat",
+    "drawerRailHeight": 50,
+    "puxadorCavaAereo": false,
+    "edgeBandThickness": 0.5,
+    "slidingDoorSheets": 2,
+    "tamponadoInferior": true,
+    "alturaTraviesaCava": 50,
+    "drawerPrivacyPanel": true,
+    "slidingSheetOverlap": 100,
+    "edgeBandingType": "thin",
+    "doorFinish": null,
+    "countertopMaterial": null,
+    "drawerColumns": 3,
+    "mountHeight": 0,
+    "cavaOverhang": null,
+    "tieRailHeight": null
+  },
+  "expected": {
+    "status": "VALIDADO",
+    "pieceCount": 27,
+    "cutList": [
+      {
+        "name": "Lateral Izquierdo",
+        "width": 532,
+        "height": 2070,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Derecho",
+        "width": 532,
+        "height": 2070,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Techo",
+        "width": 1764,
+        "height": 532,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Base Inferior",
+        "width": 1764,
+        "height": 532,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Fondo",
+        "width": 1764,
+        "height": 1934,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Frontal",
+        "width": 1764,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Trasero",
+        "width": 1764,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 1",
+        "width": 572,
+        "height": 173,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 1",
+        "width": 500,
+        "height": 133,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 1",
+        "width": 514,
+        "height": 133,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 1",
+        "width": 550,
+        "height": 500,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 2",
+        "width": 572,
+        "height": 173,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 2",
+        "width": 500,
+        "height": 133,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 2",
+        "width": 514,
+        "height": 133,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 2",
+        "width": 550,
+        "height": 500,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Frente Gaveta 3",
+        "width": 572,
+        "height": 173,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Cajón 3",
+        "width": 500,
+        "height": 133,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Frente/Trasera Cajón 3",
+        "width": 514,
+        "height": 133,
+        "thickness": 18,
+        "quantity": 2
+      },
+      {
+        "name": "Fondo Cajón 3",
+        "width": 550,
+        "height": 500,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Repisa Separadora (encima gavetas)",
+        "width": 1762,
+        "height": 506,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Montante Gavetas 1",
+        "width": 526,
+        "height": 191,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Montante Gavetas 2",
+        "width": 526,
+        "height": 191,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Central 1",
+        "width": 526,
+        "height": 1725,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Central 2",
+        "width": 526,
+        "height": 1725,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 1",
+        "width": 597,
+        "height": 1721,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 2",
+        "width": 597,
+        "height": 1721,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 3",
+        "width": 597,
+        "height": 1721,
+        "thickness": 18,
+        "quantity": 1
+      }
+    ],
+    "adjustments": []
+  },
+  "verified": {
+    "internalWidth": 1764,
+    "carcassBack": {
+      "width": 1764,
+      "height": 1934,
+      "thickness": 6
+    },
+    "boxHeights": [
+      133,
+      133,
+      133
+    ],
+    "frontSize": [
+      572,
+      173
+    ],
+    "forbiddenCodes": [
+      "BACK_PANEL_SPLIT"
+    ]
+  }
+}
