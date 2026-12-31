@@ -126,6 +126,10 @@ const HARDWARE = {
 
 const STRUCTURAL_LIMITS = {
   MAX_SHELF_SPAN: 900,
+  // ★ T2 2026-12-31 (hallazgo de taller): en todo módulo con puertas, la prateleira mide 20 mm MENOS de
+  //   profundidad que el vano (fondo → cara trasera de la lateral) y se asienta contra el fondo: esos 20 mm
+  //   quedan DELANTE, como holgura con la puerta. Sin puertas la repisa ocupa el vano completo.
+  SHELF_DOOR_CLEARANCE: 20,
   // ★ AUDIT-FIX 2026-12-21: mínimo estructural de ancho interno, ÚNICO para motor y validador
   //   (el motor rechazaba en 50 y el validador en 100).
   MIN_INTERNAL_WIDTH: 100,

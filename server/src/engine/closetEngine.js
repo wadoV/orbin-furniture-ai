@@ -1357,7 +1357,12 @@ function generateFurniture(params) {
     }
     
     if (sepY < H - 100 && sepY > BH3 + 2*T) {
-      const technicalDepth = (hasDoors ? (internalDepth - 20) : internalDepth) - 2*MOLD
+      // ★ T2 2026-12-31 — regla ÚNICA de taller: con puertas, la prateleira es SHELF_DOOR_CLEARANCE (20 mm) más
+      //   corta que el vano; se asienta contra el fondo y los 20 mm quedan delante = holgura con la puerta
+      //   (antes quedaba centrada: 10 mm detrás sin tocar el fondo y sólo 10 mm de holgura con la puerta).
+      //   Con moldura frontal (MOLD) se conserva el centrado histórico: la moldura ocupa el frente.
+      const technicalDepth = (hasDoors ? (internalDepth - STRUCTURAL_LIMITS.SHELF_DOOR_CLEARANCE) : internalDepth) - 2*MOLD
+      const shelfZ = (hasDoors && MOLD === 0) ? (BT + technicalDepth/2) : (internalDepth/2 + BT)
       const separatorType = (!baseMixed && (drawerAlignment === 'bottom' || cfg.moduleType === 'standard'))
         ? 'SEP'  
         : (cfg.drawerPrivacyPanel ? 'PRIV_SEP' : 'SEP')
@@ -1366,7 +1371,7 @@ function generateFurniture(params) {
         nextId(separatorType), 
         'Repisa Separadora (encima gavetas)', 'shelf',
         internalWidth - 2 - PV, technicalDepth, T, 1,
-        W/2, sepY, internalDepth/2 + BT, 'horizontal', { front: true },
+        W/2, sepY, shelfZ, 'horizontal', { front: true },
         `Separador estructural gavetas/estantes${separatorType === 'SEP' ? ' • Clóset: aislación obligatoria' : ''}`
       ))
       sepBottom = sepY - T/2
@@ -1432,7 +1437,12 @@ function generateFurniture(params) {
     const yPos = shelfYStart + (i + 1) * shelfSpacing
     if (yPos > shelfYStart && yPos < shelfZoneTop) {
       shelfLevelsBuilt++
-      const technicalDepth = (hasDoors ? (internalDepth - 20) : internalDepth) - 2*MOLD
+      // ★ T2 2026-12-31 — regla ÚNICA de taller: con puertas, la prateleira es SHELF_DOOR_CLEARANCE (20 mm) más
+      //   corta que el vano; se asienta contra el fondo y los 20 mm quedan delante = holgura con la puerta
+      //   (antes quedaba centrada: 10 mm detrás sin tocar el fondo y sólo 10 mm de holgura con la puerta).
+      //   Con moldura frontal (MOLD) se conserva el centrado histórico: la moldura ocupa el frente.
+      const technicalDepth = (hasDoors ? (internalDepth - STRUCTURAL_LIMITS.SHELF_DOOR_CLEARANCE) : internalDepth) - 2*MOLD
+      const shelfZ = (hasDoors && MOLD === 0) ? (BT + technicalDepth/2) : (internalDepth/2 + BT)
       for (let c = 0; c < shelfCompartments.length; c++) {
         const comp = shelfCompartments[c]
         pieces.push(makePiece(
@@ -1440,7 +1450,7 @@ function generateFurniture(params) {
           shelfCompartments.length > 1 ? `Estante ${i + 1} (vano ${c + 1})` : `Estante ${i + 1}`,
           'repisa',
           comp.span - 2, technicalDepth, T, 1,
-          comp.center, yPos, internalDepth/2 + BT, 'horizontal', { front: true }
+          comp.center, yPos, shelfZ, 'horizontal', { front: true }
         ))
       }
     }
