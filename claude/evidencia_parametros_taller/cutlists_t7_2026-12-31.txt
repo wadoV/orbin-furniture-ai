@@ -19,15 +19,42 @@
 1x Estante 1 1162x506x18
 1x Puerta 1 597x728x18
 1x Puerta 2 597x728x18
-## QA CÉU Duo 1200 aereo prateleira do meio 31/12/2026 | VALIDADO 10 pz | 
+## QA CÉU Closet 900x2200 puerta overlay 580 31/12/2026 | VALIDADO 24 pz | 
+1x Lateral Izquierdo 562x2182x18
+1x Lateral Derecho 562x2182x18
+1x Techo 900x562x18
+1x Base Inferior 864x562x18
+1x Fondo 864x2064x6
+1x Zócalo Frontal 864x100x18
+1x Zócalo Trasero 864x100x18
+1x Frente Gaveta 1 860x173x18
+2x Lateral Cajón 1 500x133x18
+2x Frente/Trasera Cajón 1 802x133x18
+1x Fondo Cajón 1 838x500x6
+1x Frente Gaveta 2 860x173x18
+2x Lateral Cajón 2 500x133x18
+2x Frente/Trasera Cajón 2 802x133x18
+1x Fondo Cajón 2 838x500x6
+1x Frente Gaveta 3 860x173x18
+2x Lateral Cajón 3 500x133x18
+2x Frente/Trasera Cajón 3 802x133x18
+1x Fondo Cajón 3 838x500x6
+1x Repisa Separadora (encima gavetas) 862x536x18
+1x Estante 1 862x536x18
+1x Estante 2 862x536x18
+1x Puerta 1 447x1491x18
+1x Puerta 2 447x1491x18
+## QA CÉU Duo 1200 aereo divisor central 31/12/2026 | VALIDADO 12 pz | 
 1x Lateral Izquierdo 302x700x18
 1x Lateral Derecho 302x700x18
 1x Techo 1164x302x18
 1x Base Inferior 1164x302x18
 1x Fondo 1164x664x15
-1x Estante 1 1162x267x18
-1x Estante 2 1162x267x18
-1x Estante 3 1162x267x18
+1x Estante 1 (vano 1) 571x267x18
+1x Estante 1 (vano 2) 571x267x18
+1x Estante 2 (vano 1) 571x267x18
+1x Estante 2 (vano 2) 571x267x18
+1x Lateral Central 1 287x664x18
 1x Puerta 1 597x696x18
 1x Puerta 2 597x696x18
 ## QA CÉU Nordica Escandinava 3 gavetas cava45 travessas 31/12/2026 | VALIDADO 22 pz | DRAWER_HEIGHT_ADJUSTED

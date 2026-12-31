@@ -1,6 +1,6 @@
 {
   "schema": "orbin.golden-case/v1",
-  "galleryName": "QA CÉU Duo 1200 aereo prateleira do meio 31/12/2026",
+  "galleryName": "QA CÉU Duo 1200 aereo divisor central 31/12/2026",
   "verifiedBy": "Claude (PENDIENTE de revisión de Eduardo)",
   "exportedAt": "2026-12-31",
   "input": {
@@ -25,11 +25,11 @@
     "materialId": "mdf_18",
     "moduleType": "aereo",
     "numDrawers": 0,
-    "numShelves": 3,
+    "numShelves": 2,
     "panelVista": "ninguno",
     "mountHeight": 1500,
     "nicheHeight": 0,
-    "numDividers": 0,
+    "numDividers": 1,
     "topTieRails": false,
     "cavaCncDepth": 35,
     "cavaCncWidth": 140,
@@ -57,7 +57,7 @@
   },
   "expected": {
     "status": "VALIDADO",
-    "pieceCount": 10,
+    "pieceCount": 12,
     "cutList": [
       {
         "name": "Lateral Izquierdo",
@@ -95,23 +95,37 @@
         "quantity": 1
       },
       {
-        "name": "Estante 1",
-        "width": 1162,
+        "name": "Estante 1 (vano 1)",
+        "width": 571,
         "height": 267,
         "thickness": 18,
         "quantity": 1
       },
       {
-        "name": "Estante 2",
-        "width": 1162,
+        "name": "Estante 1 (vano 2)",
+        "width": 571,
         "height": 267,
         "thickness": 18,
         "quantity": 1
       },
       {
-        "name": "Estante 3",
-        "width": 1162,
+        "name": "Estante 2 (vano 1)",
+        "width": 571,
         "height": 267,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 2 (vano 2)",
+        "width": 571,
+        "height": 267,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Central 1",
+        "width": 287,
+        "height": 664,
         "thickness": 18,
         "quantity": 1
       },
