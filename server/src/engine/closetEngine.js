@@ -2071,10 +2071,24 @@ function generateHardwareBOM(cfg, pieces = []) {
 
   // Wardrobe: cabideiro (barra de colgar) + soportes
   if (cfg.hasHangingRod) {
-    const rodLen = (cfg.width || 600) - 2 * (cfg.thickness || 18)
-    const supports = rodLen > 900 ? 3 : 2
-    bom.push({ type: 'Cabideiro Oval', description: 'Tubo oval 30x15mm x ' + rodLen + 'mm', quantity: 1, unit: 'un' })
-    bom.push({ type: 'Suporte Cabideiro', description: 'Suporte lateral p/ tubo oval', quantity: supports, unit: 'un' })
+    // ★ 2026-12-31 (T3 tipologías retail) — UN TUBO POR VANO. Un tubo de ancho completo cruzaría los divisores
+    //   (físicamente imposible). Vanos = huecos entre las caras interiores de los laterales y las caras de los
+    //   divisores de altura completa ('Lateral Central'; los montantes cortos entre gavetas no llegan a la zona
+    //   de colgar). Largo de cada tubo = luz libre entre apoyos. Sin divisores → un solo vano = comportamiento histórico.
+    const Tr = cfg.thickness || 18, Wr = cfg.width || 600
+    const divXs = (pieces || []).filter(pc => pc.type === 'divider' && /^Lateral Central/.test(pc.name || ''))
+      .map(pc => pc.x).filter(x => typeof x === 'number').sort((a, b) => a - b)
+    const edges = [Tr, ...divXs.flatMap(x => [x - Tr / 2, x + Tr / 2]), Wr - Tr]
+    const spans = []
+    for (let i = 0; i < edges.length; i += 2) spans.push(Math.round(edges[i + 1] - edges[i]))
+    const byLen = new Map()
+    for (const len of spans) byLen.set(len, (byLen.get(len) || 0) + 1)
+    let supportsTotal = 0
+    for (const [len, count] of byLen) {
+      supportsTotal += (len > 900 ? 3 : 2) * count
+      bom.push({ type: 'Cabideiro Oval', description: 'Tubo oval 30x15mm x ' + len + 'mm' + (spans.length > 1 ? ' (un tubo por vano)' : ''), quantity: count, unit: 'un', lengthMm: len })
+    }
+    bom.push({ type: 'Suporte Cabideiro', description: 'Suporte lateral p/ tubo oval', quantity: supportsTotal, unit: 'un' })
   }
 
   // Puerta con espejo (preset espejo de baño)

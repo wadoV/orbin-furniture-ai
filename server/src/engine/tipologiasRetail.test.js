@@ -227,6 +227,37 @@ describe('tipologías retail — modelo por modelo', () => {
     // y 3 y 6 puertas (bordes sobre divisores) NO avisan
     for (const n of [3, 6]) assert.equal((generateProject({ ...FX.casal1800.input, numDoors: n }).specAdjustments || []).some(a => a.code === 'DOOR_HINGE_UNSUPPORTED'), false, `n=${n}`)
   })
+  // ── T3 · un tubo de cabideiro POR VANO (el tubo de ancho completo cruzaría los divisores)
+  const rodsOf = (r) => r.hardware.filter(h => h.type === 'Cabideiro Oval')
+  for (const [k, nVanos] of [['casal1800', 3], ['casal2200', 4]]) {
+    it(`T3 · ${k}: ${nVanos} tubos de cabideiro (uno por vano), cada uno con su luz libre entre apoyos; ninguno cruza un divisor`, () => {
+      const r = gen(k), T = FX[k].input.thickness, W = FX[k].input.width
+      const rods = rodsOf(r)
+      assert.equal(rods.reduce((a, h) => a + h.quantity, 0), nVanos)
+      const divs = r.pieces.filter(p => /^Lateral Central/.test(p.name)).map(p => p.x).sort((a, b) => a - b)
+      const edges = [T, ...divs.flatMap(x => [x - T / 2, x + T / 2]), W - T]
+      const spans = []; for (let i = 0; i < edges.length; i += 2) spans.push(Math.round(edges[i + 1] - edges[i]))
+      const got = rods.flatMap(h => Array(h.quantity).fill(h.lengthMm)).sort((a, b) => a - b)
+      assert.deepEqual(got, spans.sort((a, b) => a - b), 'largo de cada tubo = luz libre de su vano')
+      for (const h of rods) { assert.ok(h.lengthMm < W - 2 * T, 'un tubo de ancho completo cruzaría los divisores'); assert.ok(h.lengthMm <= 900 && h.lengthMm > 400) }
+      const sup = r.hardware.find(h => h.type === 'Suporte Cabideiro')
+      assert.equal(sup.quantity, 2 * nVanos, 'vano ≤ 900 → 2 soportes por tubo')
+    })
+  }
+  it('T3 · sin divisores el cabideiro NO cambia: un solo tubo de ancho − 2T (regresión del comportamiento histórico)', () => {
+    const r = generateProject({ ...FX.paneleiro.input, hasHangingRod: true })
+    const rods = rodsOf(r)
+    assert.equal(rods.length, 1); assert.equal(rods[0].quantity, 1)
+    assert.equal(rods[0].description, 'Tubo oval 30x15mm x ' + (700 - 36) + 'mm')
+    assert.equal(rods[0].lengthMm, 664)
+  })
+  it('LÍMITE DEL MOTOR (candado, T3): las repisas se reparten en TODOS los vanos y la barra ocupa todos → los Casal siguen con 0 repisas', () => {
+    const r = generateProject({ ...FX.casal1800.input, numShelves: 1 })
+    const est = r.pieces.filter(p => /^Estante/.test(p.name))
+    assert.equal(est.length, 3, 'el motor emite el estante en cada vano (no hay "repisa solo en el vano sin barra")')
+    assert.equal(FX.casal1800.input.numShelves, 0); assert.equal(FX.casal2200.input.numShelves, 0)
+    // si el motor aprende a poner repisas por vano, este test falla a propósito: re-evaluar los Casal.
+  })
   it('5 · Armario Multiuso 600: 610×1800×340, 2 puertas, 4 repisas de 572×296', () => {
     const r = gen('multiuso')
     assert.equal(r.pieces.filter(p => /^Estante/.test(p.name)).length, 4)
