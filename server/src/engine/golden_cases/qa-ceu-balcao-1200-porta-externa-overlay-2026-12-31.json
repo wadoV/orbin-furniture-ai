@@ -1,0 +1,138 @@
+{
+  "schema": "orbin.golden-case/v1",
+  "galleryName": "QA CÉU Balcao 1200 porta externa overlay 31/12/2026",
+  "verifiedBy": "Claude (PENDIENTE de revisión de Eduardo)",
+  "exportedAt": "2026-12-31",
+  "input": {
+    "depth": 550,
+    "width": 1200,
+    "hasLed": false,
+    "height": 850,
+    "doorGap": 3,
+    "sawKerf": 4,
+    "baseType": "recessed",
+    "doorType": "hinged",
+    "fijacion": "minifix",
+    "hasDoors": true,
+    "numDoors": 2,
+    "baseboard": true,
+    "legHeight": 100,
+    "ovenPanel": false,
+    "tamponado": "none",
+    "thickness": 18,
+    "handleType": "standard",
+    "materialId": "mdf_18",
+    "moduleType": "base",
+    "numDrawers": 0,
+    "numShelves": 1,
+    "panelVista": "ninguno",
+    "nicheHeight": 0,
+    "numDividers": 0,
+    "topTieRails": false,
+    "cavaCncDepth": 35,
+    "cavaCncWidth": 140,
+    "drawerHeight": 180,
+    "drawerLayout": "vertical",
+    "backThickness": 6,
+    "hasCountertop": true,
+    "hasHangingRod": false,
+    "pedestalWidth": 400,
+    "puxadorCava45": false,
+    "baseboardHeight": 100,
+    "ovenNicheHeight": 600,
+    "drawerFrontStyle": "flat",
+    "drawerRailHeight": 50,
+    "puxadorCavaAereo": false,
+    "edgeBandThickness": 0.5,
+    "slidingDoorSheets": 2,
+    "tamponadoInferior": true,
+    "alturaTraviesaCava": 50,
+    "drawerPrivacyPanel": true,
+    "slidingSheetOverlap": 100
+  },
+  "expected": {
+    "status": "VALIDADO",
+    "pieceCount": 11,
+    "cutList": [
+      {
+        "name": "Lateral Izquierdo",
+        "width": 532,
+        "height": 850,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Derecho",
+        "width": 532,
+        "height": 850,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Travesaño Frontal",
+        "width": 1164,
+        "height": 70,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Travesaño Trasero",
+        "width": 1164,
+        "height": 70,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Base Inferior",
+        "width": 1164,
+        "height": 532,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Fondo",
+        "width": 1164,
+        "height": 662,
+        "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Frontal",
+        "width": 1164,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Zócalo Trasero",
+        "width": 1164,
+        "height": 100,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 1",
+        "width": 1162,
+        "height": 506,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 1",
+        "width": 597,
+        "height": 728,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 2",
+        "width": 597,
+        "height": 728,
+        "thickness": 18,
+        "quantity": 1
+      }
+    ],
+    "adjustments": []
+  },
+  "verified": {}
+}

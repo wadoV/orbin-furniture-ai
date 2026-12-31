@@ -1,0 +1,136 @@
+{
+  "schema": "orbin.golden-case/v1",
+  "galleryName": "QA CÉU Duo 1200 aereo prateleira do meio 31/12/2026",
+  "verifiedBy": "Claude (PENDIENTE de revisión de Eduardo)",
+  "exportedAt": "2026-12-31",
+  "input": {
+    "type": "kitchen_high",
+    "depth": 320,
+    "width": 1200,
+    "hasLed": false,
+    "height": 700,
+    "doorGap": 3,
+    "sawKerf": 4,
+    "baseType": "none",
+    "doorType": "hinged",
+    "fijacion": "minifix",
+    "hasDoors": true,
+    "numDoors": 2,
+    "baseboard": false,
+    "legHeight": 100,
+    "ovenPanel": false,
+    "tamponado": "none",
+    "thickness": 18,
+    "handleType": "standard",
+    "materialId": "mdf_18",
+    "moduleType": "aereo",
+    "numDrawers": 0,
+    "numShelves": 3,
+    "panelVista": "ninguno",
+    "mountHeight": 1500,
+    "nicheHeight": 0,
+    "numDividers": 0,
+    "topTieRails": false,
+    "cavaCncDepth": 35,
+    "cavaCncWidth": 140,
+    "drawerHeight": 180,
+    "drawerLayout": "vertical",
+    "materialBody": "oak_light",
+    "backThickness": 15,
+    "hasCountertop": false,
+    "hasHangingRod": false,
+    "materialFront": "oak_light",
+    "pedestalWidth": 400,
+    "puxadorCava45": false,
+    "baseboardHeight": 100,
+    "ovenNicheHeight": 600,
+    "drawerFrontStyle": "flat",
+    "drawerRailHeight": 50,
+    "puxadorCavaAereo": false,
+    "edgeBandThickness": 0.5,
+    "slidingDoorSheets": 2,
+    "tamponadoInferior": true,
+    "alturaTraviesaCava": 50,
+    "countertopMaterial": "none",
+    "drawerPrivacyPanel": true,
+    "slidingSheetOverlap": 100
+  },
+  "expected": {
+    "status": "VALIDADO",
+    "pieceCount": 10,
+    "cutList": [
+      {
+        "name": "Lateral Izquierdo",
+        "width": 302,
+        "height": 700,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Lateral Derecho",
+        "width": 302,
+        "height": 700,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Techo",
+        "width": 1164,
+        "height": 302,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Base Inferior",
+        "width": 1164,
+        "height": 302,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Fondo",
+        "width": 1164,
+        "height": 664,
+        "thickness": 15,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 1",
+        "width": 1162,
+        "height": 267,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 2",
+        "width": 1162,
+        "height": 267,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Estante 3",
+        "width": 1162,
+        "height": 267,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 1",
+        "width": 597,
+        "height": 696,
+        "thickness": 18,
+        "quantity": 1
+      },
+      {
+        "name": "Puerta 2",
+        "width": 597,
+        "height": 696,
+        "thickness": 18,
+        "quantity": 1
+      }
+    ],
+    "adjustments": []
+  },
+  "verified": {}
+}
