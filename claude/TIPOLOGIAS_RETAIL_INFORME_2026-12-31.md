@@ -24,14 +24,14 @@ Cada modelo: **parámetros completos y explícitos** (las 54 llaves que guarda l
 
 **L1 · Puerta basculante: el motor SÍ la soporta, con otro nombre.** Es `doorType:"lift"` («puerta elevable», pistón a gas, hoja fija al borde superior que sube; reglas en `liftDoorRules.js`; la Galería ya trae dos aéreos con ese tipo). No hizo falta ninguna limitación de geometría ni inventé nada: 1 hoja de 797×346×18, masa estimada 4,2 kg < 8 kg del juego de pistones, altura de instalación explícita `mountHeight:1900` (mínimo del motor 1400; la hoja abierta no choca con nada; el borde inferior queda por encima de una geladeira de ≈ 1800). La fijación a pared (Riel Cabfix + tacos) y los 2 pistones salen en el BOM.
 
-**L2 · Tope silencioso de 4 puertas de batente por módulo — afecta a los dos guarda-roupas.** El retail vende el casal con 6 puertas, pero `closetEngine.js:1662` hace `Math.min(4, numDoors)` y `validator.js:166` espeja el mismo tope: pedir 6 da 4 **sin ningún `specAdjustment`** (el motor «nunca altera el pedido en silencio»: acá lo hace). No relajé ni toqué nada. Decisión: lo guardado = lo que el motor construye, y los bordes de las hojas caen sobre un divisor (si no, la bisagra no tiene dónde fijarse):
+**[SUPERADO — ver Adenda T1]** **L2 · Tope silencioso de 4 puertas de batente por módulo — afecta a los dos guarda-roupas.** El retail vende el casal con 6 puertas, pero `closetEngine.js:1662` hace `Math.min(4, numDoors)` y `validator.js:166` espeja el mismo tope: pedir 6 da 4 **sin ningún `specAdjustment`** (el motor «nunca altera el pedido en silencio»: acá lo hace). No relajé ni toqué nada. Decisión: lo guardado = lo que el motor construye, y los bordes de las hojas caen sobre un divisor (si no, la bisagra no tiene dónde fijarse):
 - **Casal 1800 Batente:** 2 divisores → 3 vanos de 576 mm, **3 puertas de 597** (una por vano). Con 4 hojas los bordes caerían en 450/900/1350 mm, donde no hay panel: inmontable. Con 6 (lo que vende el retail) serían 2 por vano de 297.
 - **Casal 2200:** 3 divisores → 4 vanos de 527 mm, **4 puertas de 547**; los bordes (550/1100/1650) coinciden con los divisores (559/1100/1641, espesor 18).
 - Hay un test «LÍMITE DEL MOTOR» que fija que pedir 6 da 4 sin aviso: si alguien levanta el tope, falla a propósito y obliga a revisar estos dos modelos. **Decisión abierta 1.**
 
 **L3 · Casal 2200: el fondo no cabe en la placa.** Fondo 2164×2264×6 (> 1840 en las dos orientaciones): el motor avisa `BACK_PANEL_SPLIT` (warning) — «cortar en 2 partes y unir con regla de MDF». El despiece conserva UNA línea de fondo; el corte en dos y la regla de unión no están en la lista de corte ni en el costo (el costo por m² es el mismo). Declarado; es lo único del modelo que supera la placa 2750×1840.
 
-**L4 · Guarda-roupas: sin repisas (`numShelves:0`), cabideiro sólo en BOM.** El motor reparte las repisas pedidas en TODOS los vanos (2 por vano a ~1000/1500 mm de altura) y el cabideiro es sólo una línea de BOM, sin geometría: repisas y barra en el mismo vano de 1550 mm de luz vertical se estorban. Con 0 repisas, no hay luz horizontal que vigilar (los vanos miden 576 / 527 mm, muy por debajo de `MAX_SHELF_SPAN` 900) y el «Repisa Separadora» sobre las gavetas (1762 / 2162 mm) está apoyado en 2 / 3 montantes cada ~590 / ~540 mm. **Ojo, BOM subcontado:** el motor emite UN cabideiro de largo `W − 2T` (1764 / 2164 mm) con 3 soportes; un tubo no puede cruzar los divisores: el taller necesita **un tubo por vano** (3 / 4). El motor no lo sabe. Las hojas de 1721 / 2051 mm llevan 4 bisagras cada una (regla vigente del motor: > 1600 → 4); un taller podría preferir 5 en la de 2051.
+**[PARCIALMENTE SUPERADO — ver Adenda T3]** **L4 · Guarda-roupas: sin repisas (`numShelves:0`), cabideiro sólo en BOM.** El motor reparte las repisas pedidas en TODOS los vanos (2 por vano a ~1000/1500 mm de altura) y el cabideiro es sólo una línea de BOM, sin geometría: repisas y barra en el mismo vano de 1550 mm de luz vertical se estorban. Con 0 repisas, no hay luz horizontal que vigilar (los vanos miden 576 / 527 mm, muy por debajo de `MAX_SHELF_SPAN` 900) y el «Repisa Separadora» sobre las gavetas (1762 / 2162 mm) está apoyado en 2 / 3 montantes cada ~590 / ~540 mm. **Ojo, BOM subcontado:** el motor emite UN cabideiro de largo `W − 2T` (1764 / 2164 mm) con 3 soportes; un tubo no puede cruzar los divisores: el taller necesita **un tubo por vano** (3 / 4). El motor no lo sabe. Las hojas de 1721 / 2051 mm llevan 4 bisagras cada una (regla vigente del motor: > 1600 → 4); un taller podría preferir 5 en la de 2051.
 
 **L5 · Rack TV: `standard`, no `base`, y sin `numDividers`.**
 - `base` nace sin techo (asume tampo externo: sólo travesaño trasero): un rack con la tapa abierta no es un rack. `standard` genera el **Techo macizo (1764×400, `topStyle:"inset"` entre laterales de 520)** y el zócalo recesado de 100 (en vez de pies; declarado).
@@ -42,7 +42,7 @@ Cada modelo: **parámetros completos y explícitos** (las 54 llaves que guarda l
 
 **L7 · Escrivaninha:** el tipo `desk` agrega siempre 4 «Pe Nivelador» al BOM aunque `baseType` sea `none` (comportamiento histórico del tipo). Aviso informativo `DRAWER_PRIVACY_PANEL` (travesaño superior de 50 mm sobre las gavetas, `drawerPrivacyPanel:true` explícito). Gaveteiro derecho de 400 mm, 3 frentes de 360×201, caja 161.
 
-**L8 · La cotización no tarifa todo el BOM.** `PricingEngine` sólo precia bisagras, correderas, manijas y pinos (`HARDWARE_MATRIX`). Quedan sin precio: **basculante** (2 pistones a gas, herraje elevable, riel Cabfix, 4 tacos; además la hoja elevable no cuenta manija) → herrajes **$ 0,00**; **Casal ×2** (cabideiro + soportes); **escrivaninha** (4 niveladores); y en todos los módulos Minifix / Confirmat (preexistente). `complete:true` significa que el MATERIAL está completo; los herrajes sin tarifa son un piso. Hay un test que fija exactamente esa lista: si el catálogo crece, falla y obliga a actualizar precios e informe. **Decisión abierta 2.**
+**[PARCIALMENTE SUPERADO — ver Adenda T2]** **L8 · La cotización no tarifa todo el BOM.** `PricingEngine` sólo precia bisagras, correderas, manijas y pinos (`HARDWARE_MATRIX`). Quedan sin precio: **basculante** (2 pistones a gas, herraje elevable, riel Cabfix, 4 tacos; además la hoja elevable no cuenta manija) → herrajes **$ 0,00**; **Casal ×2** (cabideiro + soportes); **escrivaninha** (4 niveladores); y en todos los módulos Minifix / Confirmat (preexistente). `complete:true` significa que el MATERIAL está completo; los herrajes sin tarifa son un piso. Hay un test que fija exactamente esa lista: si el catálogo crece, falla y obliga a actualizar precios e informe. **Decisión abierta 2.**
 
 **L9 · Profundidades (delegación de Eduardo, Céu como marceneiro):** mercado en ancho y alto; taller en guarda-roupa y paneleiro (550, el retail se queda en 450–500); retail donde lo angosto es correcto (multiuso 340, basculante 340, gabinete suspenso 430, rack 400). En todos, laterales + puerta (overlay) = profundidad declarada.
 
@@ -118,7 +118,7 @@ Cada modelo: **parámetros completos y explícitos** (las 54 llaves que guarda l
 - **Cotización:** materiales 55,88 · canto 13,00 · herrajes tarifados 33,90 · mano de obra 36,80 · overhead 16,75 · margen 84,18 → **$ 240,51** (completa: sí)
 - **Validación:** VALIDADO · avisos del motor (`specAdjustments`): DRAWER_PRIVACY_PANEL|info · avisos del validador: —
 
-## Gates (corridos, no asumidos)
+## Gates (corridos, no asumidos) — estado ANTES de la adenda
 
 - Servidor: engine **1104/1104** · ai+health **67/67** · routes **153/153** → **1324 tests, 0 fallos, 0 conocidos** (antes 1217: +40 de los 8 casos dorados nuevos, +67 de `tipologiasRetail.test.js`).
 - Cliente: **339/339** (engine 130 + components/lib 209; antes 314: +25 de `tipologiasRetailCotizacion.test.mjs`).
@@ -126,7 +126,7 @@ Cada modelo: **parámetros completos y explícitos** (las 54 llaves que guarda l
 - Candados cubiertos: parámetros explícitos (8), completar-spec idempotente (8), guardar/reabrir (8), configuración devuelta = declarada (8), medidas reales (8), sin violaciones no declaradas (8), repisas ≤ `MAX_SHELF_SPAN` y placa (8), diseños distintos a los existentes, sin marcas ajenas, nada aprobado, y los límites L1/L2/L5/L8 modelo por modelo.
 - Tests nuevos «que fallan contra el código anterior»: no aplica — no se tocó el motor ni el validador ni el catálogo; son fixtures y candados de comportamiento vigente. El único test que está pensado para fallar si el motor cambia es el de L2 (tope de 4 puertas) y el de L8 (catálogo).
 
-## Decisiones abiertas para Eduardo
+## Decisiones abiertas para Eduardo — lista original (las 1, 2 y 3 están resueltas en la adenda)
 
 1. **Tope de 4 puertas de batente (L2):** ¿lo levantamos a 6? Son 1 línea en `closetEngine.js:1662`, 1 en `validator.js:166`, un aviso `DOORS_CAPPED` con ES/PT/EN para pedidos > 6, y revisar saved designs con `numDoors` 5–6 (hoy salen con 4). Con eso el Casal 1800 pasa a 6 puertas (2 por vano, el casal del retail). Hasta decidir, Casal 1800 = 3 puertas y Casal 2200 = 4, ambos declarados.
 2. **Herrajes sin tarifa (L8):** pistón a gas, herraje elevable, riel Cabfix/tacos, cabideiro y soportes, niveladores. ¿Se cargan al catálogo (precios de tu proveedor) antes de mostrar estos precios a un cliente?
@@ -139,4 +139,83 @@ Cada modelo: **parámetros completos y explícitos** (las 54 llaves que guarda l
 
 - Commits: G1 `b0b8b6a` (basculante, paneleiro, multiuso) · G2 `061700a` (casal 1800 y 2200) · G3 `5c0f7ec` (gabinete, rack, escrivaninha) · G4 (tests de candado + test de cotización + este informe). Rutas explícitas, nunca `git add -A`.
 - Nota del entorno: en la carpeta montada git no puede borrar sus propios `.lock`; tras cada commit los renombré a `.git/stale-*-lock-g*` y `.git/objects/stale-maintenance-lock-g*` (no hay ningún lock vivo). Podés borrar esos archivos `stale-*` cuando quieras.
+- **Push: NO.** Lo hace Eduardo.
+
+---
+
+# Adenda 2026-12-31 · correcciones T0–T3 (rama `tipologias-retail`, 4 commits nuevos)
+
+Eduardo aprobó las tres correcciones que destapó la ronda, decididas con Céu, más un test que dependía de un archivo local. **Nada queda aprobado: Eduardo aprueba modelo por modelo. Push: NO.**
+
+## T0 · El test ya no depende de la PC de Eduardo — `c84c67b`
+`tipologiasRetail.test.js` leía `server/data/approved_projects/_r4a_backups_2026-12-29/viable_designs_supabase.json` (git-ignored): en clon limpio explotaba con `ENOENT`.
+- Nuevo archivo **comprometido** `server/src/engine/golden_cases_galeria_firmas.json`: sólo las 23 firmas `tipo|ancho|alto|fondo` de la Galería (41 filas del respaldo), sin datos de cliente. Está fuera de `golden_cases/` para que `goldenCases.test.js` no lo tome por fixture.
+- La comparación «diseños distintos a los existentes» corre SIEMPRE con esa lista. El respaldo vivo, si está en la máquina, se suma como verificación extra; si falta, avisa («AVISO: respaldo local de la Galería ausente…») y sigue. Un test que no puede correr **falla**, no se salta: si la lista comprometida está incompleta, falla.
+- **Verificado en clon limpio** (`git clone` de la rama + `node_modules` enlazados, sin `server/data`): aviso emitido y 1109/1109.
+
+## T1 · Tope de puertas de batente 4 → 6 con apoyo de bisagra — `f6786f1`
+- **Una sola fuente:** `HARDWARE.MAX_HINGED_DOORS = 6` en `constants.js`; lo usan `closetEngine.js` (donde estaba `Math.min(4, …)`) y `validator.js` (donde estaba el espejo). Quedan en 4, a propósito, `base_regrueso` (plantilla fija de 4 hojas con cava) y el clamp de `paramContract.js`/`PricingEngine.js` para esa misma plantilla: no son el tope de batente general.
+- **Nada de recorte silencioso.** Pedir más de 6 recorta a 6 y emite `DOOR_COUNT_CAPPED` (warning; `requested`, `applied`, `max`).
+- **Regla de taller:** la hoja *i* ocupa `[i·W/n, (i+1)·W/n]`; apoya si **uno** de sus bordes cae sobre un lateral exterior o sobre un divisor que cubre ≥ 50 % de la altura de la hoja (tolerancia = espesor T). Un par de puertas que se encuentran en medio de un vano apoya cada hoja por su borde exterior. Si ninguna de las dos aristas apoya, `DOOR_HINGE_UNSUPPORTED` (warning; `doors`, `leaves`).
+- **i18n:** los dos códigos tienen plantilla ES/PT/EN en `adjustmentMessages.js` (la ES replica el `message` del motor, que se conserva como fallback) y pasan `i18nContract.test.js`. Hay además un test del cliente que verifica los 3 idiomas, sin fallback y sin placeholders sin llenar.
+- **Fixtures actualizados a 6 puertas:**
+
+| | Antes (tope 4) | Ahora |
+|---|---|---|
+| Casal 1800 | 3 puertas 597×1721, 27 líneas / 33 piezas | **6 puertas 297×1721**, 30 líneas / 36 piezas, 24 bisagras, **sin avisos de puertas** (bordes en 0, 600, 1200, 1800 = laterales y divisores) |
+| Casal 2200 | 4 puertas 547×2051, 34 líneas / 42 piezas | **6 puertas 364×2051**, 36 líneas / 44 piezas, 24 bisagras, **DOOR_HINGE_UNSUPPORTED hojas 2 y 5** (+ `BACK_PANEL_SPLIT`, ya declarado) |
+
+- **⚠ Casal 2200 queda con un aviso declarado y es una decisión tuya.** Con 4 vanos (3 divisores) y 6 hojas iguales, los bordes caen en 367 / 733 / 1100 / 1467 / 1833 y los divisores en 559 / 1100 / 1641: sólo el de 1100 coincide. Las hojas 2 y 5 cruzan un divisor y su bisagra no tiene dónde fijarse. El motor reparte las hojas en partes iguales de `W` (no sabe poner 8 = 2 por vano; el tope es 6). Probé la alternativa **3 vanos × 2 hojas** (2 divisores): sin avisos de puertas y vanos de 733 mm (< 900), pero las 4 gavetas quedan en 3 columnas → una columna con 2 gavetas apiladas y las otras con 1, asimétrico. **No lo cambié** porque tocaría el pedido (4 gavetas, 4 columnas). Alternativas para ti/Céu: (a) dejar el Casal 2200 como está, con el aviso a la vista; (b) 3 vanos × 2 hojas con 6 gavetas (2 por columna); (c) 4 vanos con 4 hojas (ya sin aviso, pero vuelve a 4 puertas).
+- **Tests que fallan contra el código anterior (verificado restaurando el motor de HEAD):** casal 1800/2200 «6 puertas = guardado», «TOPE DE PUERTAS» (6 válidas, 7 → 6 con `DOOR_COUNT_CAPPED`), «APOYO DE BISAGRA» (4 puertas sobre 3 vanos → hojas 2 y 3), y la lista de avisos declarados del Casal 2200: 5 fallos contra el código previo, 0 contra el nuevo. El candado viejo («pedir 6 da 4 sin aviso») se reemplazó por estos.
+- Vanos desiguales (dato nuevo, preexistente): los divisores se ubican por centro equidistante (`T + (W−2T)/(n+1)·i`), así que la luz libre de los vanos de los extremos es 9 mm mayor que la del central (579 / 570 / 579 en el 1800). No lo toqué.
+
+## T3 · Un tubo de cabideiro por vano — `3da53b4`
+- El BOM emite **un tubo por vano** con su largo real entre caras de apoyo (lateral–divisor o divisor–divisor); un tubo de ancho completo cruzaría los divisores. Vanos = los divisores de altura completa («Lateral Central»); los montantes cortos entre gavetas no cuentan (no llegan a la zona de colgar). Soportes: 2 por tubo ≤ 900 mm, 3 por encima (regla vigente).
+- Cada entrada nueva lleva `lengthMm` (campo aditivo). Descripción igual a la histórica + «(un tubo por vano)» cuando hay más de un vano. **Sin divisores el BOM no cambia** (un tubo de `W − 2T`; hay test de regresión: p. ej. 664 mm en el paneleiro con `hasHangingRod`).
+- **Casal 1800:** 3 tubos (2 × 579 + 1 × 570 mm = 1,73 m), 6 soportes. **Casal 2200:** 4 tubos (2 × 532 + 2 × 523 = 2,11 m), 8 soportes. Antes: 1 × 1764 / 1 × 2164 mm con 3 soportes.
+- **Repisas en vanos sin barra — límite declarado, no forcé geometría.** El motor reparte las repisas pedidas en **todos** los vanos (`Estante i (vano c)`) y ahora cada vano tiene su barra: no existe «repisa sólo en el vano sin barra». Los dos Casal siguen con `numShelves:0`. Hay un candado: pedir `numShelves:1` en el Casal 1800 da 3 estantes (uno por vano); si el motor aprende a ubicarlas por vano, el test falla a propósito para re-evaluar.
+- Tests que fallan contra el código anterior: los de tubo por vano (casal 1800 y 2200) y el de regresión sin divisores (por `lengthMm`).
+
+## T2 · Precios de los herrajes que salían en $0 — `5266817`
+Cargados en `HARDWARE_MATRIX` (cliente, `PricingEngine.js`). **Esto fija precios: son referencias, no tu lista de proveedor.** Fuente: listados minoristas de Brasil consultados el 31/12/2026 (Mercado Livre, Magazine Luiza, Casas Bahia, Telhanorte, Leroy Merlin PT para contraste), en BRL ÷ **5,5 BRL/USD** (**supuesto mío, no verificado**: confirmá el cambio vigente), redondeo a 5 centavos. Precio minorista de marketplace como base de costo: conservador porque el taller compra por mayor.
+
+| Ítem | Precio cargado | Base observada (BRL, minorista) | Confianza |
+|---|---|---|---|
+| Pistón a gas (40–150 N) | US$ 2,20 / un | kits de 2 a R$ 17,91–26,48 → ≈ R$ 9–13 c/u; usé R$ 12 | buena |
+| Herraje elevable (juego bisagra + soportes de elevación) | US$ 2,20 / un | **sin listado directo**; referencia indirecta: kit «pistón + dobradiça» R$ 19,99 | **débil — revisar** |
+| Tubo cabideiro oval 30×15 | US$ 2,50 / **metro** | kit de 50 cm con soportes R$ 13,90–14,90 → ≈ R$ 13–14/m (Leroy PT: €4–6/m) | media |
+| Soporte cabideiro | US$ 0,75 / un | lateral R$ 3,6 (kit de 4 R$ 14,44) · central R$ 6,2 · unitario R$ 6,50 | buena |
+| Nivelador de pata (M8 / 5-16″) | US$ 0,90 / un | kits R$ 3,4–6,3 c/u; sapata reforzada R$ 10,17 | media |
+
+- **Alcance:** pedí tubo, herraje elevable, pistón y niveladores; **agregué el soporte de cabideiro** porque un tubo sin sus soportes no se monta (vetable: una línea). Cuantía por metro lineal real de cada tubo (`lengthMm`; para proyectos viejos sin ese campo se lee «x 1764mm» de la descripción; si no hay largo conocido queda «sin precio»).
+- **Mecánica:** `quote.hardware.extras = [{type, key, qty, unit, unitPrice, cost}]`, **ya incluidos en `hardware.total`**; cada extra se redondea a centavos una vez y `breakdownAddsUp` sigue cuadrando. El BOM exportado (CSV/PDF) los lista con su precio y suman; la suma de líneas = total al centavo. La pantalla de precios no muestra una línea por cada extra (ya hoy no muestra pinos): el total sí los incluye.
+- **Lo que SIGUE sin precio (listado y marcado «sin precio», fuera del total, como manda la D1 de «Verdad de planes»):** Riel Oculto Cabfix y Taco + Tirafondo (basculante), y en todos los módulos Minifix / Confirmat (preexistente). La hoja elevable sigue sin manija en la cotización.
+- **Antes / después** (USD; precio final con overhead 12 % y margen 35 %; «antes» = catálogo previo con el motor ya en T1+T3):
+
+| Modelo | Herrajes antes → después | Precio final antes → después | Extras cobrados |
+|---|---|---|---|
+| Aéreo Basculante Geladeira 800 | 0,00 → **6,60** | 56,63 → **68,02** | 2 pistones 4,40 · 1 herraje elevable 2,20 |
+| Guarda-Roupa Casal 1800 | 134,70 → **143,52** | 881,42 → **896,62** | cabideiro 1,73 m 4,32 · 6 soportes 4,50 |
+| Guarda-Roupa Casal 2200 | 146,00 → **157,28** | 1136,40 → **1155,85** | cabideiro 2,11 m 5,28 · 8 soportes 6,00 |
+| Escrivaninha 1200 Gaveteiro | 33,90 → **37,50** | 240,51 → **246,71** | 4 niveladores 3,60 |
+| Paneleiro, Multiuso, Gabinete, Rack | sin cambio | 390,09 · 248,95 · 158,68 · 317,75 | — |
+
+- **Los fixtures no guardan precios** (sólo input, despiece y avisos): los precios cambian por el catálogo, no hay JSON que re-guardar. Los dos Casal subieron además por T1 (6 hojas = 24 bisagras en vez de 12/16); el «antes» de esta tabla ya incluye T1. Precios finales previos a toda la adenda: Casal 1800 $ 781,00 → $ 896,62 y Casal 2200 $ 1067,57 → $ 1155,85 (suma de T1 + T2; T3 sólo cambia el BOM de cabideiro, que ahora cobra).
+- Tests: `PRECIOS_T2` fija antes/después de cada uno; el candado del catálogo (antes «sólo bisagras, correderas, manijas y pinos») pasó a fijar los precios cargados.
+
+## Gates de la adenda (corridos en **clon limpio** de la rama, sin archivos locales no comprometidos)
+- Servidor: engine **1109/1109** · ai+health **67/67** · routes **153/153** → **1329 tests, 0 fallos, 0 conocidos, 0 saltados** (antes 1324).
+- Cliente: engine **134/134** · components+lib **209/209** → **343**, 0 fallos, 0 saltados (antes 339).
+- `node scripts/verify-integrity.cjs`: **OK** («BLINDAJE OK»). Build del cliente: **OK** (44 s, `vite build` desde el clon limpio).
+- Candados cubiertos: T0 (lista comprometida + aviso), T1 (tope 6, recorte avisado, apoyo de bisagra, i18n ×3), T3 (tubo por vano, sin divisores sin cambio, límite de repisas), T2 (precios, antes/después, BOM cuadra, sin precio marcado). Contra el código anterior fallan los de T1 (5) y T3 (3).
+
+## Decisiones que quedan para Eduardo
+1. **Casal 2200 con 6 hojas:** las hojas 2 y 5 no apoyan (opciones a/b/c en T1).
+2. **Precios cargados:** confirmar el cambio BRL/USD y, sobre todo, el **herraje elevable** (referencia débil); idealmente reemplazar todo por la lista de tu proveedor. ¿Se cobran también Riel Cabfix y tacos?
+3. Pendientes de la ronda anterior que siguen abiertos: Rack TV zócalo vs pies y el falso RECHAZADO del validador (L5), fondo del Casal 2200 en dos piezas (L3).
+4. Aprobar o corregir cada modelo (nada está aprobado).
+
+## Git de la adenda
+- Rama `tipologias-retail`: T0 `c84c67b` · T1 `f6786f1` · T3 `3da53b4` · T2 `5266817` (+ el commit de esta adenda). Rutas explícitas; sueltos fuera de todo commit (`claude/evidencia_fase1/_harness/door798.response.json` modificado y `Captura de pantalla 2026-12-30 203807.png`).
+- Eduardo concedió el borrado en la carpeta del repo durante la sesión: lo usé sólo para quitar dos archivos temporales míos y una copia duplicada del respaldo local que yo mismo había creado por error (`…/_r4a_backups_2026-12-29/_bk_hidden`, idéntica al original, verificada con `cmp`). El respaldo original está intacto.
 - **Push: NO.** Lo hace Eduardo.
