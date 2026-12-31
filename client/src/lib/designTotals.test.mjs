@@ -39,10 +39,12 @@ test('herrajes: sin puertas no hay bisagras; sin puertas ni gavetas no hay manij
 // ★ Fase 3 · R3A — el candado 5-A fijaba el precio de la ENVOLVENTE ($190 / $180) con piezas de relleno.
 //   Ahora el precio sale del despiece, así que el candado se rehace sobre el módulo REAL generado por el motor,
 //   con los ajustes RATIFICADOS 2026-12-29 (fondos a «Fondo HDF», mano de obra 8,73 USD/m²): 18 mm → $209 · 15 mm → $198.
-test('candado 5-A (RATIFICADO 2026-12-29): módulo simple 800×720×580 generado → $209 en 18mm, $198 en 15mm (al dólar)', () => {
+// ★ T4 2026-12-31 (PENDIENTE de re-ratificación de Eduardo): 'standard' con puertas ya no es 'legacy'; la profundidad
+//   declarada 580 cierra con laterales de 562 + puerta de 18 (antes laterales de 580 + puerta = 598 reales). Baja el MDF → precios nuevos.
+test('candado 5-A (T4 2026-12-31, re-ratificación PENDIENTE; antes $209/$198): módulo simple 800×720×580 generado → $206 en 18mm, $196 en 15mm (al dólar)', () => {
   const gen = (materialId, thickness) => [{ ...generateProject({ moduleType: 'standard', width: 800, height: 720, depth: 580, thickness, backThickness: 6, materialId, numShelves: 1, numDrawers: 0, hasDoors: true, numDoors: 2, hasCountertop: true }), id: 'M1' }]
-  assert.equal(Math.round(computeDesignTotals(gen('mdf_18', 18)).total), 209)
-  assert.equal(Math.round(computeDesignTotals(gen('mdf_15', 15)).total), 198)
+  assert.equal(Math.round(computeDesignTotals(gen('mdf_18', 18)).total), 206)
+  assert.equal(Math.round(computeDesignTotals(gen('mdf_15', 15)).total), 196)
 })
 
 test('árbol, Resumo y encabezado cuentan la misma lista de piezas', () => {

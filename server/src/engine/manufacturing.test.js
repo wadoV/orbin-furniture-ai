@@ -145,11 +145,12 @@ describe('Puertas: overlay (sobrepuesta) vs legacy', () => {
     assert.strictEqual(lat(d).width, 580)
   })
 
-  it('default: base → overlay, standard → legacy (sin regresión)', () => {
+  it('default T4 2026-12-31: base Y standard → overlay (profundidad declarada = real); legacy sólo si se declara', () => {
     const mk = mt => generateProject({ moduleType: mt, width: 600, height: 700, depth: 580,
       thickness: 18, hasDoors: true, numDoors: 2, hasCountertop: false })
     assert.strictEqual(lat(mk('base')).width, 562)
-    assert.strictEqual(lat(mk('standard')).width, 580)
+    assert.strictEqual(lat(mk('standard')).width, 562)
+    assert.strictEqual(lat(generateProject({ moduleType: 'standard', width: 600, height: 700, depth: 580, thickness: 18, hasDoors: true, numDoors: 2, hasCountertop: false, doorStyle: 'legacy' })).width, 580)
   })
 })
 

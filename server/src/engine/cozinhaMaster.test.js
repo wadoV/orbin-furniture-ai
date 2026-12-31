@@ -22,8 +22,9 @@ describe('Tamponado lateral a ras de la cara exterior de la puerta (eje Z)', () 
     assert.equal(tampFace(d, 'TAMP-R'), doorFace(d))
     assert.equal(doorFace(d), 550)
   })
-  it('aéreo (legacy): tamponado = D + espesor de puerta, a ras de la puerta', () => {
-    const d = generateProject({ moduleType: 'aereo', width: 800, height: 700, depth: 320, thickness: 15, hasDoors: true, numDoors: 2, tamponado: 'both' })
+  it('aéreo (legacy declarado): tamponado = D + espesor de puerta, a ras de la puerta', () => {
+    // T4 2026-12-31: el default ya es overlay en todo tipo; el legacy se pide explícito.
+    const d = generateProject({ moduleType: 'aereo', width: 800, height: 700, depth: 320, thickness: 15, hasDoors: true, numDoors: 2, tamponado: 'both', doorStyle: 'legacy' })
     assert.equal(tampFace(d, 'TAMP-L'), doorFace(d))
     assert.equal(one(d, 'TAMP-L').width, 320 + 15)
   })

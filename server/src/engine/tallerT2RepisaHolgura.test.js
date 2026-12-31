@@ -54,7 +54,7 @@ describe('T2 — prateleira = vano − 20 mm y asentada contra el fondo (módulo
 
   it('Dúo 1200 de la Galería (aéreo 1200×700×320, 2 puertas): 285 de profundidad, 20 mm de holgura', () => {
     const d = generateProject({ ...BASES.aereo, hasDoors: true, numDoors: 2 })
-    for (const s of shelves(d)) assert.equal(s.height, 285)
+    for (const s of shelves(d)) assert.equal(s.height, 267)   // T4: overlay → carcasa 302, vano 287 (fondo 15), −20 holgura; antes 285 con legacy (profundidad real 338)
   })
 })
 

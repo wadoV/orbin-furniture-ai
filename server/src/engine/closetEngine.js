@@ -99,7 +99,7 @@ const DEFAULTS = {
   baseboard: true, baseboardHeight: BASEBOARD.DEFAULT_HEIGHT,
   baseType: 'recessed', legHeight: 100,
   topStyle: null,   // null = auto por moduleType ('base'→overlay, resto→inset)
-  doorStyle: null,  // null = auto por moduleType ('base'→overlay, resto→legacy)
+  doorStyle: null,  // null = auto → 'overlay' en todo tipo (T4 2026-12-31: antes 'legacy' salvo base). 'legacy' queda disponible si se declara.
   tamponado: 'none',
   // ★ Ronda 2A · T3 (B5): holgura horizontal por HOJA de puerta (mm), configurable. Predeterminado 3 mm (práctica del
   //   taller del dueño; antes 2,5 fijo = HARDWARE.DOOR_GAP_W, que ya no gobierna el ancho de hoja).
@@ -832,7 +832,7 @@ function generateFurniture(params) {
   // Default: 'overlay' en módulos base (igual criterio que topStyle), 'legacy' en
   // el resto para no alterar diseños ya guardados.
   const doorStyle = (cfg.doorStyle && cfg.doorStyle !== 'auto')
-    ? cfg.doorStyle : (moduleType === 'base' ? 'overlay' : 'legacy')
+    ? cfg.doorStyle : 'overlay'   // ★ T4 2026-12-31: la profundidad declarada = profundidad real en TODO tipo (antes 'legacy' sumaba +T fuera de lo declarado)
   const doorT = (doorStyle === 'overlay' && hasDoors) ? T : 0
   const CD = D - doorT   // profundidad de la CARCASA (sin la puerta sobrepuesta)
 

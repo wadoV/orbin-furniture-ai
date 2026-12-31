@@ -102,7 +102,7 @@ function isDeclaredJoint(cfg, A, B) {
 //   → cara exterior en z = D + T. Semántica histórica declarada (Piece Frame v1 §1.1).
 function doorFrontPlane(cfg, door) {
   const style = (cfg.doorStyle && cfg.doorStyle !== 'auto') ? cfg.doorStyle
-    : (cfg.moduleType === 'base' ? 'overlay' : 'legacy')
+    : 'overlay'   // T4 2026-12-31: overlay es el default de TODO tipo
   const legacy = style === 'legacy' && !['base_regrueso', 'desk', 'panel'].includes(cfg.moduleType)
   return cfg.depth + (legacy ? door.thickness : 0)
 }
