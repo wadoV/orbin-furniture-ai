@@ -104,6 +104,51 @@ const HARDWARE_MATRIX = {
   shelf_pin:    { unitCost: 0.30,  unit: 'un',  label: 'Pinos'       },
   back_panel:   { unitCost: 6.00,  unit: 'm²',  label: 'Fondo HDF'   },
   countertop:   { unitCost: 45.00, unit: 'm²',  label: 'Encimera'    },
+  // ★ 2026-12-31 (tipologías retail · T2) — herrajes que el motor ya pedía en el BOM y salían en $0 / «sin precio».
+  //   Precios de referencia (USD) a partir de listados minoristas de Brasil (BRL ÷ 5,5, redondeo a 5 centavos). Fuente y
+  //   supuestos: claude/TIPOLOGIAS_RETAIL_INFORME_2026-12-31.md (adenda). Los fija el catálogo, NO el motor.
+  gas_piston:   { unitCost: 2.20,  unit: 'un',  label: 'Pistón a gas'          },   // kit de 2 ≈ R$ 19–26 → R$ 12 c/u
+  lift_set:     { unitCost: 2.20,  unit: 'un',  label: 'Herraje elevable'      },   // juego bisagra + soportes de elevación (referencia indirecta)
+  hanging_rod:  { unitCost: 2.50,  unit: 'm',   label: 'Tubo cabideiro oval'   },   // kit 50 cm c/ soportes R$ 13,90–14,90 → ≈ R$ 14/m
+  rod_support:  { unitCost: 0.75,  unit: 'un',  label: 'Soporte cabideiro'     },   // lateral R$ 3,6 · central R$ 6,2–6,5 → R$ 4
+  leveler:      { unitCost: 0.90,  unit: 'un',  label: 'Nivelador de pata'     },   // M8/5-16" R$ 3,4–6,3 → R$ 5
+}
+
+// ★ 2026-12-31 (T2) — tipo de BOM del motor → clave de HARDWARE_MATRIX. Cualquier otro tipo del BOM sigue «sin precio».
+const EXTRA_BOM_PRICE = {
+  'Pistón a Gas':      'gas_piston',
+  'Herraje Elevable':  'lift_set',
+  'Cabideiro Oval':    'hanging_rod',     // por METRO: largo real de cada tubo (lengthMm; si falta, se lee de la descripción)
+  'Suporte Cabideiro': 'rod_support',
+  'Pe Nivelador':      'leveler',
+}
+/** Largo en mm de un tubo de cabideiro del BOM (campo lengthMm o «… x 579mm» de la descripción); 0 si no se puede saber. */
+function rodLengthMm(h) {
+  const n = Number(h && h.lengthMm)
+  if (n > 0) return n
+  const m = /x\s*(\d{3,5})\s*mm/i.exec(String((h && h.description) || ''))
+  return m ? Number(m[1]) : 0
+}
+/** ¿Esta entrada del BOM tiene precio en el catálogo? (el tubo sin largo conocido NO: sigue «sin precio»). */
+export function isExtraPriced(h) {
+  if (!h || !EXTRA_BOM_PRICE[h.type] || !(Number(h.quantity) > 0)) return false
+  return h.type === 'Cabideiro Oval' ? rodLengthMm(h) > 0 : true
+}
+/** Cantidad cobrable de una entrada: unidades, o metros lineales en el tubo. */
+export function extraQty(h) {
+  return h.type === 'Cabideiro Oval' ? (Number(h.quantity) * rodLengthMm(h)) / 1000 : Number(h.quantity)
+}
+/** Herrajes extra con precio de un BOM: [{type, key, qty, unit, unitPrice}] agregado por tipo (qty ya en la unidad de cobro). */
+export function extraHardwareLines(bom) {
+  const acc = new Map()
+  for (const h of (Array.isArray(bom) ? bom : [])) {
+    if (!isExtraPriced(h)) continue
+    const key = EXTRA_BOM_PRICE[h.type], mat = HARDWARE_MATRIX[key]
+    const cur = acc.get(h.type) || { type: h.type, key, qty: 0, unit: mat.unit, unitPrice: mat.unitCost }
+    cur.qty += extraQty(h)
+    acc.set(h.type, cur)
+  }
+  return [...acc.values()]
 }
 
 // ─── OVERHEAD Y MARGEN ────────────────────────────────────────────
@@ -247,6 +292,7 @@ function hardwareFromDesign(mod, cfg) {
     slides: sum('Corredica Telescopica'),
     shelfPins: sum('Pino para Prateleira'),
     handles: (drawerHandle ? drawerFronts : 0) + (doorHandle ? hingedLeaves : 0),
+    extras: extraHardwareLines(bom),   // ★ T2: pistones, herraje elevable, cabideiro, soportes, niveladores
   }
 }
 
@@ -299,6 +345,7 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
   let totalHandles      = 0
   let totalCountertopM2 = 0
   let totalShelfPins    = 0     // ★ T6: pinos (del BOM real o 4 por repisa estimada)
+  const extrasMap = new Map()   // ★ T2: tipo → { type, key, qty, unit, unitPrice } (sólo módulos con BOM real)
   let designModules = 0, estimatedModules = 0   // ★ T6: de dónde salen las cantidades de herrajes
   let totalLaborCost    = 0
   let totalEdgeMeters   = 0     // ★ R3A · T1: metros lineales de tapacanto (de los bordes canteados de cada pieza)
@@ -395,6 +442,11 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
       totalDrawerSlides += fromDesign.slides
       totalHandles      += fromDesign.handles
       totalShelfPins    += fromDesign.shelfPins
+      for (const e of fromDesign.extras) {
+        const cur = extrasMap.get(e.type)
+        if (cur) cur.qty += e.qty
+        else extrasMap.set(e.type, { ...e })
+      }
     } else {
       estimatedModules++
       // ★ ADITIVO 2026-10-29 — en base_regrueso el número de hojas es variable
@@ -434,7 +486,10 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
   // ★ Ronda 2A · T1 (A3) — la bancada es una LÍNEA PROPIA («Bancada (externa)»): ya no se suma al total de
   //   herrajes ni se mezcla con el material. Sigue entrando en subtotal/overhead/margen (mismo precio final
   //   cuando el interruptor está activado); con el interruptor apagado no hay línea y no cuesta nada.
-  const hardwareCost     = hingesCost + slidesCost + handlesCost + shelfPinsCost
+  // ★ T2: cada herraje extra se redondea a centavos una vez y el total de herrajes se suma desde esos centavos.
+  const extras = [...extrasMap.values()].map(e => ({ type: e.type, key: e.key, qty: round2(e.qty), unit: e.unit, unitPrice: e.unitPrice, cost: round2(e.qty * e.unitPrice) }))
+  const extrasCost = extras.reduce((a, e) => a + e.cost, 0)
+  const hardwareCost     = hingesCost + slidesCost + handlesCost + shelfPinsCost + extrasCost
 
   // ─── SUBTOTAL + OVERHEAD ─────────────────────────────────────
   // ★ 2026-12-27 (Tarea 6 · B) — REGLA DE REDONDEO: cada componente se redondea a CENTAVOS una sola vez y
@@ -478,6 +533,7 @@ export function calculateQuote(modules = [], margin = MARGIN_RATE) {
       drawerSlides: { qty: totalDrawerSlides,            unit: 'par', cost: round2(slidesCost)   },
       handles:      { qty: totalHandles,                 unit: 'un',  cost: round2(handlesCost)  },
       shelfPins:    { qty: totalShelfPins,               unit: 'un',  cost: round2(shelfPinsCost)},
+      extras,   // ★ T2: [{type, key, qty, unit, unitPrice, cost}] — ya incluidos en `total`
       total:        hardwareC,
       // ★ T6: 'design' = cantidades del BOM real · 'estimate' = perfil por tipo (módulos sin BOM) · 'mixed'
       source:       estimatedModules === 0 ? 'design' : (designModules === 0 ? 'estimate' : 'mixed'),

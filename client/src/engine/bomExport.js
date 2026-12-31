@@ -12,7 +12,7 @@
  */
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { calculateQuote, HARDWARE_MATRIX } from './PricingEngine.js'
+import { calculateQuote, HARDWARE_MATRIX, isExtraPriced } from './PricingEngine.js'
 import { formatMoney, formatDate } from '../lib/formatLocale.js'
 import { betaStamp, STAMP_RGB } from './betaStamp.js'
 
@@ -37,7 +37,7 @@ function unpricedHardware(modules) {
   const acc = new Map()
   for (const mod of modules) {
     for (const h of (Array.isArray(mod && mod.hardware) ? mod.hardware : [])) {
-      if (!h || !h.type || PRICED_TYPES.has(h.type) || NOT_HARDWARE.has(h.type)) continue
+      if (!h || !h.type || PRICED_TYPES.has(h.type) || NOT_HARDWARE.has(h.type) || isExtraPriced(h)) continue   // ★ T2: los extra con precio entran por su línea
       const qty = Number(h.quantity) || 0
       if (qty <= 0) continue
       const key = [h.type, h.description || '', h.unit || 'un'].join('|')
@@ -57,6 +57,10 @@ export function bomData(modules) {
     const h = q.hardware[l.key]
     return { key: l.key, nameKey: l.name, unitKey: l.unit, qty: h.qty, unitPrice: HARDWARE_MATRIX[l.matrix].unitCost, total: h.cost }
   }).filter(l => l.qty > 0)
+  // ★ 2026-12-31 (T2): herrajes extra con precio (pistones, herraje elevable, cabideiro, soportes, niveladores): línea propia, SÍ suman.
+  for (const e of (q.hardware.extras || [])) {
+    lines.push({ key: 'extra:' + e.type, label: e.type, unitRaw: e.unit, qty: e.qty, unitPrice: e.unitPrice, total: e.cost })
+  }
   // `lines` = sólo las líneas CON precio (suman el total); `unpriced` = herraje del diseño sin precio en el catálogo.
   return { lines, unpriced: unpricedHardware(mods), total: q.hardware.total, source: q.hardware.source, sumOfLines: lines.reduce((a, l) => a + cents(l.total), 0) / 100 }
 }
@@ -71,7 +75,7 @@ export function bomRows(modules, { lang = 'ES', t = (k) => k } = {}) {
     title: t('bom_title'),
     headers: [t('bom_col_item'), t('bom_col_qty'), t('bom_col_unit'), t('bom_col_unit_price'), t('bom_col_total')],
     rows: [
-      ...d.lines.map(l => [t(l.nameKey), String(l.qty), t(l.unitKey), money(l.unitPrice), money(l.total)]),
+      ...d.lines.map(l => [l.label || t(l.nameKey), String(l.qty), l.label ? unitLabel(l.unitRaw, t) : t(l.unitKey), money(l.unitPrice), money(l.total)]),
       // Sin precio: marcado explícito en las dos columnas de dinero; no suma al total.
       ...d.unpriced.map(u => [u.description ? `${u.type} — ${u.description}` : u.type, String(u.qty), unitLabel(u.unit, t), t('bom_unpriced'), t('bom_unpriced')]),
     ],
