@@ -38,8 +38,8 @@ Valores de la SSOT (`server/src/engine/constants.js`) que usa el cálculo:
 | 5 | Fondo (clavado, embutido) | ancho `Vw`; alto `H − BH − T − 70 = 532` | 764 × 532 |
 | 6–7 | Zócalo Frontal/Trasero | `Vw × BH`; retranqueo `min(100, ⌊(D − T − 50)/2⌋ = 256) = 100` | 764 × 100 |
 | 8, 12, 16 | Frente Gaveta 1–3 | zona `H − BH − T − 3 − 2×3 = 593`; paso `⌊593/3⌋ = 197`; frente `197 − 2×2` | 760 × 193 |
-| 9, 13, 17 | Lateral Cajón ×2 | largo = corredera; alto = `197 − 5` | 500 × 192 (*) |
-| 10, 14, 18 | Frente/Trasera Cajón ×2 | `(Vw − 26) − 2T = 738 − 36` | 702 × 192 (*) |
+| 9, 13, 17 | Lateral Cajón ×2 | largo = corredera; alto = **frente − 40** = `193 − 40` (T1 2026-12-31; antes `197 − 5 = 192`) | 500 × **153** (*) |
+| 10, 14, 18 | Frente/Trasera Cajón ×2 | `(Vw − 26) − 2T = 738 − 36`; alto = frente − 40 | 702 × **153** (*) |
 | 11, 15, 19 | Fondo Cajón | `(Vw − 26) × corredera` | 738 × 500 |
 
 Ancho de frente: `Vw − 2×2 = 760`.
@@ -58,7 +58,7 @@ el centro** (`y = 618,5`): `2 × (649 − 618,5) = 61`. En general el recorte er
 Era un falso positivo: con gavetas a ras del tampo (`drawerTopFlush`) **no hay TRAV-F**, y el
 TRAV-B (z ∈ [6, 24]) queda detrás de la caja (z ∈ [43, 543]). Ahora el techo de caja sólo existe
 si un travesaño real se cruza en Z con la caja, la caja queda apoyada en su cara inferior y el
-recorte se registra (`DRAWER_BOX_CLAMPED_TIE_RAIL`). Caja 3 = **500 × 192**.
+recorte se registra (`DRAWER_BOX_CLAMPED_TIE_RAIL`). Caja 3 = **500 × 192** → desde T1 (2026-12-31) **500 × 153**, igual a las cajas 1 y 2.
 Invariante: `server/src/engine/drawerBoxInvariant.test.js`.
 
 ### Medidas netas de corte (canto descontado)
@@ -95,3 +95,36 @@ El README afirmaba 14: ese número no corresponde a este módulo y se corrige.
 ## Variante ranurada (T3)
 
 Con `backStyle: 'grooved'`, el fondo mide `Vw + 2 × 6 = 776` de ancho.
+
+## Revisión T1 — altura de caja de gaveta (2026-12-31, rama `parametros-taller`)
+
+> **Estado: PENDIENTE de re-ratificación de Eduardo.** Cambio pedido por Eduardo tras revisar la Galería «con ojo de carpintero».
+> Excepción a «se corrige el motor, no el papel»: aquí lo que cambia es la **regla de taller**, y el papel se corrige dejando escrito el porqué.
+
+**Por qué.** Antes la caja de la gaveta medía `paso − 5` y quedaba prácticamente a la altura del frente (frente 193 / caja 192). Estándar de taller
+verificado: la caja va **40–60 mm más baja que el frente (40 con correderas laterales)**. Regla del motor ahora:
+
+    altura de caja = altura REAL del frente − DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION (40 mm)     [mínimo 40 mm]
+
+- El apoyo de la caja no cambia (cara inferior donde estaba); la holgura nueva se abre por **arriba**.
+- **Cajas parejas por módulo:** gavetas con el mismo frente tienen la misma caja, aunque una de ellas tope con el travesaño frontal
+  (antes el Balcão 1200 salía 172/106). El recorte propio se declara con `DRAWER_BOX_CLAMPED_TIE_RAIL` (warning) y la igualación del resto con
+  `DRAWER_BOX_EQUALIZED` (info), ambos con texto ES/PT/EN.
+
+**Dorado nuevo (800×720×580, 3 gavetas):** 25 piezas (sin cambio) — cambian sólo las 6 filas de caja de gaveta:
+
+| Pieza | Antes | Ahora |
+|---|---|---|
+| Lateral Cajón 1–3 (×2 c/u) | 500 × 192 | 500 × **153** |
+| Frente/Trasera Cajón 1–3 (×2 c/u) | 702 × 192 | 702 × **153** |
+
+Materiales: sin cambio de tableros (1 placa de 18 + 1 de 6). Precio (PricingEngine, desde el despiece):
+
+| Concepto | Ratificado 2026-12-29 | Nuevo (T1) |
+|---|---|---|
+| Materiales | 58,72 | **54,50** |
+| Canto | 13,94 | 13,94 |
+| Herrajes | 33,90 | 33,90 |
+| Mano de obra | 42,10 | **39,65** |
+| **Precio sin bancada** | 256,15 | **244,66** |
+| **Precio con bancada** | 292,14 | **280,63** |

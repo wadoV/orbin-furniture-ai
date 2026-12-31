@@ -31,7 +31,7 @@ const CASO_CEU = {
 }
 // Misma topología pero tan bajo que la caja recortada queda bajo 80 mm.
 const CASO_BAJO_MINIMO = { ...CASO_CEU, height: 520 }
-// Módulo sin recorte: 3 gavetas sin puertas (192/192/192).
+// Módulo sin recorte: 3 gavetas sin puertas (153/153/153 = frente 193 − 40).
 const SIN_RECORTE = {
   moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18,
   numShelves: 0, baseboard: true, baseboardHeight: 100,
@@ -49,8 +49,8 @@ before(() => {
 })
 
 describe('Recorte de caja con caja final ≥ 80 mm (caso de Céu)', () => {
-  it('geometría intacta: cajas 218/152', () => {
-    assert.deepEqual(boxes(generateProject(CASO_CEU)), [218, 152])
+  it('cajas parejas T1: frente 219 − 40 = 179 recortado por el travesaño a 152 en ambas', () => {
+    assert.deepEqual(boxes(generateProject(CASO_CEU)), [152, 152])
   })
 
   it('el motor emite UN aviso, de la gaveta 2, severidad warning (no info)', () => {
@@ -58,7 +58,7 @@ describe('Recorte de caja con caja final ≥ 80 mm (caso de Céu)', () => {
     assert.equal(c.length, 1)
     assert.equal(c[0].severity, 'warning')
     assert.equal(c[0].params.drawer, 2)
-    assert.equal(c[0].requested, 218)
+    assert.equal(c[0].requested, 179)
     assert.equal(c[0].applied, 152)
     assert.equal(c[0].params.belowMin, false)
     assert.ok(c[0].applied >= 80, 'el caso debe estar por encima del umbral de 80 mm')
@@ -73,7 +73,7 @@ describe('Recorte de caja con caja final ≥ 80 mm (caso de Céu)', () => {
       const a = clamps(generateProject(CASO_CEU))[0]
       const txt = L.localizeAdjustment(a, lang)
       assert.match(txt, /\b2\b/, 'gaveta 2')
-      assert.match(txt, /218/)
+      assert.match(txt, /179/)
       assert.match(txt, /152/)
       assert.match(txt, /70/, 'altura del travesaño')
       assert.doesNotMatch(txt, /[{}]/, 'sin placeholders sin resolver')
@@ -123,9 +123,9 @@ describe('Recorte con la caja final bajo 80 mm (severidad mayor conservada)', ()
 })
 
 describe('Módulo sin recorte: no muestra ningún aviso de recorte', () => {
-  it('3 gavetas sin puertas: cajas 192/192/192 y cero avisos DRAWER_BOX_CLAMPED', () => {
+  it('3 gavetas sin puertas: cajas 153/153/153 y cero avisos DRAWER_BOX_CLAMPED', () => {
     const d = generateProject(SIN_RECORTE)
-    assert.deepEqual(boxes(d), [192, 192, 192])
+    assert.deepEqual(boxes(d), [153, 153, 153])
     assert.equal(clamps(d).length, 0)
   })
 

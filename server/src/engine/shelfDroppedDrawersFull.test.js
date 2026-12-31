@@ -45,7 +45,7 @@ describe('Reproducción: 800×720×580, 3 cajones + 1 repisa', () => {
     assert.equal(prat(d).length, 0)
     assert.equal(d.configuration.numShelves, 0)
     const boxes = d.pieces.filter(p => /^Lateral Cajón \d+$/.test(p.name)).map(p => p.height)
-    assert.deepEqual(boxes, [192, 192, 192])
+    assert.deepEqual(boxes, [153, 153, 153])
   })
 
   it('registra UN ajuste SHELF_DROPPED_DRAWERS_FULL, severidad warning, con los datos', () => {

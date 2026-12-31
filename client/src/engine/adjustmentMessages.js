@@ -200,6 +200,13 @@ const ADJUSTMENT_TEMPLATES = {
     'Gaveta {drawer}: a caixa foi reduzida de {requested} para {applied} mm para não bater na travessa de {tieH} mm. Fica abaixo do mínimo útil de {minFront} mm: revisar a distribuição.',
     'Drawer {drawer}: box height reduced from {requested} to {applied} mm to clear the {tieH} mm tie rail. It is below the {minFront} mm usable minimum: review the layout.'
   ],
+  // ★ T1 2026-12-31 — cajas parejas por módulo: la gaveta contigua topó con el travesaño y todas las
+  //   cajas de igual frente se cortan a la misma altura (misma tira de tablero).
+  DRAWER_BOX_EQUALIZED: [
+    'Gaveta {drawer}: la caja se igualó de {requested} a {applied} mm para que todas las cajas del módulo midan lo mismo (otra gaveta topa con el travesaño de {tieH} mm).',
+    'Gaveta {drawer}: a caixa foi igualada de {requested} para {applied} mm para que todas as caixas do módulo tenham a mesma altura (outra gaveta bate na travessa de {tieH} mm).',
+    'Drawer {drawer}: box height equalized from {requested} to {applied} mm so every box in the module is cut the same (another drawer meets the {tieH} mm tie rail).'
+  ],
   DRAWER_COLUMNS_FROM_DIVIDERS: [
     'Con {dividers} divisor(es) las gavetas se distribuyen en {cols} columnas (una por vano).',
     'Com {dividers} divisor(es) as gavetas são distribuídas em {cols} colunas (uma por vão).',
