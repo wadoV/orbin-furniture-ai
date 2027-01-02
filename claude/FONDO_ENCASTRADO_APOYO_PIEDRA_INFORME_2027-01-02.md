@@ -65,3 +65,9 @@ Sin bancada: las mismas 25 filas menos TRAV-F. OBSERVACIONES con piedra: `DRAWER
 - `client/src/data/demoBaseModule.js` es una instantánea estática con 738×500; no se tocó.
 - Nada de esto pasó por el taller todavía: la ranura 7×6 a 12 mm y el mínimo de 30 mm son tuyos para ratificar.
 - Rama local, **sin push**.
+
+## Merge a main (2027-01-02)
+- Merge `--no-ff` de `fondo-encastrado` (e6389fe) en `main`: hash **7933ee0**.
+- Respaldo previo: `backup/main-pre-merge-fondo-2027-01-02` = 28be15d.
+- Gates sobre el árbol mergeado, clon limpio: servidor 1235/0, cliente 317/0, verify-integrity OK, build OK, test-gate OK.
+- Sin push (lo hace Eduardo: main y el respaldo). Precios del dorado siguen PENDIENTES de re-ratificación.
