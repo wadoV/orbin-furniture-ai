@@ -22,9 +22,9 @@ const REF = { ES: 'bancada (externa)', PT: 'bancada (externa)', EN: 'countertop 
 const count = (s, sub) => s.split(sub).length - 1
 
 // ── T6 ────────────────────────────────────────────────────────────────────────────────────────
-test('T6 · la etiqueta SVG (segunda vía) ya no trae QR ni QR_HOOK, en ningún idioma, con o sin logo, para las 25 piezas', () => {
+test('T6 · la etiqueta SVG (segunda vía) ya no trae QR ni QR_HOOK, en ningún idioma, con o sin logo, para las 26 piezas', () => {
   const pieces = extractPieces(con)
-  assert.equal(pieces.length, 25)
+  assert.equal(pieces.length, 26)   // 2027-01-02 (T2): + travesaño frontal de apoyo
   for (const lang of ['ES', 'PT', 'EN']) for (const logo of [null, { dataUrl: PNG, w: 2, h: 1 }]) for (const p of pieces) {
     const svg = generatePieceStickerSVG(p, 'proj', lang, logo)
     assert.ok(!/QR/.test(svg), `«QR» en la etiqueta de ${p.code || p.id} (${lang})`)

@@ -229,10 +229,18 @@ const DRAWER_SYSTEM = {
   FRONT_GAP_PER_SIDE: 1.5,          // mm (3mm de junta neta entre frentes)
 
   // Construcción de fondos de gaveta
+  // ★ 2027-01-02 (Eduardo, revisión de taller del dorado): el fondo ya NO va clavado por debajo a huella
+  //   completa — va ENCASTRADO EN RANURA por defecto (estilo 'grooved_6mm'). Una sola fuente para la
+  //   ranura: estas constantes reemplazan los valores previos sin consumidor (inset 10 / depth 8).
+  //     medida del fondo = luz interior + BOTTOM_GROOVE_DEPTH − BOTTOM_GROOVE_CLEARANCE, POR LADO, en los 2 ejes
+  //     dorado: luz 702×464 → 702 + 2·6 − 2·1 = 712 · 464 + 2·6 − 2·1 = 474
   BOTTOM_GROOVE_THICKNESS: 6,       // mm (fondo ranurado default)
-  BOTTOM_GROOVE_INSET: 10,          // mm (ranura a 10-12mm del borde inferior)
-  BOTTOM_GROOVE_DEPTH: 8,           // mm (entrada de ranura en laterales/testeras)
-  BOTTOM_SCREWED_THICKNESS: 15,     // mm (fondo estructural atornillado)
+  BOTTOM_GROOVE_WIDTH: 7,           // mm (ancho de la ranura; el fondo de 6 juega 1 mm)
+  BOTTOM_GROOVE_INSET: 12,          // mm (borde inferior del lateral/testera → borde inferior de la ranura)
+  BOTTOM_GROOVE_DEPTH: 6,           // mm (entrada de ranura en laterales/testeras)
+  BOTTOM_GROOVE_CLEARANCE: 1,       // mm de holgura por lado dentro de la ranura
+  BOTTOM_GROOVE_MIN_WALL: 6,        // mm de pared que debe quedar tras la ranura (espesor − profundidad ≥ esto)
+  BOTTOM_SCREWED_THICKNESS: 15,     // mm (fondo estructural atornillado — NO admite ranura de 7 mm)
 
   // Cava 45° en gavetas
   CAVA_GRIP_CLEARANCE: 30,          // mm (luz libre de agarre)
@@ -252,6 +260,17 @@ const DRAWER_SYSTEM = {
 
   // Altura de caja = frente - 40mm (snap a herraje comercial)
   BOX_HEIGHT_DEDUCTION: 40,         // mm
+}
+
+// ── TRAVESSA FRONTAL DE APOYO PARA ENCIMERA DE PIEDRA (2027-01-02, Eduardo) ──────────────────────────────
+// Un balcão con bancada de piedra/porcelanato (externa: hasCountertop && countertopMaterial !== 'mdf') apoya la
+// piedra sobre laterales + travessas. Con las gavetas a ras del tampo no había travessa frontal y la piedra
+// apoyaría sobre los frentes → el motor agrega una travessa frontal de apoyo. Alto = tieH (70) si cabe sobre la
+// caja superior; si no, el que quepa (nunca menos que MIN_HEIGHT) y el recorte se DECLARA; si ni eso, se omite
+// con aviso. NUNCA en silencio.
+const STONE_SUPPORT_RAIL = {
+  CLEARANCE_ABOVE_BOX: 1,   // mm entre la cara superior de la caja y la travessa (misma luz que la regla H − tieH − 1)
+  MIN_HEIGHT: 30,           // mm — alto mínimo útil de la travessa de apoyo (criterio provisional: a ratificar por el taller)
 }
 
 // ── ALINEACIÓN DE GAVETAS POR TIPOLOGÍA ────────────────────────────────────────
@@ -327,5 +346,5 @@ const ORIENTATION_BY_TYPE = Object.freeze({
   // drawer_box es ambiguo (lateral 'x' / frente-trasera 'z'): lo declara cada llamada.
 })
 
-module.exports = { resolvePlate, resolveWorkshopPlate, resolveKerf, PLATE_PRESETS, PLATE_LIMITS, KERF_LIMITS, INSET_LIMITS, MATERIAL, EDGE_BANDING, HARDWARE, STRUCTURAL_LIMITS, BASEBOARD, PANEL_VISTA, DEFAULTS, AEREO, DRAWER_SYSTEM, DRAWER_STACK_ALIGNMENT,
+module.exports = { resolvePlate, resolveWorkshopPlate, resolveKerf, PLATE_PRESETS, PLATE_LIMITS, KERF_LIMITS, INSET_LIMITS, MATERIAL, EDGE_BANDING, HARDWARE, STRUCTURAL_LIMITS, BASEBOARD, PANEL_VISTA, DEFAULTS, AEREO, DRAWER_SYSTEM, STONE_SUPPORT_RAIL, DRAWER_STACK_ALIGNMENT,
   ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE }

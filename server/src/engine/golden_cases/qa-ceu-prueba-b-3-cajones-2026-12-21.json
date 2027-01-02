@@ -20,7 +20,7 @@
   },
   "expected": {
     "status": "VALIDADO",
-    "pieceCount": 19,
+    "pieceCount": 20,
     "cutList": [
       {
         "name": "Lateral Izquierdo",
@@ -94,8 +94,8 @@
       },
       {
         "name": "Fondo Cajón 1",
-        "width": 738,
-        "height": 500,
+        "width": 712,
+        "height": 474,
         "thickness": 6,
         "quantity": 1
       },
@@ -122,8 +122,8 @@
       },
       {
         "name": "Fondo Cajón 2",
-        "width": 738,
-        "height": 500,
+        "width": 712,
+        "height": 474,
         "thickness": 6,
         "quantity": 1
       },
@@ -150,9 +150,16 @@
       },
       {
         "name": "Fondo Cajón 3",
-        "width": 738,
-        "height": 500,
+        "width": 712,
+        "height": 474,
         "thickness": 6,
+        "quantity": 1
+      },
+      {
+        "name": "Travesaño Frontal",
+        "width": 764,
+        "height": 43,
+        "thickness": 18,
         "quantity": 1
       }
     ],
@@ -160,6 +167,14 @@
       {
         "code": "DRAWER_HEIGHT_ADJUSTED",
         "severity": "info"
+      },
+      {
+        "code": "DRAWER_BOTTOM_SLOTTED",
+        "severity": "info"
+      },
+      {
+        "code": "STONE_FRONT_RAIL_REDUCED",
+        "severity": "warning"
       }
     ]
   },
@@ -175,8 +190,8 @@
     ],
     "internalWidth": 764,
     "boxBottom": {
-      "width": 738,
-      "height": 500,
+      "width": 712,
+      "height": 474,
       "thickness": 6
     },
     "carcassBack": {
@@ -193,6 +208,27 @@
       "date": "2026-12-31",
       "tag": "T1",
       "reason": "T1 (parametros-taller): la caja de gaveta pasa de pitch−5 a frente−40 y las cajas de un módulo se igualan; cambian solo las filas de caja de gaveta (Lateral Cajón, Frente/Trasera Cajón) y, en el caso con travesa, se suma el aviso info DRAWER_BOX_EQUALIZED.",
+      "status": "PENDIENTE de re-ratificación de Eduardo"
+    },
+    {
+      "date": "2027-01-02",
+      "tag": "T1-T2 fondo encastrado + travessa de apoyo",
+      "reason": "T1 (fondo-encastrado): el fondo de cajón pasa de clavado a huella completa a ENCASTRADO EN RANURA 7×6 mm a 12 mm del borde inferior; medida = luz interior + 6 − 1 por lado en ambos ejes (espesor 6). Cambian SOLO las filas «Fondo Cajón n» y se suma el aviso info DRAWER_BOTTOM_SLOTTED. T2: con bancada de piedra se suma la travessa frontal de apoyo (Travesaño Frontal) y su aviso STONE_FRONT_RAIL_*.",
+      "before": [
+        "Fondo Cajón 1|738|500|6|1",
+        "Fondo Cajón 2|738|500|6|1",
+        "Fondo Cajón 3|738|500|6|1"
+      ],
+      "after": [
+        "Fondo Cajón 1|712|474|6|1",
+        "Fondo Cajón 2|712|474|6|1",
+        "Fondo Cajón 3|712|474|6|1",
+        "Travesaño Frontal|764|43|18|1"
+      ],
+      "adjustmentsAdded": [
+        "DRAWER_BOTTOM_SLOTTED|info",
+        "STONE_FRONT_RAIL_REDUCED|warning"
+      ],
       "status": "PENDIENTE de re-ratificación de Eduardo"
     }
   ]

@@ -33,17 +33,17 @@ test('T7 · el plano de montaje del dorado dibuja la bancada como referencia pun
   }
 })
 
-test('T7 · la referencia no es pieza: despiece = 25, ninguna pieza de bancada, hoja de corte sin rótulo, dorado $244,66 / $280,63 y módulo sin mutar', () => {
+test('T7 · la referencia no es pieza: despiece = 26 con bancada de piedra (25 + travesaño frontal) / 25 sin, ninguna pieza de bancada, hoja de corte sin rótulo, dorado $242,25 / $280,62 y módulo sin mutar', () => {
   const snap = JSON.stringify([con, sin])
   generateModulePlanSVG(con[0], { lang: 'ES' }); generateConjuntoPlanSVG(con, { lang: 'ES' })
   assert.equal(JSON.stringify([con, sin]), snap, 'dibujar no muta el módulo')
-  assert.equal(extractPieces(con).length, 25)
+  assert.equal(extractPieces(con).length, 26)   // 2027-01-02 (T2): + Travesaño Frontal de apoyo de la piedra
   assert.equal(extractPieces(sin).length, 25)
   assert.ok(!con[0].pieces.some(p => /bancada|countertop|tampo|techo/i.test(String(p.type))), 'el dorado no trae pieza de bancada ni techo')
   const hojas = generateCutlistSheetsSVG(con, { lang: 'ES', theme: 'print' })
   assert.ok(hojas.length >= 1 && hojas.every(h => !h.includes('bancada (externa)') && !h.includes('data-ref=')), 'la lista de corte no menciona la referencia')
-  assert.equal(calculateQuote(sin).finalPrice, 244.66)
-  assert.equal(calculateQuote(con).finalPrice, 280.63)
+  assert.equal(calculateQuote(sin).finalPrice, 242.25)
+  assert.equal(calculateQuote(con).finalPrice, 280.62)
 })
 
 test('T7 · vista de conjunto: el módulo base lleva la referencia; un módulo que no es base no', () => {

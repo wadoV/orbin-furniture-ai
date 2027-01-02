@@ -136,3 +136,32 @@ desperdicia la gaveta. Cada caja = frente − 40. Lo que se mueve es la obstrucc
 **entre** el travesaño trasero y el frontal (centrada en el hueco) y, si la corredera comercial no cabe, se usa la inmediata menor (Balcão Cozinha 1200: 500 → 450).
 Todas las cajas del módulo usan la misma profundidad. Igualar/recortar queda **sólo** si no hay hueco para una corredera ≥ 300 mm, con su aviso
 (`DRAWER_BOX_CLAMPED_TIE_RAIL` / `DRAWER_BOX_EQUALIZED`). El dorado no cambia (153, $244,66 / $280,63). Fixture `qa-ceu-2-cajones-2-puertas-travessa`: cajas 106/106 → **133/133**.
+
+## Revisión 2027-01-02 — fondo de cajón encastrado (T1) + travesaño frontal de apoyo de la piedra (T2) (rama `fondo-encastrado`)
+
+**Estado: PENDIENTE de re-ratificación de Eduardo.** No se re-ratificó nada en silencio.
+
+**T1 — Fondo de cajón en ranura.** Ranura 7 ancho × 6 prof. a 12 mm del borde inferior (`DRAWER_SYSTEM.BOTTOM_GROOVE_*`, `constants.js`).
+Medida del fondo = abertura interior + 2×(6 − 1) por eje (ranura menos luz de 1 mm por lado), espesor 6. Dorado: abertura 702×464 →
+**712×474** (antes 738×500 clavado por debajo). Regla única: `drawerBottomFor()` en `closetEngine.js`. Si el estilo es `screwed_15mm`
+o la geometría no admite la ranura (pared < 6 mm tras la ranura, caja < 25 mm) queda a huella completa **con aviso**
+`DRAWER_BOTTOM_NOT_SLOTTED`; si se encastra, `DRAWER_BOTTOM_SLOTTED` (info). Ambos ES/PT/EN en `adjustmentMessages.js`.
+
+**T2 — Travesaño frontal de apoyo.** Con «piedra declarada» (`moduleType==='base' && hasCountertop && countertopMaterial!=='mdf'`, misma
+definición que el BOM «Bancada (externa)») y gavetas a ras del tope, el motor agrega `Travesaño Frontal` (`TRAV-F`, estructura, oculto tras
+los frentes). Sobre la caja de la gaveta superior caben 43 mm (frente−40 + junta 3), así que el alto pedido (70) baja a 43 y se DECLARA
+(`STONE_FRONT_RAIL_REDUCED`, warning). Si no llegara a `STONE_SUPPORT_RAIL.MIN_HEIGHT` (30, criterio provisorio del motor) no se emite y
+se declara `STONE_FRONT_RAIL_OMITTED`. Sin piedra no cambia nada.
+
+| | Antes (main, ratificado 2026-12-31) | Después |
+|---|---|---|
+| Dorado **sin bancada** — filas de despiece | 25 | 25 |
+| Dorado **sin bancada** — Fondo Cajón ×3 | 738×500×6 | 712×474×6 |
+| Dorado **con bancada (piedra)** — filas | 25 | **26** (+ `Travesaño Frontal 764×43×18`) |
+| Precio cliente (PricingEngine) sin bancada | $244,66 | $242,25 |
+| Precio cliente con bancada | $280,63 | $280,62 |
+| Total servidor (`computeDesignTotals`, con bancada) | 25 pz · $233,94 | 26 pz · $233,92 |
+| Fondos HDF (m²) | 1,5134 | 1,4189 |
+
+Fixtures tocados (`golden_cases/`): `2-cajones-2-puertas-travessa`, `closet-900x2200`, `nordica` (cava45) y `prueba-b` (3 cajones con piedra);
+cada uno con `revisions` del 2027-01-02. Sin cambio: `aereo-800`, `balcao-1200`, `duo-1200`.

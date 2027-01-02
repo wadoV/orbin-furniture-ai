@@ -137,8 +137,8 @@
       },
       {
         "name": "Fondo Cajón 1",
-        "width": 538,
-        "height": 500,
+        "width": 512,
+        "height": 474,
         "thickness": 6,
         "quantity": 1
       },
@@ -165,8 +165,8 @@
       },
       {
         "name": "Fondo Cajón 2",
-        "width": 538,
-        "height": 500,
+        "width": 512,
+        "height": 474,
         "thickness": 6,
         "quantity": 1
       },
@@ -193,8 +193,8 @@
       },
       {
         "name": "Fondo Cajón 3",
-        "width": 538,
-        "height": 500,
+        "width": 512,
+        "height": 474,
         "thickness": 6,
         "quantity": 1
       },
@@ -217,8 +217,33 @@
       {
         "code": "DRAWER_HEIGHT_ADJUSTED",
         "severity": "info"
+      },
+      {
+        "code": "DRAWER_BOTTOM_SLOTTED",
+        "severity": "info"
       }
     ]
   },
-  "verified": {}
+  "verified": {},
+  "revisions": [
+    {
+      "date": "2027-01-02",
+      "tag": "T1-T2 fondo encastrado",
+      "reason": "T1 (fondo-encastrado): el fondo de cajón pasa de clavado a huella completa a ENCASTRADO EN RANURA 7×6 mm a 12 mm del borde inferior; medida = luz interior + 6 − 1 por lado en ambos ejes (espesor 6). Cambian SOLO las filas «Fondo Cajón n» y se suma el aviso info DRAWER_BOTTOM_SLOTTED.",
+      "before": [
+        "Fondo Cajón 1|538|500|6|1",
+        "Fondo Cajón 2|538|500|6|1",
+        "Fondo Cajón 3|538|500|6|1"
+      ],
+      "after": [
+        "Fondo Cajón 1|512|474|6|1",
+        "Fondo Cajón 2|512|474|6|1",
+        "Fondo Cajón 3|512|474|6|1"
+      ],
+      "adjustmentsAdded": [
+        "DRAWER_BOTTOM_SLOTTED|info"
+      ],
+      "status": "PENDIENTE de re-ratificación de Eduardo"
+    }
+  ]
 }

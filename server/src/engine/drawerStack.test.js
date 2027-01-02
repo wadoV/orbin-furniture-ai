@@ -85,9 +85,20 @@ describe('Base + tampo + gavetas sin puertas — gavetas al tampo, un solo trave
   const d = generateProject({ moduleType: 'base', width: 600, height: 900, depth: 520, numDrawers: 4,
     hasDoors: false, numShelves: 0, hasCountertop: true })
   const fronts = byPrefix(d, 'GAV-FF')
-  it('sin travesaño frontal; sólo el trasero', () => {
-    assert.equal(byPrefix(d, 'TRAV-F').length, 0)
+  // ★ 2027-01-02 (T2): esta base lleva bancada (`hasCountertop:true` = piedra/porcelanato externa) → el motor agrega la
+  //   travessa frontal de apoyo. SIN bancada sigue «sólo el trasero», como antes.
+  it('CON bancada de piedra: travessa trasera + travessa frontal de apoyo (oculta tras los frentes)', () => {
+    assert.equal(byPrefix(d, 'TRAV-F').length, 1)
     assert.equal(byPrefix(d, 'TRAV-B').length, 1)
+    const f = byPrefix(d, 'TRAV-F')[0]
+    const frontFaceZ = Math.min(...fronts.map(x => x.z - x.thickness / 2))
+    assert.ok(f.z + f.thickness / 2 <= frontFaceZ, 'la travessa queda DETRÁS de los frentes, no asoma')
+  })
+  it('SIN bancada: sin travesaño frontal; sólo el trasero', () => {
+    const sin = generateProject({ moduleType: 'base', width: 600, height: 900, depth: 520, numDrawers: 4,
+      hasDoors: false, numShelves: 0, hasCountertop: false })
+    assert.equal(byPrefix(sin, 'TRAV-F').length, 0)
+    assert.equal(byPrefix(sin, 'TRAV-B').length, 1)
   })
   it('el último frente queda a ≤6mm del tampo (sin hueco que deje ver el travesaño)', () => {
     const gap = 900 - Math.max(...fronts.map(top))

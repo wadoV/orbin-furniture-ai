@@ -1621,8 +1621,9 @@ export default function Viewer3D({
         const tieHU = tiePlan.height * SCALE
         const topFlush = !tiePlan.front
         if (!topFlush) {
-          const trF = makeMesh(iW, tieHU, T, bodyColor, 'Travesaño Frontal', 'structural')
-          trF.position.set(xOffset, yBase + H - tieHU / 2, Dc - T / 2 - 20 * SCALE)
+          const frHU = tiePlan.frontHeight * SCALE   // ★ 2027-01-02: la frontal de apoyo de la piedra puede ser más baja que la trasera
+          const trF = makeMesh(iW, frHU, T, bodyColor, 'Travesaño Frontal', 'structural')
+          trF.position.set(xOffset, yBase + H - frHU / 2, Dc - T / 2 - 20 * SCALE)
           mGroup.add(trF)
         }
         const trB = makeMesh(iW, tieHU, T, bodyColor, 'Travesaño Trasero', 'structural')
@@ -1841,8 +1842,10 @@ export default function Viewer3D({
           mGroup.add(fm)
           if (!skipDrawerBox) {
             const lat = design.pieces.find(q => q.drawerGroupId === f.drawerGroupId && /^Lateral Caj/i.test(q.name))
-            const bot = design.pieces.find(q => q.drawerGroupId === f.drawerGroupId && q.type === 'drawer_bottom')
-            if (lat && bot) addDrawerBox(toVx(f.x), yBase + f.y * SCALE, bot.width * SCALE, lat.height * SCALE, boxDepthU, zCenter, dKey)
+            // ★ 2027-01-02 — el fondo de cajón va ENCASTRADO EN RANURA y mide menos que la caja (dorado 712 vs 738):
+            //   el ancho EXTERIOR de la caja sale de la testera (luz interior) + 2 laterales, ya no del fondo.
+            const end = design.pieces.find(q => q.drawerGroupId === f.drawerGroupId && /^Frente\/Trasera Caj/i.test(q.name))
+            if (lat && end) addDrawerBox(toVx(f.x), yBase + f.y * SCALE, (end.width + 2 * lat.thickness) * SCALE, lat.height * SCALE, boxDepthU, zCenter, dKey)
           }
         }
         // Montantes entre columnas de gavetas (DIV-GAV): vienen del despiece.
