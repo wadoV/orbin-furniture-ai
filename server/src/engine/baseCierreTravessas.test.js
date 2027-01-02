@@ -3,9 +3,13 @@ const test = require('node:test'); const assert = require('node:assert/strict')
 const { generateProject } = require('./closetEngine')
 const D = { moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18, backThickness: 6, materialId: 'mdf_18', numShelves: 0, numDrawers: 3, drawerHeight: 180, hasDoors: false, numDoors: 0, baseboard: true, baseboardHeight: 100 }
 const sig = (d) => d.pieces.map(p => `${p.name}:${p.width}x${p.height}x${p.thickness}x${p.quantity}`)
-test('dorado sin bancada = mismas piezas que con bancada; sin pieza de techo', () => {
+// ★ 2027-01-02 (T2, Eduardo): «hasCountertop ya no cambia la topología» (Ronda 2A · D3) deja de valer SOLO para la piedra con gavetas
+//   a ras del tampo: ahí el motor agrega la travessa frontal de apoyo. Todo lo demás del dorado es idéntico con y sin bancada.
+test('dorado sin bancada = las mismas piezas que con bancada MENOS la travessa frontal de apoyo de la piedra; sin pieza de techo', () => {
   const off = generateProject({ ...D, hasCountertop: false }), on = generateProject({ ...D, hasCountertop: true })
-  assert.deepEqual(sig(off), sig(on))
+  assert.deepEqual(sig(on).filter(x => !x.startsWith('Travesaño Frontal:')), sig(off))
+  assert.deepEqual(sig(on).filter(x => x.startsWith('Travesaño Frontal:')), ['Travesaño Frontal:764x43x18x1'])
+  assert.equal(on.pieces.length, off.pieces.length + 1)
   assert.equal(off.pieces.filter(p => p.type === 'techo').length, 0)
   const l = off.pieces.find(p => p.name === 'Lateral Izquierdo'); assert.equal(l.height, 720)
   assert.ok(off.pieces.filter(p => p.type === 'drawer_front').every(p => p.height === 193))

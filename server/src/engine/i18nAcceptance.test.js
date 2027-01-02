@@ -103,9 +103,11 @@ describe('ACEPTACIÓN POR IDIOMA — caso dorado con render', () => {
     globalThis.__mod = mod
   })
 
-  it('caso dorado en mm: 25 piezas y $233,94 (RATIFICADO 2026-12-29) — independiente del idioma', () => {
-    assert.equal(totals.pieceCount, 25)
-    assert.equal(totals.total.toFixed(2), '233.94')
+  // 2027-01-02 (fondo encastrado + travesaño frontal de apoyo de la piedra) — PENDIENTE de re-ratificación de Eduardo:
+  //   antes 25 piezas / $233,94 (ratificado 2026-12-29, re-estampado 2026-12-31) → ahora 26 piezas / $233,92.
+  it('caso dorado en mm: 26 piezas y $233,92 (2027-01-02, PENDIENTE de re-ratificación) — independiente del idioma', () => {
+    assert.equal(totals.pieceCount, 26)
+    assert.equal(totals.total.toFixed(2), '233.92')
   })
 
   for (const lang of ['PT', 'ES', 'EN']) {
@@ -115,10 +117,10 @@ describe('ACEPTACIÓN POR IDIOMA — caso dorado con render', () => {
       const html = nbsp(strip(H.renderPricing([globalThis.__mod], totals)))
       const T = H.translations[lang]
       // total según locale del idioma elegido
-      const expectedTotal = { PT: '$ 233,94', ES: '$233,94', EN: '$233.94' }[lang]
+      const expectedTotal = { PT: '$ 233,92', ES: '$233,92', EN: '$233.92' }[lang]
       assert.ok(html.includes(expectedTotal), `${lang}: falta el total «${expectedTotal}» en: ${html.slice(0, 400)}`)
       // contador de piezas con la etiqueta del idioma
-      assert.ok(html.includes(`25 ${T.pd_pieces_short}`), `${lang}: contador «25 ${T.pd_pieces_short}»`)
+      assert.ok(html.includes(`26 ${T.pd_pieces_short}`), `${lang}: contador «26 ${T.pd_pieces_short}»`)
       // etiquetas del desglose = catálogo del idioma
       for (const k of ['pd_materials', 'pd_hardware', 'pd_labor', 'pd_base_cost', 'pd_sale_price', 'pd_hardware_total']) {
         assert.ok(html.includes(T[k]), `${lang}: falta «${T[k]}» (${k})`)
@@ -158,7 +160,7 @@ describe('ACEPTACIÓN POR IDIOMA — caso dorado con render', () => {
     for (const unit of ['mm', 'cm', 'in']) {
       store.orbin_lang = 'PT'; store.orbin_unit = unit
       const html = nbsp(strip(H.renderPricing([globalThis.__mod], totals)))
-      assert.ok(html.includes('$ 233,94'), `unidad ${unit}: el total cambió`)
+      assert.ok(html.includes('$ 233,92'), `unidad ${unit}: el total cambió`)
     }
   })
 

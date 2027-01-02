@@ -12,4 +12,8 @@ test('sobrepuesto (nailed) sin tamponado → canto en los 4 lados', () => assert
 for (const tamponado of ['left', 'right', 'both']) {
   test(`sobrepuesto con tamponado ${tamponado} → sin canto`, () => assert.deepEqual(fondo({ backStyle: 'nailed', tamponado }).edgeBanding, {}))
 }
-test('el dorado conserva 25 piezas en el despiece', () => assert.equal(generateProject(B).cutList.length, 25))
+// ★ 2027-01-02 (T2): CON bancada de piedra el dorado suma la travessa frontal de apoyo (26); SIN bancada conserva las 25.
+test('el dorado SIN bancada conserva 25 piezas en el despiece; CON bancada de piedra, 26 (+ travessa frontal)', () => {
+  assert.equal(generateProject({ ...B, hasCountertop: false }).cutList.length, 25)
+  assert.equal(generateProject(B).cutList.length, 26)
+})

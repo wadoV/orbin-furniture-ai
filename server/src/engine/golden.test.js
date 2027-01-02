@@ -9,7 +9,7 @@ const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const { generateProject, estimateNesting } = require('./closetEngine')
 const { validateDesign } = require('./validator')
-const { MATERIAL, HARDWARE, BASEBOARD } = require('./constants')
+const { MATERIAL, HARDWARE, BASEBOARD, DRAWER_SYSTEM, STONE_SUPPORT_RAIL } = require('./constants')
 const { bundleClientEngine } = require('./clientBundle.helper')
 
 const GOLDEN = { moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18, backThickness: 6,
@@ -18,7 +18,8 @@ const GOLDEN = { moduleType: 'base', width: 800, height: 720, depth: 580, thickn
 const W = 800, H = 720, D = 580, T = 18, BH = 100
 const Vw = W - 2 * T                                    // 764
 
-const d = generateProject(GOLDEN)
+const d = generateProject(GOLDEN)                                   // CON bancada (piedra/porcelanato externa): hasCountertop:true
+const dSin = generateProject({ ...GOLDEN, hasCountertop: false })   // SIN bancada
 const byName = (n) => d.pieces.filter(p => p.name === n)
 const one = (n) => { const a = byName(n); assert.equal(a.length, 1, n); return a[0] }
 const dims = (p) => [p.width, p.height]
@@ -33,7 +34,31 @@ describe('CASO DORADO — base 800×720×580 · 3 gavetas', () => {
     assert.deepEqual([MATERIAL.PLATE_WIDTH, MATERIAL.PLATE_HEIGHT, MATERIAL.SAW_KERF, MATERIAL.NESTING_MARGIN], [2750, 1840, 4, 10])
   })
 
-  it('19 piezas (el README decía 14)', () => assert.equal(d.pieces.length, 19))
+  it('SIN bancada: 19 piezas (25 filas de despiece), sin travessa frontal — T2 no cambia el dorado sin piedra', () => {
+    assert.equal(dSin.pieces.length, 19)
+    assert.equal(dSin.cutList.length, 25)
+    assert.equal(dSin.pieces.filter(p => p.name === 'Travesaño Frontal').length, 0)
+  })
+
+  it('CON bancada de piedra: 20 piezas (26 filas) = las 19 + la travessa frontal de apoyo (T2 2027-01-02)', () => {
+    assert.equal(d.pieces.length, 20)
+    assert.equal(d.cutList.length, 26)
+    const sinFront = d.pieces.filter(p => p.name !== 'Travesaño Frontal').map(p => `${p.id}|${p.name}|${p.width}x${p.height}x${p.thickness}`)
+    assert.deepEqual(sinFront.map(x => x.split('|').slice(1).join('|')), dSin.pieces.map(p => `${p.name}|${p.width}x${p.height}x${p.thickness}`),
+      'salvo la travessa frontal, las piezas son las mismas que sin bancada')
+  })
+
+  it('travessa frontal de apoyo: pieza de estructura 764 × 43 (sobre la caja superior quedan 43 mm, no caben los 70), declarada con aviso', () => {
+    const f = one('Travesaño Frontal')
+    assert.equal(f.type, 'tie_strip')
+    assert.deepEqual([f.width, f.height, f.thickness], [Vw, 43, T])
+    assert.ok(Math.abs(f.y + f.height / 2 - H) <= 0.5, 'arriba al ras de la cara inferior de la piedra (±0,5 por el redondeo de centros de makePiece)')
+    const top3 = Math.max(...d.pieces.filter(p => p.type === 'drawer_box').map(p => p.y + p.height / 2))
+    assert.ok(f.y - f.height / 2 - top3 >= STONE_SUPPORT_RAIL.CLEARANCE_ABOVE_BOX - 1, 'sin invadir la caja superior')
+    const adj = d.specAdjustments.filter(a => a.code === 'STONE_FRONT_RAIL_REDUCED')
+    assert.equal(adj.length, 1)
+    assert.deepEqual([adj[0].params.requested, adj[0].params.applied, adj[0].severity], [70, 43, 'warning'])
+  })
 
   it('laterales al suelo D×H', () => {
     assert.deepEqual(dims(one('Lateral Izquierdo')), [D, H])
@@ -65,12 +90,12 @@ describe('CASO DORADO — base 800×720×580 · 3 gavetas', () => {
     for (const p of fr) assert.deepEqual(dims(p), [760, 193])
   })
 
-  it('cajas: ancho 738, testeras 702, largo = corredera 500', () => {
+  it('cajas: ancho 738, testeras 702, largo = corredera 500; FONDO ENCASTRADO EN RANURA 712 × 474 (luz 702×464 + 2·6 − 2·1)', () => {
     assert.equal(d.drawerBox.outerWidth, Vw - HARDWARE.DRAWER_SLIDE_TOTAL)
     for (const i of [1, 2, 3]) {
       assert.equal(one(`Lateral Cajón ${i}`).width, 500)
       assert.equal(one(`Frente/Trasera Cajón ${i}`).width, 738 - 2 * T)
-      assert.deepEqual(dims(one(`Fondo Cajón ${i}`)), [738, 500])
+      assert.deepEqual(dims(one(`Fondo Cajón ${i}`)), [712, 474])   // antes 738 × 500 (clavado por debajo, a huella completa)
     }
     for (const i of [1, 2]) assert.equal(one(`Lateral Cajón ${i}`).height, 153)   // T1: frente 193 − 40
   })
@@ -86,6 +111,28 @@ describe('CASO DORADO — base 800×720×580 · 3 gavetas', () => {
     assert.equal((d.specAdjustments || []).filter(a => a.code === 'DRAWER_BOX_CLAMPED_TIE_RAIL').length, 0)
   })
 
+  it('T1 · fondo de cajón encastrado: constantes en la SSOT y medida = luz interior + ranura − holgura, por lado, en ambos ejes', () => {
+    const DS = DRAWER_SYSTEM
+    assert.deepEqual([DS.BOTTOM_GROOVE_WIDTH, DS.BOTTOM_GROOVE_DEPTH, DS.BOTTOM_GROOVE_INSET, DS.BOTTOM_GROOVE_CLEARANCE, DS.BOTTOM_GROOVE_THICKNESS], [7, 6, 12, 1, 6])
+    for (const i of [1, 2, 3]) {
+      const luzX = one(`Frente/Trasera Cajón ${i}`).width            // 702
+      const luzZ = one(`Lateral Cajón ${i}`).width - 2 * T           // 464
+      const f = one(`Fondo Cajón ${i}`)
+      assert.deepEqual([luzX, luzZ], [702, 464])
+      assert.equal(f.width, luzX + 2 * DS.BOTTOM_GROOVE_DEPTH - 2 * DS.BOTTOM_GROOVE_CLEARANCE)
+      assert.equal(f.height, luzZ + 2 * DS.BOTTOM_GROOVE_DEPTH - 2 * DS.BOTTOM_GROOVE_CLEARANCE)
+      assert.equal(f.thickness, 6)
+      // el fondo queda dentro de la ranura: su cara inferior a 12 mm + 0,5 de juego del borde inferior de la caja (±1 por redondeo de makePiece)
+      const boxBottom = one(`Lateral Cajón ${i}`).y - one(`Lateral Cajón ${i}`).height / 2
+      assert.ok(Math.abs((f.y - f.thickness / 2) - (boxBottom + DS.BOTTOM_GROOVE_INSET + 0.5)) <= 1)
+      assert.match(f.notes, /encastrado en ranura 7×6/)
+    }
+    const adj = d.specAdjustments.filter(a => a.code === 'DRAWER_BOTTOM_SLOTTED')
+    assert.equal(adj.length, 1, 'la construcción se declara UNA vez por diseño')
+    assert.equal(adj[0].severity, 'info')
+    assert.equal(d.specAdjustments.filter(a => a.code === 'DRAWER_BOTTOM_NOT_SLOTTED').length, 0)
+  })
+
   it('medidas validadas: interno 764, fondo del mueble 764×532 de 6', () => {
     assert.equal(Vw, 764)
     const f = one('Fondo')
@@ -99,12 +146,13 @@ describe('CASO DORADO — base 800×720×580 · 3 gavetas', () => {
     assert.deepEqual([fr(abs).cutWidth, fr(abs).cutHeight], [756, 189])
   })
 
-  it('BOM: 3 pares de correderas 500, 0 bisagras, 16 confirmat', () => {
+  it('BOM: 3 pares de correderas 500, 0 bisagras, 20 confirmat (16 + 4 de la travessa frontal de apoyo)', () => {
     const h = (t) => d.hardware.find(x => x.type === t)
     assert.deepEqual([h('Corredica Telescopica').quantity, h('Corredica Telescopica').unit], [3, 'par'])
     assert.match(h('Corredica Telescopica').description, /500mm/)
     assert.equal(h('Dobradica'), undefined)
-    assert.equal(h('Parafuso Confirmat').quantity, 16)
+    assert.equal(h('Parafuso Confirmat').quantity, 20)
+    assert.equal(dSin.hardware.find(x => x.type === 'Parafuso Confirmat').quantity, 16, 'sin bancada no se mueve')
   })
 
   it('nesting: 1 placa de 18 + 1 de 6 sobre área útil (2750−20)×(1840−20)', () => {

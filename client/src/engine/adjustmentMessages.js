@@ -213,6 +213,29 @@ const ADJUSTMENT_TEMPLATES = {
     'Móvel de gavetas: {requested} prateleira(s) intermediária(s) pedida(s) foi(ram) substituída(s) por {rails} travessa(s) frontal(is) de 50 mm entre as frentes de gaveta.',
     'Drawer unit: {requested} requested middle shelf(ves) replaced by {rails} 50 mm front rail(s) between the drawer fronts.'
   ],
+  // ★ 2027-01-02 (Eduardo, revisión de taller del dorado) — fondo de cajón ENCASTRADO EN RANURA por defecto.
+  DRAWER_BOTTOM_SLOTTED: [
+    'Fondos de cajón encastrados en ranura de {slotWidth} mm de ancho × {slotDepth} mm de profundidad, a {inset} mm del borde inferior de laterales y testeras. Medida del fondo = luz interior + {slotDepth} mm − {clearance} mm por lado, en ambos ejes (espesor {thickness} mm).',
+    'Fundos de gaveta encaixados em rasgo de {slotWidth} mm de largura × {slotDepth} mm de profundidade, a {inset} mm da borda inferior de laterais e testeiras. Medida do fundo = vão interno + {slotDepth} mm − {clearance} mm por lado, nos dois eixos (espessura {thickness} mm).',
+    'Drawer bottoms are set in a {slotWidth} mm wide × {slotDepth} mm deep groove, {inset} mm from the bottom edge of the sides and ends. Bottom size = inside opening + {slotDepth} mm − {clearance} mm per side, on both axes ({thickness} mm thick).'
+  ],
+  // El motivo viaja en params.reason → se traduce a {reasonText} en localizeAdjustment (una plantilla por CÓDIGO: contrato i18n).
+  DRAWER_BOTTOM_NOT_SLOTTED: [
+    'Fondos de cajón a huella completa (clavado/atornillado, sin ranura): {reasonText}.',
+    'Fundos de gaveta em toda a pegada (pregado/parafusado, sem rasgo): {reasonText}.',
+    'Drawer bottoms at full footprint (nailed/screwed, no groove): {reasonText}.'
+  ],
+  // ★ 2027-01-02 — travessa frontal de apoyo de la encimera de piedra (no cabe entera / no cabe).
+  STONE_FRONT_RAIL_REDUCED: [
+    'Encimera de piedra: la travessa frontal de apoyo se redujo de {requested} a {applied} mm de alto porque sobre la caja de la gaveta superior solo quedan {room} mm hasta la piedra. Se sacrificó altura de travessa; las cajas no se tocaron.',
+    'Tampo de pedra: a travessa frontal de apoio foi reduzida de {requested} para {applied} mm de altura porque sobre a caixa da gaveta superior restam só {room} mm até a pedra. Sacrificou-se altura da travessa; as caixas não foram alteradas.',
+    'Stone countertop: the front support rail was reduced from {requested} to {applied} mm tall because only {room} mm remain above the top drawer box up to the stone. Rail height was sacrificed; the boxes were not changed.'
+  ],
+  STONE_FRONT_RAIL_OMITTED: [
+    'Encimera de piedra: NO se agregó la travessa frontal de apoyo porque sobre la caja de la gaveta superior solo quedan {room} mm (mínimo {min} mm). La piedra apoya sus frentes sobre los frentes de gaveta: reducir la altura de gaveta o usar apoyo de obra.',
+    'Tampo de pedra: NÃO foi adicionada a travessa frontal de apoio porque sobre a caixa da gaveta superior restam só {room} mm (mínimo {min} mm). A pedra apoia a frente sobre as frentes de gaveta: reduzir a altura da gaveta ou usar apoio de obra.',
+    'Stone countertop: the front support rail was NOT added because only {room} mm remain above the top drawer box (minimum {min} mm). The stone front edge rests on the drawer fronts: reduce the drawer height or provide support on site.'
+  ],
   DRAWER_COLUMNS_FROM_DIVIDERS: [
     'Con {dividers} divisor(es) las gavetas se distribuyen en {cols} columnas (una por vano).',
     'Com {dividers} divisor(es) as gavetas são distribuídas em {cols} colunas (uma por vão).',
@@ -270,6 +293,16 @@ export function localizeAdjustment(adj, lang) {
       depth:  { ES: 'la profundidad',  PT: 'a profundidade',  EN: 'depth' }
     }
     p.fieldLabel = labels[p.field]?.[L] || p.field
+  }
+
+  // ★ 2027-01-02 — motivo por el que el fondo de cajón NO va ranurado (params.reason). Motivo desconocido → cae al message.
+  if (code === 'DRAWER_BOTTOM_NOT_SLOTTED' && !p.reasonText) {
+    const reasons = {
+      screwed_15mm: { ES: `el fondo estructural de 15 mm (carga pesada) no entra en la ranura de ${p.slotWidth ?? 7} mm`, PT: `o fundo estrutural de 15 mm (carga pesada) não entra no rasgo de ${p.slotWidth ?? 7} mm`, EN: `the 15 mm structural bottom (heavy load) does not fit a ${p.slotWidth ?? 7} mm groove` },
+      thin_side:    { ES: 'el espesor de lateral/testera no deja pared suficiente tras la ranura', PT: 'a espessura de lateral/testeira não deixa parede suficiente atrás do rasgo', EN: 'the side/end thickness leaves too little wall behind the groove' },
+      short_box:    { ES: 'la caja es demasiado baja para ranurar sin dejar pared por encima', PT: 'a caixa é baixa demais para rasgar sem deixar parede por cima', EN: 'the box is too low to groove without leaving wall above' },
+    }
+    if (reasons[p.reason]) p.reasonText = reasons[p.reason][L]
   }
 
   // ★ Tarea 6 · A: etiquetas legibles para los avisos de completado de especificación.

@@ -14,11 +14,11 @@ const mods = stampPieceCodes([{ ...generateProject({ ...DORADO, hasCountertop: t
 const t = (k) => translations.ES[k] ?? k
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
-test('etiquetas: 25 páginas con el código único, sin QR; el logo agrega imagen y sin logo no hay imagen', () => {
+test('etiquetas: 26 páginas con el código único, sin QR; el logo agrega imagen y sin logo no hay imagen', () => {
   const pieces = extractPieces(mods)
   const sin = buildEtiquetasDoc({ pieces, lang: 'ES', t, logo: null })
   const con = buildEtiquetasDoc({ pieces, lang: 'ES', t, logo: { dataUrl: PNG, w: 1, h: 1 } })
-  assert.equal(sin.getNumberOfPages(), 25)
+  assert.equal(sin.getNumberOfPages(), 26)   // 2027-01-02 (T2): dorado con bancada de piedra = 25 + travesaño frontal
   const sa = sin.output(), ca = con.output()
   assert.ok(!/QR/.test(sa) && !/QR/.test(ca), 'no debe quedar texto «QR»')
   assert.ok(!/\/Subtype\s*\/Image/.test(sa), 'sin logo no hay imagen')
@@ -49,10 +49,11 @@ test('BOM CSV: encabezados, líneas y total', () => {
 // ★ Fase 3 · R3A — DORADO RATIFICADO 2026-12-29 (auditado por Céu; ratificado por el dueño con los ajustes de costos).
 //   Precio desde el despiece real de 25 piezas: 3,3093 m² de MDF 18 + 1,5134 m² de fondos de 6 mm a «Fondo HDF» (6 USD/m²),
 //   17,426 m de tapacanto y mano de obra a 8,73 USD/m². Antes (envolvente): $191,43 / $227,42. Derivación: claude/FASE3_R3A_AJUSTES_INFORME_2026-12-29.md.
-test('dorado RATIFICADO 2026-12-29: $244,66 sin bancada · $280,63 con bancada — precio desde el despiece', () => {
+// Ratificado 2026-12-29/31: $244,66 / $280,63. 2027-01-02 (fondo encastrado + apoyo de piedra) — PENDIENTE de re-ratificación: $242,25 / $280,62.
+test('dorado 2027-01-02 (pendiente de re-ratificación): $242,25 sin bancada · $280,62 con bancada de piedra — precio desde el despiece', () => {
   const sin = stampPieceCodes([{ ...generateProject({ ...DORADO, hasCountertop: false }), id: 'M1' }])
-  assert.equal(calculateQuote(sin).finalPrice, 244.66)
-  assert.equal(calculateQuote(mods).finalPrice, 280.63)
+  assert.equal(calculateQuote(sin).finalPrice, 242.25)
+  assert.equal(calculateQuote(mods).finalPrice, 280.62)
 })
 
 test('T3 · folha de corte: lleva la columna CÓDIGO con los códigos únicos del dorado (comprimidos, sin truncar)', async () => {

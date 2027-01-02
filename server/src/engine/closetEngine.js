@@ -18,7 +18,7 @@ const FurnitureMath = require('../ai/furnitureMathSpecs')
 //   Generador y validador leen el MISMO MATERIAL y el MISMO HARDWARE para evitar
 //   que el motor genere piezas que su propio validador rechaza (P0 resuelto 2026-07-19).
 const { MATERIAL, HARDWARE, BASEBOARD, PANEL_VISTA, AEREO, STRUCTURAL_LIMITS, EDGE_BANDING, resolvePlate, resolveWorkshopPlate, resolveKerf, INSET_LIMITS,
-  ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE, DRAWER_SYSTEM } = require('./constants')
+  ENGINE_VERSION, PIECE_FRAME_VERSION, ORIENTATION_BY_TYPE, DRAWER_SYSTEM, STONE_SUPPORT_RAIL } = require('./constants')
 // ★ ADITIVO F2 2026-10-29 — topología 'panel': pieza plana suelta, sin carcasa.
 const { generateLoosePanel } = require('./loosePanel')
 const { generateBaseRegrueso } = require('./baseRegrueso')
@@ -329,6 +329,89 @@ function drawerBoxHeightFor(frontHeight) {
   return Math.max(40, Math.round(frontHeight - DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION))
 }
 
+/**
+ * ★ 2027-01-02 — FONDO DE CAJÓN ENCASTRADO EN RANURA (revisión de taller del dorado, Eduardo).
+ * Antes el fondo salía clavado por debajo a huella completa (dorado 738×500). Ahora, por defecto, va
+ * encastrado en una ranura de `BOTTOM_GROOVE_WIDTH` (7) × `BOTTOM_GROOVE_DEPTH` (6) mm, a
+ * `BOTTOM_GROOVE_INSET` (12) mm del borde inferior de laterales y testeras:
+ *     medida del fondo = luz interior + BOTTOM_GROOVE_DEPTH − BOTTOM_GROOVE_CLEARANCE, POR LADO, en ambos ejes
+ *     dorado: luz 702 × 464 → 702 + 12 − 2 = 712 · 464 + 12 − 2 = 474 · espesor 6
+ * Si la construcción NO admite la ranura, el fondo queda a huella completa (clavado/atornillado, como antes)
+ * y se devuelve el `reason` para que el motor lo declare con un aviso — nunca en silencio:
+ *   · 'screwed_15mm' — fondo estructural de 15 mm (carga pesada): no entra en una ranura de 7 mm (elección del usuario)
+ *   · 'thin_side'    — espesor de lateral/testera tal que tras la ranura queda menos de BOTTOM_GROOVE_MIN_WALL
+ *   · 'short_box'    — la caja es tan baja que la ranura no deja pared por encima
+ * @returns {{ slotted: boolean, reason: (string|null), w: number, d: number, t: number, yOffset: number }}
+ *   `yOffset` = distancia del borde inferior de la caja al CENTRO del fondo.
+ */
+function drawerBottomFor({ style, T, boxOuterW, boxD, boxH }) {
+  const DS = DRAWER_SYSTEM
+  const screwed = style === 'screwed_15mm'
+  const full = (reason) => ({ slotted: false, reason, w: boxOuterW, d: boxD, t: screwed ? DS.BOTTOM_SCREWED_THICKNESS : DS.BOTTOM_GROOVE_THICKNESS, yOffset: 3 })
+  if (screwed) return full('screwed_15mm')
+  if (T - DS.BOTTOM_GROOVE_DEPTH < DS.BOTTOM_GROOVE_MIN_WALL) return full('thin_side')
+  if (boxH < DS.BOTTOM_GROOVE_INSET + DS.BOTTOM_GROOVE_WIDTH + DS.BOTTOM_GROOVE_MIN_WALL) return full('short_box')
+  const grow = 2 * (DS.BOTTOM_GROOVE_DEPTH - DS.BOTTOM_GROOVE_CLEARANCE)
+  return {
+    slotted: true, reason: null,
+    w: (boxOuterW - 2 * T) + grow,
+    d: (boxD - 2 * T) + grow,
+    t: DS.BOTTOM_GROOVE_THICKNESS,
+    yOffset: DS.BOTTOM_GROOVE_INSET + DS.BOTTOM_GROOVE_WIDTH / 2,
+  }
+}
+
+/** Nota de pieza (ES) del fondo de cajón — viaja en `cutList[].notes`. La declaración ES/PT/EN va por código (specAdjustments). */
+function drawerBottomNote(b) {
+  const DS = DRAWER_SYSTEM
+  if (b.slotted) return `Fondo encastrado en ranura ${DS.BOTTOM_GROOVE_WIDTH}×${DS.BOTTOM_GROOVE_DEPTH} mm a ${DS.BOTTOM_GROOVE_INSET} mm del borde inferior · medida = luz interior + ${DS.BOTTOM_GROOVE_DEPTH} − ${DS.BOTTOM_GROOVE_CLEARANCE} mm por lado (${b.w}×${b.d}×${b.t})`
+  return b.reason === 'screwed_15mm'
+    ? 'Fondo estructural atornillado 15mm (carga pesada) — a huella completa, sin ranura'
+    : 'Fondo clavado a huella completa — la geometría no admite la ranura'
+}
+
+/**
+ * ★ 2027-01-02 — «encimera de piedra declarada»: módulo base con bancada (`hasCountertop`) que NO es de MDF propio.
+ * Es la MISMA definición que ya usa el BOM («Bancada (externa) — pedra/porcelanato») y la UI («Piedra/porcelanato
+ * (externa)»): una sola fuente. `hasCountertop:false` o `countertopMaterial:'mdf'` → sin piedra.
+ */
+function isStoneCountertop(cfg) {
+  return cfg.moduleType === 'base' && !!cfg.hasCountertop && cfg.countertopMaterial !== 'mdf'
+}
+
+/** Agrega un specAdjustment UNA sola vez por diseño (mismo `code`): los fondos de N cajones se declaran una vez. */
+function pushAdjustmentOnce(cfg, adj) {
+  const cur = cfg.specAdjustments || []
+  if (cur.some(a => a && a.code === adj.code)) return
+  cfg.specAdjustments = [...cur, adj]
+}
+
+/** Declara la construcción del fondo de cajón (ES en `message`; ES/PT/EN por código en el cliente — contrato i18n). */
+function declareDrawerBottom(cfg, bottom) {
+  const DS = DRAWER_SYSTEM
+  if (bottom.slotted) {
+    pushAdjustmentOnce(cfg, {
+      code: 'DRAWER_BOTTOM_SLOTTED', severity: 'info', field: 'drawerBottomStyle',
+      params: { slotWidth: DS.BOTTOM_GROOVE_WIDTH, slotDepth: DS.BOTTOM_GROOVE_DEPTH, inset: DS.BOTTOM_GROOVE_INSET, clearance: DS.BOTTOM_GROOVE_CLEARANCE, thickness: DS.BOTTOM_GROOVE_THICKNESS },
+      message: `Fondos de cajón encastrados en ranura de ${DS.BOTTOM_GROOVE_WIDTH} mm de ancho × ${DS.BOTTOM_GROOVE_DEPTH} mm de profundidad, a ${DS.BOTTOM_GROOVE_INSET} mm del borde inferior de laterales y testeras. Medida del fondo = luz interior + ${DS.BOTTOM_GROOVE_DEPTH} mm − ${DS.BOTTOM_GROOVE_CLEARANCE} mm por lado, en ambos ejes (espesor ${DS.BOTTOM_GROOVE_THICKNESS} mm).`
+    })
+  } else {
+    const byReason = {
+      screwed_15mm: 'el fondo estructural de 15 mm (carga pesada) no entra en la ranura de 7 mm',
+      thin_side: 'el espesor de lateral/testera no deja pared suficiente tras la ranura',
+      short_box: 'la caja es demasiado baja para ranurar sin dejar pared por encima',
+    }
+    pushAdjustmentOnce(cfg, {
+      code: 'DRAWER_BOTTOM_NOT_SLOTTED',
+      // El fondo estructural de 15 mm es elección explícita del usuario → 'info'. Un fondo que el motor
+      // tuvo que dejar clavado porque la geometría no admite la ranura cambia lo que el taller esperaba → 'warning'.
+      severity: bottom.reason === 'screwed_15mm' ? 'info' : 'warning', field: 'drawerBottomStyle',
+      params: { reason: bottom.reason, slotWidth: DS.BOTTOM_GROOVE_WIDTH, slotDepth: DS.BOTTOM_GROOVE_DEPTH, thickness: bottom.t },
+      message: `Fondos de cajón a huella completa (clavado/atornillado, sin ranura): ${byReason[bottom.reason] || bottom.reason}.`
+    })
+  }
+}
+
 function pickSlideDepth(availableDepth) {
   let best = 0
   for (const len of HARDWARE.SLIDE_LENGTHS) {
@@ -517,7 +600,10 @@ function generateDeskFurniture(cfg) {
     if (boxOuterW > 2 * T && boxInnerW > 10 && boxH > 20 && boxD > 0) {
       pieces.push({ ...makePiece(nextId('GAV-LAT'), `Lateral Cajon ${i+1}`, 'drawer_box', boxD, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { top: true } /* ★ canto SUPERIOR del lateral de cajón: descuenta alto */), orientation: 'x', instances: drawerSideInstances(pedCenterX, yPos, D/2, boxOuterW, T), drawerGroupId: drawerId })
       pieces.push({ ...makePiece(nextId('GAV-EST'), `Frente/Trasera Cajon ${i+1}`, 'drawer_box', boxInnerW, boxH, T, 2, pedCenterX, yPos, D/2, 'horizontal', { front: true }), orientation: 'z', instances: drawerEndInstances(pedCenterX, yPos, D/2, boxD, T), drawerGroupId: drawerId })
-      pieces.push({ ...makePiece(nextId('GAV-FUNDO'), `Fondo Cajon ${i+1}`, 'drawer_bottom', boxOuterW, boxD, 6, 1, pedCenterX, yPos - boxH/2 + 3, D/2, 'horizontal', { none: true }), drawerGroupId: drawerId })
+      // ★ 2027-01-02 — fondo encastrado en ranura (regla única del motor: drawerBottomFor)
+      const _bot = drawerBottomFor({ style: cfg.drawerBottomStyle, T, boxOuterW, boxD, boxH })
+      declareDrawerBottom(cfg, _bot)
+      pieces.push({ ...makePiece(nextId('GAV-FUNDO'), `Fondo Cajon ${i+1}`, 'drawer_bottom', _bot.w, _bot.d, _bot.t, 1, pedCenterX, yPos - boxH/2 + _bot.yOffset, D/2, 'horizontal', { none: true }), drawerGroupId: drawerId, notes: drawerBottomNote(_bot) })
     }
   }
 
@@ -1121,6 +1207,7 @@ function generateFurniture(params) {
     return { boxD: slide, boxZ: (_railFrontBackZ + _railBackFrontZ) / 2 }
   }
   let _maxBoxFrontZ = -Infinity   // ★ T3: frente más adelantado de las cajas (límite trasero de las travessas entre gavetas)
+  let _maxBoxTopY = -Infinity     // ★ 2027-01-02: cara superior de la caja más alta (límite inferior de la travessa de apoyo de piedra)
   const _boxFit = []
   for (let i = 0; i < numDrawers; i++) {
     const rowIdx0 = isHorizontal ? Math.floor(i / cols) : i
@@ -1242,7 +1329,6 @@ function generateFurniture(params) {
       const rawBoxHeight = drawerBoxHeightFor(frontH)
 
       // ★ ADITIVO 2026-10-13 — Tipo de fondo según configuración
-      const bottomThickness = (cfg.drawerBottomStyle === 'screwed_15mm') ? 15 : 6
       let boxZ = D/2 + BT/2
 
       // ★ FIX 2026-12-21 (QA en vivo: "el último cajón pierde 131 mm") — reemplaza el clamp
@@ -1271,6 +1357,7 @@ function generateFurniture(params) {
       const ownBoxHeight = Math.max(40, Math.min(rawBoxHeight, Math.floor(boxCeilingY - boxBottomY)))
       const individualBoxHeight = (_equalBox[i] != null) ? Math.min(ownBoxHeight, _equalBox[i]) : ownBoxHeight   // T1: cajas parejas
       const boxY = boxBottomY + individualBoxHeight/2
+      _maxBoxTopY = Math.max(_maxBoxTopY, boxBottomY + individualBoxHeight)   // ★ 2027-01-02
       if (individualBoxHeight < ownBoxHeight) {
         cfg.specAdjustments = [...(cfg.specAdjustments || []), {
           code: 'DRAWER_BOX_EQUALIZED', severity: 'info', field: 'numDrawers',
@@ -1311,18 +1398,51 @@ function generateFurniture(params) {
           drawerGroupId: drawerId
         })
 
-        const bottomNotes = (cfg.drawerBottomStyle === 'screwed_15mm')
-          ? 'Fondo estructural atornillado 15mm (carga pesada)'
-          : 'Fondo ranurado 6mm (estándar)'
+        // ★ 2027-01-02 — fondo ENCASTRADO EN RANURA por defecto (medida = luz interior + ranura − holgura, por lado).
+        //   La caja manda: se calcula sobre la caja YA resuelta (altura/profundidad finales), no sobre la pedida.
+        const bottom = drawerBottomFor({ style: cfg.drawerBottomStyle, T, boxOuterW, boxD, boxH: individualBoxHeight })
+        declareDrawerBottom(cfg, bottom)
 
         pieces.push({
-          ...makePiece(nextId('GAV-FUNDO'), `Fondo Cajón ${i+1}`, 'drawer_bottom', boxOuterW, boxD, bottomThickness, 1, xPos, boxBottomY + 3, boxZ, 'horizontal', { none: true }),
+          ...makePiece(nextId('GAV-FUNDO'), `Fondo Cajón ${i+1}`, 'drawer_bottom', bottom.w, bottom.d, bottom.t, 1, xPos, boxBottomY + bottom.yOffset, boxZ, 'horizontal', { none: true }),
           drawerGroupId: drawerId,
-          notes: bottomNotes
+          notes: drawerBottomNote(bottom)
         })
       } else {
         console.warn(`[Engine] Cajón ${i+1}: caja imposible (boxOuterW=${boxOuterW}, boxInnerW=${boxInnerW}) — solo frente generado.`)
       }
+    }
+  }
+
+  // ★ 2027-01-02 (Eduardo, revisión de taller del dorado) — TRAVESSA FRONTAL DE APOYO PARA ENCIMERA DE PIEDRA.
+  //   Con las gavetas a ras del tampo (drawerTopFlush) no hay TRAV-F: la piedra apoyaría sobre los frentes.
+  //   Con piedra declarada (isStoneCountertop) se agrega la travessa frontal, como pieza de estructura
+  //   (tie_strip, misma familia/nombre/id-base que TRAV-F: «Travesaño Frontal»). Alto = tieH si cabe sobre la caja
+  //   superior (+1 mm de luz); si no, el que quepa (≥ STONE_SUPPORT_RAIL.MIN_HEIGHT) con aviso; si ni eso, se omite
+  //   con aviso. Se sacrifica ALTURA DE TRAVESSA, nunca altura de caja (regla frente − 40 ya ratificada).
+  //   Sin piedra, o con TRAV-F ya presente (puertas, estante superior, cava45, topTieRails): no hace nada.
+  if (countertopTies && drawerTopFlush && isStoneCountertop(cfg)) {
+    const room = Math.floor(H - STONE_SUPPORT_RAIL.CLEARANCE_ABOVE_BOX - (Number.isFinite(_maxBoxTopY) ? _maxBoxTopY : 0))
+    const applied = Math.min(tieH, room)
+    if (applied >= STONE_SUPPORT_RAIL.MIN_HEIGHT) {
+      pieces.push(makePiece(nextId('TRAV-F'), 'Travesaño Frontal', 'tie_strip', internalWidth - PV, applied, T, 1,
+        W/2, H - applied/2, tieFrontFace - T/2 - cavaSlotSetback, 'horizontal', { front: true },
+        'Apoyo frontal de la encimera de piedra/porcelanato (estructura)'))
+      if (applied < tieH) {
+        cfg.specAdjustments = [...(cfg.specAdjustments || []), {
+          code: 'STONE_FRONT_RAIL_REDUCED', severity: 'warning', field: 'countertopMaterial',
+          requested: tieH, applied,
+          params: { requested: tieH, applied, room },
+          message: `Encimera de piedra: la travessa frontal de apoyo se redujo de ${tieH} a ${applied} mm de alto porque sobre la caja de la gaveta superior solo quedan ${room} mm hasta la piedra. Se sacrificó altura de travessa; las cajas no se tocaron.`
+        }]
+      }
+    } else {
+      cfg.specAdjustments = [...(cfg.specAdjustments || []), {
+        code: 'STONE_FRONT_RAIL_OMITTED', severity: 'warning', field: 'countertopMaterial',
+        requested: tieH, applied: 0,
+        params: { requested: tieH, room: Math.max(0, room), min: STONE_SUPPORT_RAIL.MIN_HEIGHT },
+        message: `Encimera de piedra: NO se agregó la travessa frontal de apoyo porque sobre la caja de la gaveta superior solo quedan ${Math.max(0, room)} mm (mínimo ${STONE_SUPPORT_RAIL.MIN_HEIGHT} mm). La piedra apoya sus frentes sobre los frentes de gaveta: reducir la altura de gaveta o usar apoyo de obra.`
+      }]
     }
   }
 
@@ -2060,7 +2180,7 @@ function generateHardwareBOM(cfg, pieces = []) {
 
   // Bancada: si no se genera en MDF, es suministro externo — debe constar en el BOM
   if (cfg.moduleType === 'base' && cfg.hasCountertop) {
-    if (cfg.countertopMaterial === 'mdf') {
+    if (!isStoneCountertop(cfg)) {
       bom.push({ type: 'Canto ABS 2mm', description: 'Fita ABS 2mm p/ bancada MDF (perimetro)', quantity: 1, unit: 'rolo' })
     } else {
       bom.push({ type: 'Bancada (externa)', description: 'Bancada pedra/porcelanato — fornecimento e instalacao externos', quantity: 1, unit: 'un' })
@@ -2212,11 +2332,15 @@ function generateProject(params) {
     //   del despiece y llegando a ENMASCARAR geometría imposible.
     //   `null` = el motor decidió que la caja NO es fabricable (sin corredera que quepa).
     const _gavLat   = pieces.find(p => p.type === 'drawer_box' && /GAV-LAT/.test(p.id))
+    // ★ 2027-01-02 — el ancho EXTERIOR de la caja ya NO sale del fondo: el fondo va encastrado en ranura y mide
+    //   menos que la caja (dorado 712 vs 738). Sale de la testera (luz interior) + los 2 laterales de la MISMA caja.
+    //   `null` cuando no hay fondo/testera de esa caja (mismo criterio que antes: sin fondo no hay caja completa).
+    const _gavEst   = pieces.find(p => p.type === 'drawer_box' && /GAV-EST/.test(p.id))
     const _gavFundo = pieces.find(p => p.type === 'drawer_bottom')
     const drawerBoxSpec = _gavLat ? {
       depth:         _gavLat.width,      // profundidad = largo de la corredera comercial
       height:        _gavLat.height,
-      outerWidth:    _gavFundo ? _gavFundo.width : null,
+      outerWidth:    (_gavFundo && _gavEst) ? _gavEst.width + 2 * _gavLat.thickness : null,
       wallThickness: _gavLat.thickness,
     } : null
 
@@ -2352,7 +2476,7 @@ function loadPreset(presetName, overrides = {}) {
 }
 
 module.exports = {
-  backPanelEdgeBanding, backPanelMount,
+  backPanelEdgeBanding, backPanelMount, drawerBottomFor, isStoneCountertop,
   generateProject,
   generateProjectAutoSplit,
   generateFurniture,

@@ -11,7 +11,10 @@ const { completeSpec } = createRequire(import.meta.url)('../../../server/src/eng
 const BASE = { ...DEFAULTS, moduleType: 'base', width: 800, height: 720, depth: 580, numShelves: 0, numDrawers: 3, hasDoors: false, numDoors: 0 }
 const CASES = {
   'dorado (3 gavetas, sin puertas)': {},
-  'dorado con bancada': { hasCountertop: true },
+  'dorado con bancada (piedra): travessa frontal de apoyo': { hasCountertop: true },
+  'dorado con bancada de MDF: sin frontal de apoyo': { hasCountertop: true, countertopMaterial: 'mdf' },
+  'dorado con bancada + travessa explícita 100 (frontal cae a 43)': { hasCountertop: true, tieRailHeight: 100 },
+  'dorado con bancada + travessa explícita 40 (cabe entera)': { hasCountertop: true, tieRailHeight: 40 },
   'base 2 puertas': { numDrawers: 0, hasDoors: true, numDoors: 2, numShelves: 1 },
   'base 2 puertas con bancada': { numDrawers: 0, hasDoors: true, numDoors: 2, numShelves: 1, hasCountertop: true },
   'gavetas + puertas': { numDrawers: 2, hasDoors: true, numDoors: 2 },
@@ -30,7 +33,10 @@ for (const [name, patch] of Object.entries(CASES)) {
     const plan = tieRailPlan(params)
     assert.equal(plan.count, ties.length, 'cantidad de travessas')
     if (ties.length) {
-      assert.ok(ties.every(p => p.height === plan.height), `alto ${plan.height} vs ${ties.map(p => p.height)}`)
+      // ★ 2027-01-02: la trasera sigue el alto del plan; la FRONTAL es `frontHeight` (con piedra y gavetas a ras es más baja: 43).
+      assert.ok(ties.filter(p => p.name === 'Travesaño Trasero').every(p => p.height === plan.height), `alto trasera ${plan.height} vs ${ties.map(p => p.height)}`)
+      assert.ok(ties.filter(p => p.name === 'Travesaño Frontal').every(p => p.height === plan.frontHeight), `alto frontal ${plan.frontHeight} vs ${ties.map(p => p.height)}`)
+      assert.equal(ties.some(p => p.name === 'Travesaño Frontal' && /piedra/i.test(p.notes)), plan.stoneFront)
       assert.equal(ties.some(p => p.name === 'Travesaño Frontal'), plan.front)
       assert.equal(d.pieces.filter(p => p.type === 'techo').length, 0)
     }

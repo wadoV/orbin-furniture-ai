@@ -78,11 +78,11 @@ describe('Tarea 3 — chat IA, flujo real del cliente (sin confirmFlow)', () => 
     assert.equal(adj.length, 1, 'exactamente un ajuste de espesor')
     assert.equal(adj[0].code, 'NLP_VALUE_CLAMPED')
     assert.equal(json.params.thickness, 15)
-    // medidas coherentes con 15 (800 de ancho): interno 770, frente 766, fondo de caja 744
+    // medidas coherentes con 15 (800 de ancho): interno 770, frente 766, fondo de caja 724 (ranurado: abertura 714 + 2×5; antes 744 clavado)
     const d = json.design
     assert.equal(piece(d, 'FUNDO-').width, 770)
     assert.equal(piece(d, 'GAV-FF-').width, 766)
-    assert.equal(piece(d, 'GAV-FUNDO-').width, 744)
+    assert.equal(piece(d, 'GAV-FUNDO-').width, 724)
   })
 
   it('(a2) el aviso sale en el idioma de la interfaz (PT / EN)', async () => {
@@ -114,7 +114,7 @@ describe('Tarea 3 — chat IA, flujo real del cliente (sin confirmFlow)', () => 
     const d = json.design
     assert.equal(piece(d, 'FUNDO-').width, 764)       // geometría válida intacta
     assert.equal(piece(d, 'GAV-FF-').width, 760)
-    assert.equal(piece(d, 'GAV-FUNDO-').width, 738)
+    assert.equal(piece(d, 'GAV-FUNDO-').width, 712)   // 2027-01-02: fondo en ranura (abertura 702 + 2×5); antes 738
   })
 
   it('espesor 20 (dentro del rango pero no comercial) → ajusta a 18 y lo dice', async () => {

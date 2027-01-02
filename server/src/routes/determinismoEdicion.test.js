@@ -59,12 +59,15 @@ describe('S1 · el validador no muta el spec que se guarda y se reenvía', () =>
   for (const hasCountertop of [false, true]) {
     it(`dorado ${hasCountertop ? 'CON' : 'SIN'} bancada: generar → reenviar post-validación → misma lista`, async () => {
       const d0 = await gen({ hasCountertop })
-      assert.equal(d0.cutList.length, 25)
+      // 2027-01-02 (T2): CON bancada (piedra) el motor agrega el travesaño frontal de apoyo → 26; SIN bancada sigue en 25.
+      const esperadas = hasCountertop ? 26 : 25
+      assert.equal(d0.cutList.length, esperadas)
+      assert.equal(d0.cutList.filter(r => r.id.startsWith('TRAV-F')).length, hasCountertop ? 1 : 0)
       assert.equal(d0.configuration.topShelf, undefined, 'el validador no debe escribir topShelf en configuration')
       const d1 = await resendResolved(d0)
       assert.deepEqual(list(d1), list(d0))
-      assert.equal(d1.cutList.length, 25)
-      assert.ok(!d1.cutList.some(r => r.id.startsWith('TRAV-F')), 'no aparece travesaño frontal nuevo')
+      assert.equal(d1.cutList.length, esperadas)
+      assert.equal(d1.cutList.filter(r => r.id.startsWith('TRAV-F')).length, hasCountertop ? 1 : 0, 'reenviar no agrega ni quita el travesaño frontal de apoyo')
       const lat3 = d1.cutList.filter(r => /^GAV-LAT/.test(r.id)).map(r => r.nominalHeight)
       assert.ok(lat3.every(h => h === lat3[0]) && lat3[0] === d0.cutList.find(r => /^GAV-LAT/.test(r.id)).nominalHeight)
     })
@@ -73,7 +76,9 @@ describe('S1 · el validador no muta el spec que se guarda y se reenvía', () =>
     const d0 = await gen({ hasCountertop: false })
     const on = await edit(d0, { hasCountertop: true })
     const off = await edit(on, { hasCountertop: false })
-    assert.equal(on.cutList.length, 25)
+    assert.equal(on.cutList.length, 26)   // 2027-01-02 (T2): encender la bancada de piedra agrega exactamente el travesaño frontal de apoyo
+    assert.equal(on.cutList.length - d0.cutList.length, 1)
+    assert.deepEqual(on.cutList.filter(r => !r.id.startsWith('TRAV-F')).map(r => r.id).sort(), d0.cutList.map(r => r.id).sort())
     assert.deepEqual(list(off), list(d0))
   })
 })

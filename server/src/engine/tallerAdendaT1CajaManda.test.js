@@ -46,6 +46,6 @@ describe('Adenda T1 — la caja manda', () => {
   it('el dorado no cambia: 153/153/153 (frente 193 − 40)', () => {
     const d = generateProject({ moduleType: 'base', width: 800, height: 720, depth: 580, thickness: 18, backThickness: 6, numShelves: 0, numDrawers: 3, drawerHeight: 180, hasDoors: false, numDoors: 0, hasCountertop: true, baseboard: true, baseboardHeight: 100 })
     assert.deepEqual(lat(d).map(p => p.height), [153, 153, 153])
-    assert.equal(d.pieces.length, 19)
+    assert.equal(d.pieces.length, 20)   // 19 + la travessa frontal de apoyo de la piedra (T2 2027-01-02; este dorado lleva hasCountertop)
   })
 })

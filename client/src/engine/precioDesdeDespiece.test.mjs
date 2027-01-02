@@ -29,11 +29,11 @@ test('dorado: cada línea de material y canto se deriva de las piezas (cuerpo ×
   const m = mod(DORADO)
   const q = calculateQuote([m])
   const s = summarizePieces(m.pieces)
-  assert.equal(s.pieceCount, 25)
+  assert.equal(s.pieceCount, 26)   // 2027-01-02 (T2): dorado CON bancada de piedra = 25 + travesaño frontal de apoyo
   const area = m.pieces.reduce((a, p) => a + p.width * p.height * p.quantity, 0) / 1e6
   const back = m.pieces.filter(isBackPanelPiece).reduce((a, p) => a + p.width * p.height * p.quantity, 0) / 1e6
   assert.ok(Math.abs(s.areaM2 - area) < 1e-9)
-  assert.ok(Math.abs(back - 1.5134) < 1e-4, 'fondo del módulo + 3 fondos de gaveta = 1,5134 m²')
+  assert.ok(Math.abs(back - 1.4189) < 1e-4, 'fondo del módulo + 3 fondos de gaveta encastrados (712×474) = 1,4189 m²')
   const body = q.materials.find(r => r.id === 'mdf_18'), fondo = q.materials.find(r => r.id === 'fondo_hdf')
   assert.equal(body.cost, c((area - back) * PRICE))
   assert.equal(fondo.cost, c(back * HARDWARE_MATRIX.back_panel.unitCost))
@@ -50,11 +50,15 @@ test('dorado: cada línea de material y canto se deriva de las piezas (cuerpo ×
 
 // T1 2026-12-31 (parametros-taller): la caja de gaveta pasa de pitch−5 a frente−40 (192 → 153 mm). Ratificado 2026-12-29 con cajas de 192:
 //   materiales 58,72 · mano de obra 42,10 → 256,15 / 292,14. Nuevos (PENDIENTES de re-ratificación de Eduardo): materiales 54,50 · mano de obra 39,65 → 244,66 / 280,63.
-test('dorado T1 (re-ratificación pendiente): materiales 54,50 · canto 13,94 · herrajes 33,90 · mano de obra 39,65 → 244,66 sin bancada / 280,63 con bancada', () => {
+// 2027-01-02 (fondo encastrado + apoyo de piedra) — PENDIENTE de re-ratificación de Eduardo. Antes → después:
+//   sin bancada: materiales 54,50 → 53,93 · canto 13,94 = · mano de obra 39,65 → 38,82 · final 244,66 → 242,25 (solo T1: fondos 738×500 → 712×474).
+//   con bancada: materiales 54,50 → 54,42 · canto 13,94 → 14,55 · mano de obra 39,65 → 39,11 · final 280,63 → 280,62 (T1 −0,57 de fondos; T2 +travesaño frontal 764×43).
+test('dorado 2027-01-02 (re-ratificación pendiente): sin bancada 242,25 (solo T1) · con bancada de piedra 280,62 (T1 + travesaño frontal)', () => {
   const con = calculateQuote([mod(DORADO)]), sin = calculateQuote([mod({ ...DORADO, hasCountertop: false })])
-  for (const q of [con, sin]) { assert.equal(q.materialTotal, 54.5); assert.equal(q.edgeBanding.cost, 13.94); assert.equal(q.hardware.total, 33.9); assert.equal(q.labor, 39.65) }
-  assert.equal(sin.finalPrice, 244.66)
-  assert.equal(con.finalPrice, 280.63)
+  assert.equal(sin.materialTotal, 53.93); assert.equal(sin.edgeBanding.cost, 13.94); assert.equal(sin.hardware.total, 33.9); assert.equal(sin.labor, 38.82)
+  assert.equal(con.materialTotal, 54.42); assert.equal(con.edgeBanding.cost, 14.55); assert.equal(con.hardware.total, 33.9); assert.equal(con.labor, 39.11)
+  assert.equal(sin.finalPrice, 242.25)
+  assert.equal(con.finalPrice, 280.62)
 })
 
 test('piezas de fondo: solo fondo/fondo de gaveta de ≤ 6 mm; un fondo estructural de 15 mm (aéreo) se cobra con el material del diseño', () => {

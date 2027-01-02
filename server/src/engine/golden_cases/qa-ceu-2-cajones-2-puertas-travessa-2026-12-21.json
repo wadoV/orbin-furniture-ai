@@ -102,8 +102,8 @@
       },
       {
         "name": "Fondo Cajón 1",
-        "width": 738,
-        "height": 500,
+        "width": 712,
+        "height": 474,
         "thickness": 6,
         "quantity": 1
       },
@@ -130,8 +130,8 @@
       },
       {
         "name": "Fondo Cajón 2",
-        "width": 738,
-        "height": 500,
+        "width": 712,
+        "height": 474,
         "thickness": 6,
         "quantity": 1
       },
@@ -157,7 +157,12 @@
         "quantity": 1
       }
     ],
-    "adjustments": []
+    "adjustments": [
+      {
+        "code": "DRAWER_BOTTOM_SLOTTED",
+        "severity": "info"
+      }
+    ]
   },
   "verified": {
     "boxHeights": [
@@ -178,6 +183,23 @@
       "tag": "adenda-T1",
       "reason": "Adenda T1: la caja manda; el travesaño frontal deja de obstruir (caja 133 entre travesaños, sin recorte)",
       "status": "RATIFICADO 2026-12-31 por delegación de Eduardo (decisión de Céu como marceneiro: la caja manda)"
+    },
+    {
+      "date": "2027-01-02",
+      "tag": "T1-T2 fondo encastrado",
+      "reason": "T1 (fondo-encastrado): el fondo de cajón pasa de clavado a huella completa a ENCASTRADO EN RANURA 7×6 mm a 12 mm del borde inferior; medida = luz interior + 6 − 1 por lado en ambos ejes (espesor 6). Cambian SOLO las filas «Fondo Cajón n» y se suma el aviso info DRAWER_BOTTOM_SLOTTED.",
+      "before": [
+        "Fondo Cajón 1|738|500|6|1",
+        "Fondo Cajón 2|738|500|6|1"
+      ],
+      "after": [
+        "Fondo Cajón 1|712|474|6|1",
+        "Fondo Cajón 2|712|474|6|1"
+      ],
+      "adjustmentsAdded": [
+        "DRAWER_BOTTOM_SLOTTED|info"
+      ],
+      "status": "PENDIENTE de re-ratificación de Eduardo"
     }
   ]
 }

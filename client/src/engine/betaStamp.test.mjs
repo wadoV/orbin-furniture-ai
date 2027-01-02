@@ -47,7 +47,7 @@ test('CSV de despiece (fábrica): 1.ª fila = estampa, medidas y cantidades inta
     assert.equal(lines[0], `"${STAMPS[l]}"`, l)
     assert.equal(stampsIn(csv, l), 1)
     const qty = lines.slice(3).reduce((a, ln) => a + Number(ln.split(',').find((c, i) => i === 1 || (i > 0 && /^\d+$/.test(c))) || 0), 0)
-    assert.equal(qty, 25, `${l}: el despiece del dorado suma 25 piezas`)
+    assert.equal(qty, 26, `${l}: el despiece del dorado con bancada de piedra suma 26 piezas (25 + travesaño frontal de apoyo, 2027-01-02)`)
   }
 })
 
@@ -60,13 +60,13 @@ test('CSV de la tabla (pantalla/panel): 1.ª fila = estampa; 25 filas de pieza',
   }
 })
 
-test('etiquetas térmicas: la estampa está en CADA etiqueta (25 páginas) en cada idioma', () => {
+test('etiquetas térmicas: la estampa está en CADA etiqueta (26 páginas) en cada idioma', () => {
   for (const l of LANGS) {
     const doc = buildEtiquetasDoc({ pieces: extractPieces(mods), lang: l, t: tFor(l), logo: null })
-    assert.equal(doc.getNumberOfPages(), 25)
+    assert.equal(doc.getNumberOfPages(), 26)
     const pdf = doc.output()
     const tail = STAMPS[l].split(' — ')[1]
-    assert.equal(pdf.split(tail).length - 1, 25, `${l}: una estampa por etiqueta`)
+    assert.equal(pdf.split(tail).length - 1, 26, `${l}: una estampa por etiqueta`)
   }
 })
 
@@ -139,12 +139,12 @@ test('adaptador CSV (exportDesign): estampa en la 1.ª fila con docLang', async 
   }
 })
 
-test('estampar NO altera medidas, totales ni el dorado: módulos intactos, $244,66 / $280,63, 25 piezas', async () => {
+test('estampar NO altera medidas, totales ni el dorado: módulos intactos, $242,25 sin bancada / $280,62 con bancada de piedra, 25 / 26 piezas', async () => {
   for (const f of ['dxf', 'dae', 'obj', 'gltf', 'cnc', 'csv']) await exportDesign(f, mods, { plan: 'enterprise', docLang: 'ES' })
   assert.equal(JSON.stringify(mods), SNAPSHOT, 'los exportadores no mutan el diseño')
-  assert.equal(calculateQuote(sinBancada).finalPrice, 244.66)
-  assert.equal(calculateQuote(mods).finalPrice, 280.63)
-  assert.equal(extractPieces(mods).length, 25)
+  assert.equal(calculateQuote(sinBancada).finalPrice, 242.25)
+  assert.equal(calculateQuote(mods).finalPrice, 280.62)   // PENDIENTE de re-ratificación (fondo encastrado + travesaño frontal)
+  assert.equal(extractPieces(mods).length, 26)
 })
 
 // ── Guardia: ninguna superficie que genere un documento puede quedar sin estampa ────────────────────────────────────
@@ -180,7 +180,7 @@ test('T5 · el dorado declara 0 puertas: ninguna pieza de puerta (ni 798×253) e
   const cfg = mods[0].configuration || {}
   assert.ok(!cfg.hasDoors && !(cfg.numDoors > 0), 'el diseño dorado no tiene puertas declaradas')
   const pieces = extractPieces(mods)
-  assert.equal(pieces.length, 25)
+  assert.equal(pieces.length, 26)
   assert.deepEqual(pieces.filter(p => /door/i.test(String(p.type)) || /door/i.test(String(p.rawType)) || DOOR.test(p.name)).map(p => p.name), [])
   assert.deepEqual(pieces.filter(p => (p.w === 798 && p.h === 253) || (p.w === 253 && p.h === 798)).map(p => p.name), [], 'puerta fantasma 798×253')
   for (const l of LANGS) {

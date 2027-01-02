@@ -272,6 +272,8 @@ const findEquivalentMaterial = (from, t) => {
 
 // ★ Ronda 2A · corrección C3: el aviso dice lo que el despiece trae (cantidad y alto reales del motor).
 function tieInfoText(t, plan) {
+  // ★ 2027-01-02: con piedra y gavetas a ras, la frontal de apoyo tiene su propio alto (más bajo que la trasera).
+  if (plan.stoneFront) return t('tie_info_stone').replace('{h}', String(plan.height)).replace('{fh}', String(plan.frontHeight))
   return t(plan.count === 1 ? 'tie_info_1' : 'tie_info_2').replace('{h}', String(plan.height))
 }
 

@@ -302,6 +302,7 @@ export const translations = {
     tie_strip:             'Travessa de Amarração',
     tie_info_2:            'Módulo sem tampo superior de MDF: 2 travessas de {h}mm (frontal e traseira) fecham o topo e apoiam a bancada.',
     tie_info_1:            'Módulo sem tampo superior de MDF: 1 travessa de {h}mm (traseira) fecha o topo; as gavetas chegam até a bancada.',
+    tie_info_stone:        'Bancada de pedra com gavetas até o tampo: travessa traseira de {h}mm e travessa frontal de apoio de {fh}mm (só cabe isso sobre a caixa da gaveta superior); a pedra não apoia só nas frentes.',
     countertop:            'Bancada',
 
     // ── Units ───────────────────────────────────────────────────────────────
@@ -1302,6 +1303,7 @@ export const translations = {
     tie_strip:          'Travesaño de Amarre',
     tie_info_2: 'Módulo sin tapa superior de MDF: 2 travesaños de {h}mm (frontal y trasero) cierran el tope y apoyan la cubierta.',
     tie_info_1: 'Módulo sin tapa superior de MDF: 1 travesaño de {h}mm (trasero) cierra el tope; las gavetas llegan hasta la cubierta.',
+    tie_info_stone: 'Encimera de piedra con gavetas hasta la cubierta: travesaño trasero de {h}mm y travesaño frontal de apoyo de {fh}mm (es lo que cabe sobre la caja de la gaveta superior); la piedra no apoya solo sobre los frentes.',
     countertop:         'Cubierta',
 
     // ── Units ───────────────────────────────────────────────────────────────
@@ -2302,6 +2304,7 @@ export const translations = {
     tie_strip:          'Tie Strip',
     tie_info_2: 'No MDF top panel: 2 tie rails of {h}mm (front and rear) close the top and carry the countertop.',
     tie_info_1: 'No MDF top panel: 1 tie rail of {h}mm (rear) closes the top; the drawers run up to the countertop.',
+    tie_info_stone: 'Stone countertop with drawers up to the top: rear tie rail of {h}mm and front support rail of {fh}mm (all that fits above the top drawer box); the stone does not rest on the fronts alone.',
     countertop:         'Countertop',
 
     // ── Units ───────────────────────────────────────────────────────────────

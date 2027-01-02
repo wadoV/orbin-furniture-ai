@@ -74,7 +74,7 @@ describe('Projetos «Salvar Projeto» — contrato cliente↔server', () => {
     assert.equal(loaded.length, 1)
     assert.deepEqual(cut(loaded[0]), cut(mod))
     assert.deepEqual(loaded[0].configuration, mod.configuration)
-    assert.equal(loaded[0].pieces.length, 19)
+    assert.equal(loaded[0].pieces.length, 20)   // 2027-01-02 (T2): 19 + travesaño frontal de apoyo (CASO_B = dorado con bancada)
   })
 
   it('dos guardados seguidos = dos entradas distintas', async () => {

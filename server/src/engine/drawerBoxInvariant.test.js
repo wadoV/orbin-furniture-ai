@@ -19,7 +19,7 @@
 const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const { generateProject } = require('./closetEngine')
-const { HARDWARE } = require('./constants')
+const { HARDWARE, DRAWER_SYSTEM } = require('./constants')
 
 const GAP = HARDWARE.DRAWER_FRONT_GAP          // holgura vertical del frente (2)
 const BOX_FRONT_DED = 40                       // T1: caja = frente − 40 (DRAWER_SYSTEM.BOX_HEIGHT_DEDUCTION)
@@ -109,8 +109,10 @@ describe('INVARIANTE — mínimo 80 y sin invasión de travesaños (barrido de t
       const h = x.lat.height
       assert.equal(x.est.height, h, `gaveta ${x.i}: lateral ≠ testera`)
       if (h < MIN_BOX) assert.ok(clampAdj(d, x.i), `gaveta ${x.i}: caja ${h} < ${MIN_BOX} sin specAdjustment`)
-      // el fondo de la caja va 3 mm sobre su cara inferior (y redondeado a 1 mm por makePiece)
-      assert.ok(Math.abs(x.bot.y - (x.lat.y - h / 2 + 3)) <= 0.5, `gaveta ${x.i}: fondo desalineado con la caja (${x.bot.y} vs ${x.lat.y - h / 2 + 3})`)
+      // ★ 2027-01-02: el fondo va ENCASTRADO en la ranura: su centro a INSET + WIDTH/2 (12 + 3,5) sobre la cara inferior de la caja
+      //   (y redondeado a 1 mm por makePiece, además del redondeo del lateral → ±1).
+      const slotY = DRAWER_SYSTEM.BOTTOM_GROOVE_INSET + DRAWER_SYSTEM.BOTTOM_GROOVE_WIDTH / 2
+      assert.ok(Math.abs(x.bot.y - (x.lat.y - h / 2 + slotY)) <= 1, `gaveta ${x.i}: fondo desalineado con la ranura (${x.bot.y} vs ${x.lat.y - h / 2 + slotY})`)
       // la caja no baja del paso de su frente
       assert.ok(x.lat.y - h / 2 >= x.f.y - x.f.height / 2 - GAP - 0.5, `gaveta ${x.i}: caja bajo su frente`)
       const bTop = x.lat.y + h / 2

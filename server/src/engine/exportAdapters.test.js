@@ -427,7 +427,13 @@ describe('exportAdapters · instances (quantity > 1)', () => {
     const sides = boxes.filter(b => b.name === lat.name)
     assert.equal(sides.length, 2)
     const outerW = Math.abs(sides[1].cx - sides[0].cx) + lat.thickness
+    // ★ 2027-01-02: el fondo va encastrado en ranura y mide MENOS que la caja → el ancho exterior ya no se lee del fondo
+    //   sino de testera (luz interior) + 2 laterales, y `drawerBox.outerWidth` del motor debe coincidir con él.
+    const end = design.pieces.find(p => p.drawerGroupId === lat.drawerGroupId && /^GAV-EST/.test(p.id))
     const bottom = design.pieces.find(p => p.drawerGroupId === lat.drawerGroupId && p.type === 'drawer_bottom')
-    assert.ok(Math.abs(outerW - bottom.width) <= 1, `laterales a ${outerW}mm, caja exterior ${bottom.width}mm`)
+    const boxOuter = end.width + 2 * lat.thickness
+    assert.ok(Math.abs(outerW - boxOuter) <= 1, `laterales a ${outerW}mm, caja exterior ${boxOuter}mm`)
+    assert.equal(design.drawerBox.outerWidth, boxOuter, 'drawerBox.outerWidth (lo que consume el visor) = ancho exterior real de la caja')
+    assert.ok(bottom.width < boxOuter - 2 * lat.thickness + 2 * 6, 'el fondo encastrado es más angosto que la caja (entra en la ranura)')
   })
 })
